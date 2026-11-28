@@ -4,6 +4,7 @@
 # Lua 5.5 TUI over extras/schematool. Default is review-only.
 #
 # CHANGELOG
+# 0.6.28 - 2026-11-28 - Firebird attaches over TCP; isql runs under LC_ALL=C.UTF-8 (LANG=C dropped é)
 # 0.6.27 - 2026-10-17 - MySQL login matches database_reset: TCP, no ~/.my.cnf
 # 0.6.26 - 2026-10-17 - Target picker aligns script names
 # 0.6.25 - 2026-10-17 - Variance and explore omit the Ref line
@@ -70,7 +71,7 @@ SCRIPT_DIR="$(cd "$(dirname "${SCRIPT_PATH}")" && pwd)"
 LUA_APP="${SCRIPT_DIR}/schemahelper.lua"
 SCHEMATOOL_SH="${SCRIPT_DIR}/schematool.sh"
 
-VERSION="0.6.27"
+VERSION="0.6.28"
 SCHEMATOOL_VERSION="1.17.0"
 
 print_help() {

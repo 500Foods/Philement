@@ -177,22 +177,34 @@ ScriptingInvokeError scripting_submit_job_from_db(
 
     ScriptingInvokeError load_err = SCRIPTING_INVOKE_ERR_INTERNAL;
     char* options_json = NULL;
-    const char* database = orchestrator_resolve_database();
     char* source = NULL;
-    if (!database) {
+    if (g_load_source_hook) {
+        /* Unity seam: hook supplies source (no scripts.options). */
+        source = g_load_source_hook(group, script,
+                                    fetch_timeout_seconds, &load_err);
         free(group);
         free(script);
-        return SCRIPTING_INVOKE_ERR_NO_DATABASE;
+        if (!source) {
+            return load_err != SCRIPTING_INVOKE_OK
+                ? load_err
+                : SCRIPTING_INVOKE_ERR_NOT_FOUND;
+        }
+    } else {
+        const char* database = orchestrator_resolve_database();
+        if (!database) {
+            free(group);
+            free(script);
+            return SCRIPTING_INVOKE_ERR_NO_DATABASE;
+        }
+        source = scripting_fetch_invokable_script_source_with_options(
+            group, script, database, fetch_timeout_seconds, &options_json);
+        free(group);
+        free(script);
+        if (!source) {
+            free(options_json);
+            return SCRIPTING_INVOKE_ERR_NOT_FOUND;
+        }
     }
-    source = scripting_fetch_invokable_script_source_with_options(
-        group, script, database, fetch_timeout_seconds, &options_json);
-    free(group);
-    free(script);
-    if (!source) {
-        free(options_json);
-        return SCRIPTING_INVOKE_ERR_NOT_FOUND;
-    }
-    (void)load_err;
 
     ScoreboardJobLimits merged;
     memset(&merged, 0, sizeof(merged));

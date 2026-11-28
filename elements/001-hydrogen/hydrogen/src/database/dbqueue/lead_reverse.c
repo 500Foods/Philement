@@ -272,16 +272,14 @@ bool database_queue_apply_single_reverse_migration(DatabaseQueue* lead_queue, lo
  * Payload bands are then synced so APPLY can jump to another band.
  */
 void mark_migration_reversed_in_memory(DatabaseQueue* lead_queue, long long migration_id) {
-    size_t i;
-    int band;
     long long previous;
 
     if (!lead_queue || migration_id <= 0) {
         return;
     }
     if (lead_queue->migration_range_count > 0) {
-        band = migration_ref_band(migration_id);
-        for (i = 0; i < lead_queue->migration_range_count; i++) {
+        int band = migration_ref_band(migration_id);
+        for (size_t i = 0; i < lead_queue->migration_range_count; i++) {
             MigrationRange* range = &lead_queue->migration_ranges[i];
             long long lo;
 

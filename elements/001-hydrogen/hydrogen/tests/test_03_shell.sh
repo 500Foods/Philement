@@ -331,7 +331,7 @@ declare -a ENV_WHITELIST=(
     # First found in payloads/terminal-generate.sh
     "ARTIFACTS_DIR" "XTERMJS_DIR" "XTERMJS_VERSION_FILE" "XTERM_ATTACH_VERSION" "XTERM_FIT_VERSION" "XTERM_JS_VERSION" 
     # First found in extras/database_load.sh and extras/database_reset.sh
-    "ASSUME_YES" "CONN_DATABASE"
+    "ASSUME_YES" "CONN_DATABASE" "IS_TTY" "TABLE_LINES" "TEST_YDB_PID"
     "CONN_ENGINE" "CONN_HOST" "CONN_PASS" "CONN_PORT" "CONN_SCHEMA" "CONN_USER" "DB2_COUNT"
     "DB2_OPEN" "DRY_RUN" "ENGINE_FILTER" "FAILS" "GROUP_FILTER" "HYDROGEN_BIN_OVERRIDE" "LOG_DIR"    
     # First found in extras/hm_browser.sh

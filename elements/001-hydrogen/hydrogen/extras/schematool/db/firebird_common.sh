@@ -3,8 +3,11 @@
 #
 # isql-fb reads ISC_USER and ISC_PASSWORD from the environment. The
 # password is not a process argument. Callers scrub it from errors.
-# A private FIREBIRD_LOCK directory is used because /tmp/firebird is
-# often mode 770 and owned by the firebird group.
+# Attach goes through the Firebird server over TCP
+# (SCHEMATOOL_FB_HOST/SCHEMATOOL_FB_PORT, default localhost/3050), never
+# embedded: an embedded attach with a private lock dir is not coherent with
+# a running SuperServer that holds the same .fdb.
+# LC_ALL=C.UTF-8 is forced: under LANG=C isql-fb drops non-ASCII input bytes.
 #
 # Catalog lines (after trim) are:
 #   T|<table>
@@ -15,6 +18,7 @@
 # -1 is not an identity column. Scale is Firebird's negative scale.
 #
 # CHANGELOG
+# 1.1.0 - 2026-11-28 - TCP attach via server; force LC_ALL=C.UTF-8 so UTF-8 input survives
 # 1.0.0 - 2026-10-07 - Phase 1 shared isql runner and field-type map
 
 # shellcheck disable=SC2034 # constants and maps read by callers
@@ -44,7 +48,7 @@ schematool_fb_isql() {
     local user="$2"
     local password_env="$3"
     local dest="$4"
-    local pass="" err sqlfile lock rc safe
+    local pass="" err sqlfile rc safe attach
     if [[ ! -f "${database}" ]]; then
         echo "Error: firebird database file not found: ${database}" >&2
         return 1
@@ -60,18 +64,17 @@ schematool_fb_isql() {
         fi
         pass="${!password_env}"
     fi
-    lock="$(mktemp -d "${TMPDIR:-/tmp}/schematool-fb-lock.XXXXXX")"
+    attach="${SCHEMATOOL_FB_HOST:-localhost}/${SCHEMATOOL_FB_PORT:-3050}:${database}"
     err="$(mktemp "${TMPDIR:-/tmp}/schematool-fb-err.XXXXXX")"
     sqlfile="$(mktemp "${TMPDIR:-/tmp}/schematool-fb-sql.XXXXXX")"
     cat > "${sqlfile}"
     set +e
-    FIREBIRD_LOCK="${lock}" FIREBIRD_TMP="${lock}" \
-        ISC_USER="${user}" ISC_PASSWORD="${pass}" \
-        isql-fb -q -b -pag 0 -ch UTF8 "${database}" -i "${sqlfile}" \
+    LC_ALL=C.UTF-8 ISC_USER="${user}" ISC_PASSWORD="${pass}" \
+        isql-fb -q -b -pag 0 -ch UTF8 "${attach}" -i "${sqlfile}" \
         >"${dest}" 2>"${err}"
     rc=$?
     set -e
-    rm -rf "${lock}" "${sqlfile}"
+    rm -f "${sqlfile}"
     if [[ "${rc}" -ne 0 ]]; then
         # shellcheck disable=SC2311,SC2312 # read the isql error, then scrub the password before printing
         safe="$(schematool_fb_scrub "$(cat "${err}")" "${pass}")"

@@ -2,6 +2,7 @@
 -- Resolve wrapper credentials and ping the live DB. Never return passwords.
 --
 -- CHANGELOG
+-- 0.6.28 - 2026-11-28 - Firebird exec/ping attach over TCP; force LC_ALL=C.UTF-8
 -- 0.6.27 - 2026-10-17 - MySQL ping uses a TCP defaults file, not ~/.my.cnf
 -- 0.6.10 - 2026-10-07 - db2 exec_sql stops on error and returns rows
 -- 0.6.9 - 2026-10-07 - mysql exec ignores client cnf; UTF-8 on the wire
@@ -539,7 +540,7 @@ local function ping_firebird(conn)
         return false, conn.password_env .. " not set"
     end
     local script = string.format(
-        "isql-fb -user %s -password ${%s} %s -z -i /dev/stdin <<< \"SELECT 1 FROM RDB$DATABASE;\"",
+        "LC_ALL=C.UTF-8 isql-fb -user %s -password ${%s} ${SCHEMATOOL_FB_HOST:-localhost}/${SCHEMATOOL_FB_PORT:-3050}:%s -z -i /dev/stdin <<< \"SELECT 1 FROM RDB$DATABASE;\"",
         conn.user,
         conn.password_env,
         conn.database
@@ -626,7 +627,7 @@ exec() {
             if [ -n "$password_env" ]; then
                 eval "export FIREBIRD_PASSWORD=\"\${$password_env}\""
             fi
-            isql-fb -user "$user" -password "$FIREBIRD_PASSWORD" "$database" -z -i /dev/stdin <<< "SELECT 1 FROM RDB\$DATABASE;" 2>&1
+            LC_ALL=C.UTF-8 isql-fb -user "$user" -password "$FIREBIRD_PASSWORD" "${SCHEMATOOL_FB_HOST:-localhost}/${SCHEMATOOL_FB_PORT:-3050}:$database" -z -i /dev/stdin <<< "SELECT 1 FROM RDB\$DATABASE;" 2>&1
             ;;
         db2)
             . /home/db2inst1/sqllib/db2profile >/dev/null 2>&1 || true
@@ -758,8 +759,7 @@ run_sql() {
             } | sqlite3 -bail "$database"
             ;;
         firebird)
-            lock=$(mktemp -d "${TMPDIR:-/tmp}/schematool-fb-lock.XXXXXX")
-            export FIREBIRD_LOCK="$lock" FIREBIRD_TMP="$lock" ISC_USER="$user"
+            export ISC_USER="$user"
             if [ -n "$password_env" ]; then
                 eval "export ISC_PASSWORD=\"\${$password_env}\""
             fi
@@ -767,9 +767,8 @@ run_sql() {
                 printf '%s\n' 'SET TRANSACTION;'
                 cat "$sql_file"
                 printf '%s\n' 'COMMIT;'
-            } | isql-fb -q -b -pag 0 -ch UTF8 "$database"
+            } | LC_ALL=C.UTF-8 isql-fb -q -b -pag 0 -ch UTF8 "${SCHEMATOOL_FB_HOST:-localhost}/${SCHEMATOOL_FB_PORT:-3050}:$database"
             rc=$?
-            rm -rf "$lock"
             unset ISC_PASSWORD
             exit $rc
             ;;
