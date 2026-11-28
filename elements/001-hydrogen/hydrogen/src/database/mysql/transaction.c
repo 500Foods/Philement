@@ -67,8 +67,8 @@ bool mysql_begin_transaction(DatabaseHandle* connection, DatabaseIsolationLevel 
         int result = mysql_query_ptr(mysql_conn->connection, query);
         
         // Check if operation took too long
-        if (mysql_check_timeout_expired(start_time, 10)) {
-            log_this(SR_DATABASE, "MySQL SET ISOLATION LEVEL execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+        if (mysql_check_timeout_expired(start_time, database_transaction_timeout_seconds(connection))) {
+            log_this(SR_DATABASE, "MySQL SET ISOLATION LEVEL execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
             return false;
         }
         
@@ -111,8 +111,8 @@ bool mysql_begin_transaction(DatabaseHandle* connection, DatabaseIsolationLevel 
     }
     
     // Check if begin transaction took too long
-    if (mysql_check_timeout_expired(begin_time, 10)) {
-        log_this(SR_DATABASE, "MySQL BEGIN TRANSACTION execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+    if (mysql_check_timeout_expired(begin_time, database_transaction_timeout_seconds(connection))) {
+        log_this(SR_DATABASE, "MySQL BEGIN TRANSACTION execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
         // Try to restore autocommit
         if (mysql_autocommit_ptr) {
             mysql_autocommit_ptr(mysql_conn->connection, 1);
@@ -194,8 +194,8 @@ bool mysql_commit_transaction(DatabaseHandle* connection, Transaction* transacti
     }
     
     // Check if commit took too long
-    if (mysql_check_timeout_expired(start_time, 10)) {
-        log_this(SR_DATABASE, "MySQL COMMIT execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+    if (mysql_check_timeout_expired(start_time, database_transaction_timeout_seconds(connection))) {
+        log_this(SR_DATABASE, "MySQL COMMIT execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
         return false;
     }
 
@@ -248,8 +248,8 @@ bool mysql_rollback_transaction(DatabaseHandle* connection, Transaction* transac
     }
     
     // Check if rollback took too long
-    if (mysql_check_timeout_expired(start_time, 10)) {
-        log_this(SR_DATABASE, "MySQL ROLLBACK execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+    if (mysql_check_timeout_expired(start_time, database_transaction_timeout_seconds(connection))) {
+        log_this(SR_DATABASE, "MySQL ROLLBACK execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
         return false;
     }
 

@@ -47,6 +47,7 @@ typedef struct DatabaseConnection {
     char* migrations;      // Migration source (PAYLOAD:name or path)
     int prepared_statement_cache_size; // Size of prepared statement cache (default: 1000)
     int max_queries_per_request;       // Maximum queries allowed per request (default: 10, range: 1-100)
+    int transaction_timeout_seconds;   // BEGIN/COMMIT/ROLLBACK timeout in seconds (default: 10)
     DatabaseQueues queues; // Queue configuration for this connection
     json_t* parameters;    // JSON object containing parameter values for queries
     // Chat service configuration (Phase 1) - simplified to boolean only

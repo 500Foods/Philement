@@ -323,6 +323,24 @@ char* log_get_last_n(size_t count) {
 // Private function declarations
 void console_log(const char* subsystem, int priority, const char* message, unsigned long current_count);
 
+/* Once AppConfig is loaded, honor Logging.Console/File levels even when the
+ * Logging subsystem never launched and log_this is still on the startup
+ * console_log path (which previously used only startup_log_level / TRACE).
+ */
+int console_min_level(const char* subsystem) {
+    if (app_config) {
+        return get_subsystem_level_console(&app_config->logging, subsystem);
+    }
+    return startup_log_level;
+}
+
+int file_min_level(const char* subsystem) {
+    if (app_config) {
+        return get_subsystem_level_file(&app_config->logging, subsystem);
+    }
+    return startup_log_level;
+}
+
 // Fallback priority labels for when config is unavailable
 const char* get_fallback_priority_label(int priority) {
     static const char* fallback_labels[] = {
@@ -519,10 +537,12 @@ void log_this(const char* subsystem, const char* format, int priority, int num_a
     }
 
     char json_message[DEFAULT_MAX_LOG_MESSAGE_SIZE];
-    // Create JSON message with all destinations enabled and counter values
+    bool want_console = (priority >= console_min_level(subsystem));
+    bool want_file = (priority >= file_min_level(subsystem));
     snprintf(json_message, sizeof(json_message),
-             "{\"subsystem\":\"%s\",\"details\":\"%s\",\"priority\":%d,\"counter_super\":%lu,\"counter_high\":%lu,\"counter_low\":%lu,\"LogConsole\":true,\"LogFile\":true,\"LogDatabase\":true}",
-             subsystem, details, priority, counter_super, counter_high, counter_low);
+             "{\"subsystem\":\"%s\",\"details\":\"%s\",\"priority\":%d,\"counter_super\":%lu,\"counter_high\":%lu,\"counter_low\":%lu,\"LogConsole\":%s,\"LogFile\":%s,\"LogDatabase\":true}",
+             subsystem, details, priority, counter_super, counter_high, counter_low,
+             want_console ? "true" : "false", want_file ? "true" : "false");
 
     // Check if we're in startup phase (logging subsystem not yet running or server not running)
     // or if this is the final shutdown message
@@ -547,7 +567,7 @@ void log_this(const char* subsystem, const char* format, int priority, int num_a
     }
 
     if (use_startup_filtering) {
-        if (priority >= startup_log_level) {
+        if (want_console) {
             console_log(subsystem, priority, details, current_count);
         }
     }
@@ -555,7 +575,9 @@ void log_this(const char* subsystem, const char* format, int priority, int num_a
     else {
         // During shutdown, always use console output like we do for NULL app_config
         if (log_queue_shutdown) {
-            console_log(subsystem, priority, details, current_count);
+            if (want_console) {
+                console_log(subsystem, priority, details, current_count);
+            }
         } else {
             // Try to use queue system if it's running
             Queue* log_queue = NULL;
@@ -571,7 +593,7 @@ void log_this(const char* subsystem, const char* format, int priority, int num_a
             }
 
             // Only check console enabled during normal operation
-            if (use_console && app_config && app_config->logging.console.enabled) {
+            if (use_console && want_console && app_config && app_config->logging.console.enabled) {
                 console_log(subsystem, priority, details, current_count);
             }
         }

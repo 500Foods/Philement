@@ -117,6 +117,14 @@ bool* get_mutex_operation_flag(void);
 void set_mutex_operation_flag(bool val);
 bool* get_log_group_flag(void);
 void set_log_group_flag(bool val);
+
+/*
+ * Minimum console/file levels for a subsystem once AppConfig is loaded.
+ * Internal functions exposed for unit testing.
+ */
+int console_min_level(const char* subsystem);
+int file_min_level(const char* subsystem);
+
 void console_log(const char* subsystem, int priority, const char* message, unsigned long current_count);
 
 /*

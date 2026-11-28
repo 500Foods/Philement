@@ -1,4 +1,12 @@
 {
+    "mDNSClient": {
+        "EnableIPv4": false,
+        "EnableIPv6": false
+    },
+    "mDNSServer": {
+        "EnableIPv4": false,
+        "EnableIPv6": false
+    },
     "Server": {
         "Description": "This is a Hydrogen configuration file for Test 11 with the Scripting subsystem enabled.",
         "ServerName": "hydrogen-test-11-scripting",

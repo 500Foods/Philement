@@ -67,8 +67,8 @@ bool mariadb_begin_transaction(DatabaseHandle* connection, DatabaseIsolationLeve
         int result = mariadb_query_ptr(mariadb_conn->connection, query);
 
         // Check if operation took too long
-        if (mariadb_check_timeout_expired(start_time, 10)) {
-            log_this(SR_DATABASE, "MariaDB SET ISOLATION LEVEL execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+        if (mariadb_check_timeout_expired(start_time, database_transaction_timeout_seconds(connection))) {
+            log_this(SR_DATABASE, "MariaDB SET ISOLATION LEVEL execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
             return false;
         }
 
@@ -111,8 +111,8 @@ bool mariadb_begin_transaction(DatabaseHandle* connection, DatabaseIsolationLeve
     }
 
     // Check if begin transaction took too long
-    if (mariadb_check_timeout_expired(begin_time, 10)) {
-        log_this(SR_DATABASE, "MariaDB BEGIN TRANSACTION execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+    if (mariadb_check_timeout_expired(begin_time, database_transaction_timeout_seconds(connection))) {
+        log_this(SR_DATABASE, "MariaDB BEGIN TRANSACTION execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
         // Try to restore autocommit
         if (mariadb_autocommit_ptr) {
             mariadb_autocommit_ptr(mariadb_conn->connection, 1);
@@ -194,8 +194,8 @@ bool mariadb_commit_transaction(DatabaseHandle* connection, Transaction* transac
     }
 
     // Check if commit took too long
-    if (mariadb_check_timeout_expired(start_time, 10)) {
-        log_this(SR_DATABASE, "MariaDB COMMIT execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+    if (mariadb_check_timeout_expired(start_time, database_transaction_timeout_seconds(connection))) {
+        log_this(SR_DATABASE, "MariaDB COMMIT execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
         return false;
     }
 
@@ -248,8 +248,8 @@ bool mariadb_rollback_transaction(DatabaseHandle* connection, Transaction* trans
     }
 
     // Check if rollback took too long
-    if (mariadb_check_timeout_expired(start_time, 10)) {
-        log_this(SR_DATABASE, "MariaDB ROLLBACK execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+    if (mariadb_check_timeout_expired(start_time, database_transaction_timeout_seconds(connection))) {
+        log_this(SR_DATABASE, "MariaDB ROLLBACK execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
         return false;
     }
 

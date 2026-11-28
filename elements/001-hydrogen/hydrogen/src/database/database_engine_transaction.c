@@ -8,6 +8,14 @@
 #include <src/hydrogen.h>
 #include <src/database/database.h>
 
+/* Return the BEGIN/COMMIT/ROLLBACK timeout for this handle, default 10. */
+int database_transaction_timeout_seconds(const DatabaseHandle* connection) {
+    if (connection && connection->config && connection->config->transaction_timeout_seconds > 0) {
+        return connection->config->transaction_timeout_seconds;
+    }
+    return 10;
+}
+
 bool database_engine_begin_transaction(DatabaseHandle* connection, DatabaseIsolationLevel level, Transaction** transaction) {
     if (!connection || !transaction) {
         return false;

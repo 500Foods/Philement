@@ -400,6 +400,7 @@ ConnectionConfig* parse_connection_string(const char* connection_string) {
 
     // Default values
     config->port = 0;  // Engine-specific defaults will be set
+    config->transaction_timeout_seconds = 10;
 
     // Parse based on connection string format
     if (strstr(connection_string, "postgresql://") == connection_string) {
@@ -650,6 +651,7 @@ char* database_build_connection_string(const char* engine, const DatabaseConnect
         .password = conn_config->pass ? strdup(conn_config->pass) : NULL,
         .connection_string = NULL,  // Will be built by engine
         .timeout_seconds = 30,  // Default timeout
+        .transaction_timeout_seconds = conn_config->transaction_timeout_seconds > 0 ? conn_config->transaction_timeout_seconds : 10,
         .ssl_enabled = false,   // Default SSL disabled
         .ssl_cert_path = NULL,
         .ssl_key_path = NULL,

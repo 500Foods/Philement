@@ -177,6 +177,7 @@ void initialize_config_defaults_database(AppConfig* config) {
             memset(&config->databases.connections[i], 0, sizeof(DatabaseConnection));
             // Restore the cache size after memset
             config->databases.connections[i].prepared_statement_cache_size = 1000;
+            config->databases.connections[i].transaction_timeout_seconds = 10;
         }
 
         log_this(SR_CONFIG, "――― Applied config defaults for Database (no default connections)", LOG_LEVEL_DEBUG, 0);

@@ -340,6 +340,65 @@ long long query_cache_next_ref_between(QueryTableCache* cache, int query_type, l
     return best;
 }
 
+/* Highest matching ref in [min_ref, before_ref). Caller holds the read lock. */
+long long query_cache_prev_ref_scan_locked(QueryTableCache* cache, int query_type, long long before_ref,
+                                           long long min_ref) {
+    long long best = 0;
+    size_t i;
+
+    for (i = 0; i < cache->entry_count; i++) {
+        QueryCacheEntry* entry = cache->entries[i];
+        long long ref;
+
+        if (!entry || entry->query_type != query_type) {
+            continue;
+        }
+        ref = (long long)entry->query_ref;
+        if (ref >= before_ref || ref < min_ref) {
+            continue;
+        }
+        if (best == 0 || ref > best) {
+            best = ref;
+        }
+    }
+
+    return best;
+}
+
+long long query_cache_prev_ref_of_type(QueryTableCache* cache, int query_type, long long before_ref,
+                                       const char* dqm_label) {
+    long long best = 0;
+
+    if (!cache) {
+        return 0;
+    }
+    if (pthread_rwlock_rdlock(&cache->cache_lock) != 0) {
+        log_this(dqm_label ? dqm_label : SR_DATABASE,
+                 "Failed to acquire read lock for prev-ref lookup", LOG_LEVEL_ERROR, 0);
+        return 0;
+    }
+    best = query_cache_prev_ref_scan_locked(cache, query_type, before_ref, 0);
+    pthread_rwlock_unlock(&cache->cache_lock);
+    return best;
+}
+
+long long query_cache_prev_ref_between(QueryTableCache* cache, int query_type, long long before_ref,
+                                       long long min_ref, const char* dqm_label) {
+    long long best = 0;
+
+    if (!cache || before_ref <= min_ref) {
+        return 0;
+    }
+    if (pthread_rwlock_rdlock(&cache->cache_lock) != 0) {
+        log_this(dqm_label ? dqm_label : SR_DATABASE,
+                 "Failed to acquire read lock for prev-ref lookup", LOG_LEVEL_ERROR, 0);
+        return 0;
+    }
+    best = query_cache_prev_ref_scan_locked(cache, query_type, before_ref, min_ref);
+    pthread_rwlock_unlock(&cache->cache_lock);
+    return best;
+}
+
 // Update usage statistics for a query
 void query_cache_update_usage(QueryTableCache* cache, int query_ref, const char* dqm_label) {
     QueryCacheEntry* entry = query_cache_lookup(cache, query_ref, dqm_label);

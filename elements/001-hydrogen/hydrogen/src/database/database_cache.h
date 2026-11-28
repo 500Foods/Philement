@@ -45,7 +45,12 @@ QueryCacheEntry* query_cache_lookup_by_ref_and_type(QueryTableCache* cache, int 
 long long query_cache_next_ref_of_type(QueryTableCache* cache, int query_type, long long after_ref,
                                        const char* dqm_label);
 long long query_cache_next_ref_between(QueryTableCache* cache, int query_type, long long after_ref,
-                                       long long max_ref, const char* dqm_label);void query_cache_update_usage(QueryTableCache* cache, int query_ref, const char* dqm_label);
+                                       long long max_ref, const char* dqm_label);
+long long query_cache_prev_ref_of_type(QueryTableCache* cache, int query_type, long long before_ref,
+                                       const char* dqm_label);
+long long query_cache_prev_ref_between(QueryTableCache* cache, int query_type, long long before_ref,
+                                       long long min_ref, const char* dqm_label);
+void query_cache_update_usage(QueryTableCache* cache, int query_ref, const char* dqm_label);
 
 // Entry creation and cleanup
 QueryCacheEntry* query_cache_entry_create(int query_ref, int query_type, const char* sql_template,
@@ -68,5 +73,11 @@ bool database_cache_add_entry_locked(QueryTableCache* cache, QueryCacheEntry* en
  * order the bounds. Pass LLONG_MAX for max_ref to leave the upper bound open. */
 long long query_cache_next_ref_scan_locked(QueryTableCache* cache, int query_type, long long after_ref,
                                            long long max_ref);
+
+/* Shared scan behind query_cache_prev_ref_of_type / query_cache_prev_ref_between.
+ * The caller must hold the cache read lock and validate the cache pointer.
+ * Returns the highest matching ref in [min_ref, before_ref). */
+long long query_cache_prev_ref_scan_locked(QueryTableCache* cache, int query_type, long long before_ref,
+                                           long long min_ref);
 
 #endif // DATABASE_CACHE_H

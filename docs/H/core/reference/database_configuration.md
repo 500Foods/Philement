@@ -98,6 +98,7 @@ This raises the per-query budget to two minutes, allows up to 5 retries on trans
 - **Per-query timeouts for normal Conduit / migration / health-check queries** — those still use the value in `QueryRequest.timeout_seconds` (the watchdog clamps it to the configured `[min, max]`). If you need different timeouts for different query types, set them in the request that submits the query.
 - **Server-side timeouts** — engines still issue `SET statement_timeout = N` on the connection, and engines like SQLite honor `sqlite3_busy_timeout`. The watchdog is the *client-side* counterpart; both layers coexist.
 - **The cancel mechanism itself** — that is per-engine and is enabled automatically when the underlying client library is loaded successfully. If `dlsym` fails to find `PQcancel` / `mysql_kill` / `sqlite3_interrupt` / `SQLCancel`, the watchdog logs a one-time `ALERT` at startup naming the missing function.
+- **BEGIN/COMMIT/ROLLBACK duration** — those use the per-connection `TransactionTimeout` setting (default 10 seconds), not the bootstrap or watchdog knobs.
 
 ### Connection Settings
 
@@ -113,6 +114,7 @@ Each connection in `Connections` supports:
 | `User` | Authentication username | - | When enabled |
 | `Pass` | Authentication password | - | When enabled |
 | `Workers` | Worker threads for this database | DefaultWorkers | When enabled |
+| `TransactionTimeout` | Seconds allowed for BEGIN, COMMIT, and ROLLBACK on engines that enforce a client-side cap (MySQL, MariaDB, PostgreSQL, YugabyteDB, and SQLite). DB2, Firebird, and MSSQL rely on the engine/connection timeout instead. | `10` | No |
 
 \* Default enabled state:
 

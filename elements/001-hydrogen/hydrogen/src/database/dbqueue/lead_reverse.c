@@ -4,13 +4,15 @@
  * TEST Phase: Reverse applied migrations for testing
  * - Apply reverse migrations (type=1001) to undo forward migrations
  * - Start with highest APPLY value and work backwards
- * - Re-run bootstrap query between each reverse migration
+ * - Advance the in-memory APPLY cursor after each successful reverse
+ * - Reload the QTC once after the TEST phase completes
  * - Stop when APPLY reaches 0 or no more reverse migrations found
  */
 
 // Project includes
 #include <src/hydrogen.h>
 #include <src/database/database.h>
+#include <src/database/database_cache.h>
 #include <src/database/database_bootstrap.h>
 #include <src/database/migration/migration.h>
 #include <src/database/database_engine.h>
@@ -259,6 +261,69 @@ bool database_queue_apply_single_reverse_migration(DatabaseQueue* lead_queue, lo
     return success;
 }
 
+/* Walk APPLY backwards in memory after a successful reverse so the next
+ * type=1001 lookup can use the already-loaded QTC. The cursor becomes the
+ * next lower applied ref in the same band (or globally when there are no
+ * payload bands). That ref is the highest remaining type=1000 or type=1003
+ * below the one just reversed, matching what a bootstrap of remaining applied
+ * rows would produce (type=1003 alone is often only a per-band watermark).
+ * A missing integer between applied refs must not become APPLY, or the exact
+ * type=1001 lookup stops at the gap. Zero means none applied.
+ * Payload bands are then synced so APPLY can jump to another band.
+ */
+void mark_migration_reversed_in_memory(DatabaseQueue* lead_queue, long long migration_id) {
+    size_t i;
+    int band;
+    long long previous;
+
+    if (!lead_queue || migration_id <= 0) {
+        return;
+    }
+    if (lead_queue->migration_range_count > 0) {
+        band = migration_ref_band(migration_id);
+        for (i = 0; i < lead_queue->migration_range_count; i++) {
+            MigrationRange* range = &lead_queue->migration_ranges[i];
+            long long lo;
+
+            if (range->band != band || range->applied != migration_id) {
+                continue;
+            }
+            lo = (long long)range->band * 1000;
+            previous = 0;
+            if (lead_queue->query_cache) {
+                long long from_loaded;
+                long long from_applied;
+
+                // type=1003 is often only a per-band watermark, so a stale QTC
+                // after APPLY would jump to the next band. type=1000 lists the
+                // loaded forwards that APPLY already ran; those are the remaining
+                // applied refs in this band.
+                from_loaded = query_cache_prev_ref_between(lead_queue->query_cache, 1000,
+                                                           migration_id, lo, NULL);
+                from_applied = query_cache_prev_ref_between(lead_queue->query_cache, 1003,
+                                                            migration_id, lo, NULL);
+                previous = (from_loaded > from_applied) ? from_loaded : from_applied;
+            }
+            range->applied = previous;
+            break;
+        }
+        migration_ranges_sync_globals(lead_queue);
+    } else if (lead_queue->latest_applied_migration == migration_id) {
+        previous = 0;
+        if (lead_queue->query_cache) {
+            long long from_loaded;
+            long long from_applied;
+
+            from_loaded = query_cache_prev_ref_of_type(lead_queue->query_cache, 1000,
+                                                       migration_id, NULL);
+            from_applied = query_cache_prev_ref_of_type(lead_queue->query_cache, 1003,
+                                                        migration_id, NULL);
+            previous = (from_loaded > from_applied) ? from_loaded : from_applied;
+        }
+        lead_queue->latest_applied_migration = previous;
+    }
+}
+
 /*
  * Execute migration test process according to the documented algorithm
  *
@@ -267,8 +332,8 @@ bool database_queue_apply_single_reverse_migration(DatabaseQueue* lead_queue, lo
  * 2. If enabled, start a loop that checks for APPLY > 0
  * 3. For each iteration: find reverse migration (type=1001) for current APPLY value
  * 4. Apply the reverse migration through normal query pipeline
- * 5. Re-run bootstrap query to update migration state
- * 6. Check if APPLY value decremented - if so, continue loop
+ * 5. Advance the in-memory APPLY cursor and continue
+ * 6. Reload the QTC once after the loop finishes
  * 7. Stop when no more reverse migrations or error occurs
  */
 bool database_queue_lead_execute_migration_test_process(DatabaseQueue* lead_queue, const char* dqm_label) {
@@ -278,23 +343,16 @@ bool database_queue_lead_execute_migration_test_process(DatabaseQueue* lead_queu
     bool more_work = true;
     int reversed_count = 0;
 
-    // Track previous APPLY value to detect stalls (reverse migration didn't actually reverse)
-    long long previous_apply = lead_queue->latest_applied_migration;
-
-    // Continue applying reverse migrations until no more work or error
     while (more_work && overall_success) {
-        // Check if there are any applied migrations to reverse (APPLY > 0)
         if (lead_queue->latest_applied_migration <= 0) {
             more_work = false;
             log_this(dqm_label, "No applied migrations to reverse - TestMigration complete", LOG_LEVEL_DEBUG, 0);
             break;
         }
 
-        // Find next reverse migration to apply (for current APPLY value)
         long long next_reverse_migration_id = database_queue_find_next_reverse_migration_to_apply(lead_queue);
 
         if (next_reverse_migration_id == 0) {
-            // No reverse migration found for current APPLY value
             more_work = false;
             log_this(dqm_label, "No reverse migration found for APPLY=%lld - TestMigration complete", LOG_LEVEL_DEBUG, 1, lead_queue->latest_applied_migration);
             break;
@@ -302,24 +360,10 @@ bool database_queue_lead_execute_migration_test_process(DatabaseQueue* lead_queu
 
         log_this(dqm_label, "Applying reverse migration for ref=%lld", LOG_LEVEL_DEBUG, 1, next_reverse_migration_id);
 
-        // Apply the reverse migration through normal query pipeline
         if (database_queue_apply_single_reverse_migration(lead_queue, next_reverse_migration_id, dqm_label)) {
             reversed_count++;
             log_this(dqm_label, "Successfully applied reverse migration %lld (total reversed: %d)", LOG_LEVEL_DEBUG, 2, next_reverse_migration_id, reversed_count);
-
-            // Re-run bootstrap query to update state after successful reverse application
-            database_queue_execute_bootstrap_query(lead_queue);
-
-            // Check if APPLY value actually decremented - if not, reverse migration didn't take effect
-            if (lead_queue->latest_applied_migration == previous_apply) {
-                log_this(dqm_label, "Reverse migration %lld applied but APPLY value unchanged (%lld) - stopping to prevent infinite loop",
-                         LOG_LEVEL_ERROR, 2, next_reverse_migration_id, previous_apply);
-                overall_success = false;
-                break;
-            }
-
-            // Update for next iteration
-            previous_apply = lead_queue->latest_applied_migration;
+            mark_migration_reversed_in_memory(lead_queue, next_reverse_migration_id);
         } else {
             log_this(dqm_label, "Failed to apply reverse migration %lld - stopping TestMigration", LOG_LEVEL_ERROR, 1, next_reverse_migration_id);
             overall_success = false;
@@ -327,8 +371,12 @@ bool database_queue_lead_execute_migration_test_process(DatabaseQueue* lead_queu
         }
     }
 
-    // Variable 'more_work' is no longer used after the loop
     (void)more_work;
+
+    if (lead_queue->bootstrap_query) {
+        log_this(dqm_label, "Reloading query cache after TestMigration phase", LOG_LEVEL_STATE, 0);
+        database_queue_execute_bootstrap_query(lead_queue);
+    }
 
     if (overall_success) {
         log_this(dqm_label, "TestMigration process completed successfully - reversed %d migrations", LOG_LEVEL_DEBUG, 1, reversed_count);

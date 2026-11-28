@@ -210,7 +210,22 @@ bool load_database_config(json_t* root, AppConfig* config) {
                 conn->prepared_statement_cache_size = 1000;
             }
 
-            // Extract MaxQueriesPerRequest
+            // Extract TransactionTimeout (seconds) for BEGIN/COMMIT/ROLLBACK
+            json_t* tx_timeout_obj = json_object_get(conn_obj, "TransactionTimeout");
+            if (tx_timeout_obj && json_is_integer(tx_timeout_obj)) {
+                int value = (int)json_integer_value(tx_timeout_obj);
+                if (value > 0) {
+                    conn->transaction_timeout_seconds = value;
+                    log_this(SR_CONFIG_CURRENT, "Database config: Loaded TransactionTimeout: %d", LOG_LEVEL_DEBUG, 1, conn->transaction_timeout_seconds);
+                } else {
+                    log_this(SR_CONFIG_CURRENT, "Database config: WARNING - TransactionTimeout %d is not positive, using default 10", LOG_LEVEL_ERROR, 1, value);
+                    conn->transaction_timeout_seconds = 10;
+                }
+            } else {
+                conn->transaction_timeout_seconds = 10;
+            }
+
+            // Extract MaxQueriesPerRequest)
             json_t* max_queries_obj = json_object_get(conn_obj, "MaxQueriesPerRequest");
             if (max_queries_obj && json_is_integer(max_queries_obj)) {
                 int value = (int)json_integer_value(max_queries_obj);
@@ -469,6 +484,14 @@ bool load_database_config(json_t* root, AppConfig* config) {
                 snprintf(kpath, sizeof(kpath), "%s.Chat", cpath);
                 PROCESS_BOOL(root, conn, chat, kpath, "Databases");
 
+                // TransactionTimeout (seconds)
+                snprintf(kpath, sizeof(kpath), "%s.TransactionTimeout", cpath);
+                PROCESS_INT(root, conn, transaction_timeout_seconds, kpath, "Databases");
+                // cppcheck-suppress[knownConditionTrueFalse] - PROCESS_INT may overwrite the default from JSON
+                if (conn->transaction_timeout_seconds <= 0) {
+                    conn->transaction_timeout_seconds = 10;
+                }
+
             } while (0);
 
             valid_connections++;
@@ -537,6 +560,16 @@ bool load_database_config(json_t* root, AppConfig* config) {
 
                 snprintf(migrations_path, sizeof(migrations_path), "Databases.Connections.%s.Migrations", key);
                 success = success && PROCESS_STRING(root, conn, migrations, migrations_path, "Databases");
+
+                conn->transaction_timeout_seconds = 10;
+                snprintf(path, sizeof(path), "Databases.Connections.%s.TransactionTimeout", key);
+                success = success && PROCESS_INT(root, conn, transaction_timeout_seconds, path, "Databases");
+                // cppcheck-suppress[knownConditionTrueFalse] - PROCESS_INT may overwrite the default from JSON
+                if (conn->transaction_timeout_seconds <= 0) {
+                    conn->transaction_timeout_seconds = 10;
+                }
+            } else {
+                conn->transaction_timeout_seconds = 10;
             }
 
             db_index++;
@@ -762,6 +795,7 @@ void dump_database_config(const DatabaseConfig* config) {
             log_this(SR_CONFIG_CURRENT, "――― Bootstrap: %s", LOG_LEVEL_STATE,1, conn->bootstrap_query ? conn->bootstrap_query : "(not set)");
             log_this(SR_CONFIG_CURRENT, "――― AutoMigration: %s", LOG_LEVEL_STATE, 1, conn->auto_migration ? "true" : "false");
             log_this(SR_CONFIG_CURRENT, "――― TestMigration: %s", LOG_LEVEL_STATE, 1, conn->test_migration ? "true" : "false");
+            log_this(SR_CONFIG_CURRENT, "――― TransactionTimeout: %d", LOG_LEVEL_STATE, 1, conn->transaction_timeout_seconds);
             log_this(SR_CONFIG_CURRENT, "――― Migrations: %s", LOG_LEVEL_STATE, 1, conn->migrations ? conn->migrations : "(not set)");
 
             // Dump chat configuration (Phase 1) - simplified boolean

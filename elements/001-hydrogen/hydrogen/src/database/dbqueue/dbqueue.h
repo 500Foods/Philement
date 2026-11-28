@@ -67,6 +67,7 @@ struct DatabaseQueue {
     char* queue_type;              // Queue type: "Lead", "slow", "medium", "fast", "cache"
     char* bootstrap_query;         // Bootstrap query from config (only used by Lead queues)
     int prepared_statement_cache_size; // Prepared statement cache size from config (default: 1000)
+    int transaction_timeout_seconds;   // BEGIN/COMMIT/ROLLBACK timeout from config (default: 10)
 
     // Single queue instance - type determined by queue_type
     Queue* queue;                  // The actual queue for this worker
@@ -356,6 +357,8 @@ bool database_queue_apply_single_migration(DatabaseQueue* lead_queue, long long 
 long long database_queue_find_next_reverse_migration_to_apply(DatabaseQueue* lead_queue);
 bool database_queue_apply_single_reverse_migration(DatabaseQueue* lead_queue, long long migration_id, const char* dqm_label);
 bool database_queue_lead_execute_migration_test_process(DatabaseQueue* lead_queue, const char* dqm_label);
+void mark_migration_applied_in_memory(DatabaseQueue* lead_queue, long long migration_id);
+void mark_migration_reversed_in_memory(DatabaseQueue* lead_queue, long long migration_id);
 
 
 // Debug functions

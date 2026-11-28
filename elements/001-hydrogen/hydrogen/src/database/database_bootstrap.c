@@ -309,8 +309,10 @@ void database_queue_execute_bootstrap_query(DatabaseQueue* db_queue) {
                                   // - type 11: Cap-protected queries (used by Conduit cap_query endpoint)
                                   // - type 1000: Forward migrations (needed during APPLY phase)
                                   // - type 1001: Reverse migrations (needed during TEST phase)
-                                  // Skip type=1002 (diagrams) and type=1003 (applied migrations) - these are never used again
-                                  if (query_type <= 3 || query_type == 10 || query_type == 11 || query_type == 1000 || query_type == 1001) {
+                                  // - type 1003: Applied-migration rows (needed so TestMigration can walk the
+                                  //   next lower applied ref in memory without re-bootstrapping after each reverse)
+                                  // Skip type=1002 (diagrams)
+                                  if (query_type <= 3 || query_type == 10 || query_type == 11 || query_type == 1000 || query_type == 1001 || query_type == 1003) {
                                       // Convert integer queue type to string (0=slow, 1=medium, 2=fast, 3=cache)
                                       const char* queue_type_str = NULL;
                                       switch (queue_type_int) {

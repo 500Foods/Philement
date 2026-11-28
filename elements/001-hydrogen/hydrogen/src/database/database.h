@@ -93,6 +93,7 @@ struct ConnectionConfig {
     char* password;
     char* connection_string;  // Alternative to individual fields
     int timeout_seconds;
+    int transaction_timeout_seconds;  // BEGIN/COMMIT/ROLLBACK cap in seconds (default: 10)
     bool ssl_enabled;
     char* ssl_cert_path;
     char* ssl_key_path;
@@ -178,6 +179,9 @@ struct DatabaseHandle {
     time_t last_health_check;
     int consecutive_failures;
 };
+
+/* Return the BEGIN/COMMIT/ROLLBACK timeout for this handle, default 10. */
+int database_transaction_timeout_seconds(const DatabaseHandle* connection);
 
 // Database engine interface structure
 struct DatabaseEngineInterface {

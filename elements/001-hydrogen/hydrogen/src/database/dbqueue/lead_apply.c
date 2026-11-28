@@ -2,9 +2,11 @@
  * Database Queue Lead - Migration APPLY Phase
  *
  * APPLY Phase: Process loaded migrations through normal query pipeline
- * - Get list of loaded-but-not-applied migrations from bootstrap query results
+ * - Get list of loaded-but-not-applied migrations from the already-loaded QTC
  * - Handle multi-statement queries for all engines (DB2 requirement becomes universal)
- * - Re-run bootstrap query between each migration to maintain current state
+ * - Track applied refs in memory so the next migration can be chosen from the
+ *   already-loaded QTC without re-running the bootstrap query after each one
+ * - Reload the QTC once after the APPLY phase completes
  * - Execute migrations within transactions with proper rollback on failure
  */
 
@@ -294,13 +296,31 @@ bool database_queue_apply_single_migration(DatabaseQueue* lead_queue, long long 
     return success;
 }
 
+/* Record the just-applied ref in the in-memory cursor. The next migration is
+ * chosen by database_queue_find_next_migration_to_apply, which looks up the
+ * next type=1000 ref in the already-loaded QTC after this cursor and so
+ * already skips gaps (it does not assume cursor+1). The queries table is
+ * refreshed by a single bootstrap after the phase finishes.
+ */
+void mark_migration_applied_in_memory(DatabaseQueue* lead_queue, long long migration_id) {
+    if (!lead_queue || migration_id <= 0) {
+        return;
+    }
+    if (lead_queue->migration_range_count > 0) {
+        migration_ranges_note_query(lead_queue, migration_id, 1003);
+        migration_ranges_sync_globals(lead_queue);
+    } else if (migration_id > lead_queue->latest_applied_migration) {
+        lead_queue->latest_applied_migration = migration_id;
+    }
+}
+
 /*
  * Execute migration apply phase
  *
  * APPLY Phase: Process loaded migrations through normal query pipeline
- * - Get list of loaded-but-not-applied migrations from bootstrap query results
+ * - Get list of loaded-but-not-applied migrations from the already-loaded QTC
  * - Handle multi-statement queries for all engines (DB2 requirement becomes universal)
- * - Re-run bootstrap query between each migration to maintain current state
+ * - Advance applied state in memory between migrations; reload QTC once at the end
  */
 bool database_queue_lead_execute_migration_apply(DatabaseQueue* lead_queue) {
     char* dqm_label = database_queue_generate_label(lead_queue);
@@ -310,21 +330,15 @@ bool database_queue_lead_execute_migration_apply(DatabaseQueue* lead_queue) {
     bool more_work = true;
     int applied_count = 0;
 
-    // Track previous APPLY value to detect stalls (migration didn't actually apply)
-    long long previous_apply = lead_queue->latest_applied_migration;
-    
-    // Continue applying migrations until no more work or error
+    // Continue applying migrations until no more work or error.
+    // The QTC was populated by the LOAD-phase bootstrap (or the startup
+    // bootstrap when APPLY runs alone). Find the next type=1000 ref after the
+    // in-memory applied cursor instead of re-running the full bootstrap query
+    // after every migration.
     while (more_work && overall_success) {
-        // Re-run bootstrap query to get current migration state
-        // Bootstrap query ALWAYS populates QTC and updates migration info (AVAIL/LOAD/APPLY)
-        database_queue_execute_bootstrap_query(lead_queue);
-
-        // Find next migration to apply (loaded but not applied)
-        // Look for migrations with type = 1000 (loaded) that haven't been applied yet
         long long next_migration_id = database_queue_find_next_migration_to_apply(lead_queue);
 
         if (next_migration_id == 0) {
-            // No more migrations to apply
             more_work = false;
             log_this(dqm_label, "No more migrations to apply - APPLY phase complete", LOG_LEVEL_DEBUG, 0);
             break;
@@ -332,33 +346,10 @@ bool database_queue_lead_execute_migration_apply(DatabaseQueue* lead_queue) {
 
         log_this(dqm_label, "Applying migration ID: %lld", LOG_LEVEL_DEBUG, 1, next_migration_id);
 
-        // Apply the migration through normal query pipeline
         if (database_queue_apply_single_migration(lead_queue, next_migration_id, dqm_label)) {
             applied_count++;
             log_this(dqm_label, "Successfully applied migration %lld (total applied: %d)", LOG_LEVEL_DEBUG, 2, next_migration_id, applied_count);
-
-            // Re-run bootstrap query to update state after successful application
-            database_queue_execute_bootstrap_query(lead_queue);
-            
-            // Check if APPLY value actually changed - if not, migration didn't take effect.
-            // A lower band can move while the global max stays on a higher band.
-            if (lead_queue->migration_range_count > 0) {
-                const MigrationRange* range = migration_range_for_ref(lead_queue, next_migration_id);
-                if (!range || range->applied < next_migration_id) {
-                    log_this(dqm_label, "Migration %lld applied but APPLY value unchanged (%lld) - stopping to prevent infinite loop",
-                             LOG_LEVEL_ERROR, 2, next_migration_id, range ? range->applied : previous_apply);
-                    overall_success = false;
-                    break;
-                }
-            } else if (lead_queue->latest_applied_migration == previous_apply) {
-                log_this(dqm_label, "Migration %lld applied but APPLY value unchanged (%lld) - stopping to prevent infinite loop",
-                         LOG_LEVEL_ERROR, 2, next_migration_id, previous_apply);
-                overall_success = false;
-                break;
-            }
-
-            // Update for next iteration
-            previous_apply = lead_queue->latest_applied_migration;
+            mark_migration_applied_in_memory(lead_queue, next_migration_id);
         } else {
             log_this(dqm_label, "Failed to apply migration %lld - stopping APPLY phase", LOG_LEVEL_ERROR, 1, next_migration_id);
             overall_success = false;
@@ -366,8 +357,15 @@ bool database_queue_lead_execute_migration_apply(DatabaseQueue* lead_queue) {
         }
     }
 
-    // Variable 'more_work' is no longer used after the loop
     (void)more_work;
+
+    // Always reload the QTC after the batch so subsequent query traffic sees
+    // migrations that changed the queries table. There was no separate final
+    // reload before; freshness came only from the per-migration bootstrap.
+    if (lead_queue->bootstrap_query) {
+        log_this(dqm_label, "Reloading query cache after migration APPLY phase", LOG_LEVEL_STATE, 0);
+        database_queue_execute_bootstrap_query(lead_queue);
+    }
 
     if (overall_success) {
         log_this(dqm_label, "Migration APPLY phase completed successfully - applied %d migrations", LOG_LEVEL_DEBUG, 1, applied_count);

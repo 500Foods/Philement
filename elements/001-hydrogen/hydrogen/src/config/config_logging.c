@@ -153,19 +153,40 @@ bool load_logging_config(json_t* root, AppConfig* config) {
 
     // Zero out the config structure
     memset(logging_config, 0, sizeof(LoggingConfig));
-    
+
+    // HYDROGEN_LOG_LEVEL, when set, is the default for any destination or
+    // subsystem level the config does not set explicitly. Built-in Startup
+    // and Shutdown entries inherit dest->default_level in init_subsystems.
+    // An explicit Logging.*.DefaultLevel or Subsystems.* entry still wins.
+    // With no env var, destinations keep their compiled DEFAULT_* levels.
+    init_startup_log_level();
+    int default_console_level = DEFAULT_CONSOLE_LEVEL;
+    int default_file_level = DEFAULT_FILE_LEVEL;
+    int default_database_level = DEFAULT_DATABASE_LEVEL;
+    int default_notify_level = DEFAULT_NOTIFY_LEVEL;
+    const char* env_level = getenv("HYDROGEN_LOG_LEVEL");
+    if (env_level && env_level[0] != '\0') {
+        // Old log_this gated console and file by startup_log_level; apply the
+        // same floor to database/notify defaults so an unset dest cannot leak
+        // DEBUG after app_config is published.
+        default_console_level = startup_log_level;
+        default_file_level = startup_log_level;
+        default_database_level = startup_log_level;
+        default_notify_level = startup_log_level;
+    }
+
     // Initialize logging destinations with proper defaults
     logging_config->console.enabled = DEFAULT_CONSOLE_ENABLED;
-    logging_config->console.default_level = DEFAULT_CONSOLE_LEVEL;
-    
+    logging_config->console.default_level = default_console_level;
+
     logging_config->file.enabled = DEFAULT_FILE_ENABLED;
-    logging_config->file.default_level = DEFAULT_FILE_LEVEL;
-    
+    logging_config->file.default_level = default_file_level;
+
     logging_config->database.enabled = DEFAULT_DATABASE_ENABLED;
-    logging_config->database.default_level = DEFAULT_DATABASE_LEVEL;
-    
+    logging_config->database.default_level = default_database_level;
+
     logging_config->notify.enabled = DEFAULT_NOTIFY_ENABLED;
-    logging_config->notify.default_level = DEFAULT_NOTIFY_LEVEL;
+    logging_config->notify.default_level = default_notify_level;
 
 
     // Initialize log levels array

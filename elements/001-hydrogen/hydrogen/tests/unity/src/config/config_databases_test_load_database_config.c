@@ -35,6 +35,7 @@ void test_load_database_config_invalid_json_types(void);
 void test_load_database_config_missing_critical_fields(void);
 void test_load_database_config_environment_variable_expansion(void);
 void test_load_database_config_prepared_statement_cache_size(void);
+void test_load_database_config_transaction_timeout(void);
 void test_load_database_config_all_queue_types_custom(void);
 void test_cleanup_database_connection_null_pointer(void);
 void test_cleanup_database_connection_empty_config(void);
@@ -112,6 +113,7 @@ void test_load_database_config_basic_fields(void) {
     TEST_ASSERT_TRUE(config.databases.connections[0].enabled);
     TEST_ASSERT_EQUAL_STRING("sqlite", config.databases.connections[0].type);
     TEST_ASSERT_EQUAL_STRING("test.db", config.databases.connections[0].database);
+    TEST_ASSERT_EQUAL(10, config.databases.connections[0].transaction_timeout_seconds);
 
     json_decref(root);
     cleanup_database_config(&config.databases);
@@ -561,6 +563,56 @@ void test_load_database_config_prepared_statement_cache_size(void) {
     cleanup_database_config(&config.databases);
 }
 
+void test_load_database_config_transaction_timeout(void) {
+    AppConfig config = {0};
+    initialize_config_defaults(&config);
+
+    json_t* root = json_object();
+    json_t* databases_section = json_object();
+    json_t* connections_array = json_array();
+    json_t* connection_obj = json_object();
+
+    json_object_set(connection_obj, "Name", json_string("TestDB"));
+    json_object_set(connection_obj, "Enabled", json_true());
+    json_object_set(connection_obj, "Type", json_string("sqlite"));
+    json_object_set(connection_obj, "Database", json_string("test.db"));
+    json_object_set(connection_obj, "TransactionTimeout", json_integer(60));
+
+    json_array_append(connections_array, connection_obj);
+    json_object_set(databases_section, "Connections", connections_array);
+    json_object_set(root, "Databases", databases_section);
+
+    bool result = load_database_config(root, &config);
+
+    TEST_ASSERT_TRUE(result);
+    TEST_ASSERT_EQUAL(1, config.databases.connection_count);
+    TEST_ASSERT_EQUAL(60, config.databases.connections[0].transaction_timeout_seconds);
+
+    json_decref(root);
+    cleanup_database_config(&config.databases);
+
+    /* Invalid value falls back to the default of 10. */
+    memset(&config, 0, sizeof(config));
+    initialize_config_defaults(&config);
+    root = json_object();
+    databases_section = json_object();
+    connections_array = json_array();
+    connection_obj = json_object();
+    json_object_set(connection_obj, "Name", json_string("TestDB"));
+    json_object_set(connection_obj, "Enabled", json_true());
+    json_object_set(connection_obj, "Type", json_string("sqlite"));
+    json_object_set(connection_obj, "Database", json_string("test.db"));
+    json_object_set(connection_obj, "TransactionTimeout", json_integer(0));
+    json_array_append(connections_array, connection_obj);
+    json_object_set(databases_section, "Connections", connections_array);
+    json_object_set(root, "Databases", databases_section);
+    result = load_database_config(root, &config);
+    TEST_ASSERT_TRUE(result);
+    TEST_ASSERT_EQUAL(10, config.databases.connections[0].transaction_timeout_seconds);
+    json_decref(root);
+    cleanup_database_config(&config.databases);
+}
+
 void test_load_database_config_all_queue_types_custom(void) {
     AppConfig config = {0};
     initialize_config_defaults(&config);
@@ -669,6 +721,7 @@ int main(void) {
     RUN_TEST(test_load_database_config_missing_critical_fields);
     RUN_TEST(test_load_database_config_environment_variable_expansion);
     RUN_TEST(test_load_database_config_prepared_statement_cache_size);
+    RUN_TEST(test_load_database_config_transaction_timeout);
     RUN_TEST(test_load_database_config_all_queue_types_custom);
 
     return UNITY_END();

@@ -236,8 +236,11 @@ bool database_add_database(const char* name, const char* engine, const char* con
 
     // CRITICAL: Transfer prepared statement cache size BEFORE starting the worker thread
     db_queue->prepared_statement_cache_size = conn_config->prepared_statement_cache_size;
+    db_queue->transaction_timeout_seconds = conn_config->transaction_timeout_seconds > 0 ? conn_config->transaction_timeout_seconds : 10;
     log_this(SR_DATABASE, "Configured prepared statement cache size: %d", LOG_LEVEL_DEBUG, 1, 
              conn_config->prepared_statement_cache_size);
+    log_this(SR_DATABASE, "Configured transaction timeout: %d seconds", LOG_LEVEL_DEBUG, 1,
+             db_queue->transaction_timeout_seconds);
 
     // Now start the worker thread with the configuration already in place
     if (!database_queue_start_worker(db_queue)) {

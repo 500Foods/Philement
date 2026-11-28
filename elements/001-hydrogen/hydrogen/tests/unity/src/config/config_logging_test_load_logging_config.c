@@ -28,14 +28,31 @@ void test_cleanup_logging_config_with_data(void);
 void test_dump_logging_config_null_pointer(void);
 void test_dump_logging_config_basic(void);
 void test_config_logging_get_level_name(void);
+void test_load_logging_config_env_sets_unspecified_defaults(void);
+void test_load_logging_config_explicit_default_level_wins_over_env(void);
 
-// Test setup and teardown
+// Isolate HYDROGEN_LOG_LEVEL so default-level assertions are not affected
+// by the caller's environment. load_logging_config re-reads the env var.
+static char saved_hydrogen_log_level[32];
+static int had_hydrogen_log_level;
+
 void setUp(void) {
-    // Reset any global state if needed
+    const char* env = getenv("HYDROGEN_LOG_LEVEL");
+    had_hydrogen_log_level = (env != NULL);
+    if (had_hydrogen_log_level) {
+        snprintf(saved_hydrogen_log_level, sizeof(saved_hydrogen_log_level), "%s", env);
+    }
+    unsetenv("HYDROGEN_LOG_LEVEL");
+    startup_log_level = LOG_LEVEL_TRACE;
 }
 
 void tearDown(void) {
-    // Clean up after each test
+    if (had_hydrogen_log_level) {
+        setenv("HYDROGEN_LOG_LEVEL", saved_hydrogen_log_level, 1);
+    } else {
+        unsetenv("HYDROGEN_LOG_LEVEL");
+    }
+    startup_log_level = LOG_LEVEL_TRACE;
 }
 
 // ===== PARAMETER VALIDATION TESTS =====
@@ -209,6 +226,79 @@ void test_config_logging_get_level_name(void) {
     cleanup_logging_config(&config);
 }
 
+// ===== HYDROGEN_LOG_LEVEL DEFAULT PRECEDENCE =====
+
+void test_load_logging_config_env_sets_unspecified_defaults(void) {
+    AppConfig config = {0};
+    json_t* root = json_object();
+    TEST_ASSERT_NOT_NULL(root);
+
+    setenv("HYDROGEN_LOG_LEVEL", "STATE", 1);
+
+    bool result = load_logging_config(root, &config);
+    TEST_ASSERT_TRUE(result);
+    TEST_ASSERT_EQUAL(LOG_LEVEL_STATE, startup_log_level);
+    TEST_ASSERT_EQUAL(LOG_LEVEL_STATE, config.logging.console.default_level);
+    TEST_ASSERT_EQUAL(LOG_LEVEL_STATE, config.logging.file.default_level);
+    TEST_ASSERT_EQUAL(LOG_LEVEL_STATE, config.logging.database.default_level);
+    TEST_ASSERT_EQUAL(LOG_LEVEL_STATE, config.logging.notify.default_level);
+
+    // Built-in Startup/Shutdown entries inherit the dest default
+    TEST_ASSERT_EQUAL(LOG_LEVEL_STATE,
+                      get_subsystem_level_console(&config.logging, "Startup"));
+    TEST_ASSERT_EQUAL(LOG_LEVEL_STATE,
+                      get_subsystem_level_console(&config.logging, "Shutdown"));
+    // Unknown subsystems also use the dest default (not a hardcoded DEBUG)
+    TEST_ASSERT_EQUAL(LOG_LEVEL_STATE,
+                      get_subsystem_level_console(&config.logging, "Config"));
+    TEST_ASSERT_EQUAL(LOG_LEVEL_STATE,
+                      get_subsystem_level_file(&config.logging, "Config"));
+
+    cleanup_logging_config(&config.logging);
+    json_decref(root);
+}
+
+void test_load_logging_config_explicit_default_level_wins_over_env(void) {
+    AppConfig config = {0};
+    json_t* root = json_object();
+    json_t* logging = json_object();
+    json_t* console = json_object();
+    json_t* file = json_object();
+    json_t* console_subs = json_object();
+    TEST_ASSERT_NOT_NULL(root);
+    TEST_ASSERT_NOT_NULL(logging);
+    TEST_ASSERT_NOT_NULL(console);
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_NOT_NULL(console_subs);
+
+    // Env is QUIET; explicit Console.DefaultLevel=2 and one subsystem must win.
+    // File/Database/Notify have no explicit level and must follow the env.
+    setenv("HYDROGEN_LOG_LEVEL", "QUIET", 1);
+    json_object_set_new(console, "DefaultLevel", json_integer(LOG_LEVEL_STATE));
+    json_object_set_new(console_subs, "Database", json_integer(LOG_LEVEL_ERROR));
+    json_object_set_new(console, "Subsystems", console_subs);
+    json_object_set_new(logging, "Console", console);
+    json_object_set_new(logging, "File", file);
+    json_object_set_new(root, "Logging", logging);
+
+    bool result = load_logging_config(root, &config);
+    TEST_ASSERT_TRUE(result);
+    TEST_ASSERT_EQUAL(LOG_LEVEL_QUIET, startup_log_level);
+    TEST_ASSERT_EQUAL(LOG_LEVEL_STATE, config.logging.console.default_level);
+    TEST_ASSERT_EQUAL(LOG_LEVEL_QUIET, config.logging.file.default_level);
+    TEST_ASSERT_EQUAL(LOG_LEVEL_QUIET, config.logging.database.default_level);
+    TEST_ASSERT_EQUAL(LOG_LEVEL_QUIET, config.logging.notify.default_level);
+    TEST_ASSERT_EQUAL(LOG_LEVEL_STATE,
+                      get_subsystem_level_console(&config.logging, "Startup"));
+    TEST_ASSERT_EQUAL(LOG_LEVEL_ERROR,
+                      get_subsystem_level_console(&config.logging, "Database"));
+    TEST_ASSERT_EQUAL(LOG_LEVEL_STATE,
+                      get_subsystem_level_console(&config.logging, "Config"));
+
+    cleanup_logging_config(&config.logging);
+    json_decref(root);
+}
+
 // ===== MAIN TEST RUNNER =====
 
 int main(void) {
@@ -232,6 +322,8 @@ int main(void) {
 
     // Level name function tests
     RUN_TEST(test_config_logging_get_level_name);
+    RUN_TEST(test_load_logging_config_env_sets_unspecified_defaults);
+    RUN_TEST(test_load_logging_config_explicit_default_level_wins_over_env);
 
     return UNITY_END();
 }

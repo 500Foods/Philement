@@ -46,8 +46,8 @@ bool postgresql_begin_transaction(DatabaseHandle* connection, DatabaseIsolationL
     void* res = PQexec_ptr(pg_conn->connection, query);
 
     // Check if query took too long (approximate check)
-    if (check_timeout_expired(start_time, 10)) {
-        log_this(SR_DATABASE, "PostgreSQL BEGIN TRANSACTION execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+    if (check_timeout_expired(start_time, database_transaction_timeout_seconds(connection))) {
+        log_this(SR_DATABASE, "PostgreSQL BEGIN TRANSACTION execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
         if (res) PQclear_ptr(res);
         return false;
     }
@@ -117,8 +117,8 @@ bool postgresql_commit_transaction(DatabaseHandle* connection, Transaction* tran
     void* res = PQexec_ptr(pg_conn->connection, "COMMIT");
 
     // Check if commit took too long
-    if (check_timeout_expired(start_time, 10)) {
-        log_this(SR_DATABASE, "PostgreSQL COMMIT execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+    if (check_timeout_expired(start_time, database_transaction_timeout_seconds(connection))) {
+        log_this(SR_DATABASE, "PostgreSQL COMMIT execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
         if (res) PQclear_ptr(res);
         return false;
     }
@@ -155,8 +155,8 @@ bool postgresql_rollback_transaction(DatabaseHandle* connection, Transaction* tr
     void* res = PQexec_ptr(pg_conn->connection, "ROLLBACK");
 
     // Check if rollback took too long
-    if (check_timeout_expired(start_time, 10)) {
-        log_this(SR_DATABASE, "PostgreSQL ROLLBACK execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+    if (check_timeout_expired(start_time, database_transaction_timeout_seconds(connection))) {
+        log_this(SR_DATABASE, "PostgreSQL ROLLBACK execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
         if (res) PQclear_ptr(res);
         return false;
     }

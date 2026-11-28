@@ -1,4 +1,12 @@
 {
+    "mDNSClient": {
+        "EnableIPv4": false,
+        "EnableIPv6": false
+    },
+    "mDNSServer": {
+        "EnableIPv4": false,
+        "EnableIPv6": false
+    },
     "Server": {
         "ServerName": "hydrogen-test-25"
     },

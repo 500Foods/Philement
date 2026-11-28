@@ -20,10 +20,11 @@ bool database_queue_lead_execute_migration_apply(DatabaseQueue* lead_queue);
 // Test function prototypes
 void test_execute_migration_apply_empty_cache(void);
 void test_execute_migration_apply_apply_failure(void);
-void test_execute_migration_apply_apply_unchanged(void);
+void test_execute_migration_apply_advances_in_memory(void);
 void test_execute_migration_apply_success_single(void);
 void test_execute_migration_apply_success_multiple(void);
 void test_execute_migration_apply_rollback_on_execute_failure(void);
+void test_execute_migration_apply_skips_loaded_gap(void);
 
 static DatabaseQueue* create_mock_lead_queue(const char* db_name) {
     DatabaseQueue* queue = calloc(1, sizeof(DatabaseQueue));
@@ -93,7 +94,7 @@ void test_execute_migration_apply_apply_failure(void) {
     destroy_mock_lead_queue(queue);
 }
 
-void test_execute_migration_apply_apply_unchanged(void) {
+void test_execute_migration_apply_advances_in_memory(void) {
     DatabaseQueue* queue = create_mock_lead_queue("testdb");
     QueryCacheEntry* entry;
     TEST_ASSERT_NOT_NULL(queue);
@@ -103,18 +104,19 @@ void test_execute_migration_apply_apply_unchanged(void) {
         1, 1000, "SELECT 1;", "Test migration", "slow", 30, "testdb");
     TEST_ASSERT_NOT_NULL(entry);
     TEST_ASSERT_TRUE(query_cache_add_entry(queue->query_cache, entry, "testdb"));
+    mock_database_engine_set_execute_json_data(
+        "[{\"ref\":1,\"type\":1003,\"query\":\"SELECT 1;\",\"name\":\"Test migration\",\"queue\":0,\"timeout\":30}]");
     mock_database_engine_set_begin_result(true);
     mock_database_engine_set_execute_result(true);
     mock_database_engine_set_commit_result(true);
-    TEST_ASSERT_FALSE(database_queue_lead_execute_migration_apply(queue));
+    TEST_ASSERT_TRUE(database_queue_lead_execute_migration_apply(queue));
+    TEST_ASSERT_EQUAL(1, queue->latest_applied_migration);
     destroy_mock_lead_queue(queue);
 }
 
 // Test database_queue_lead_execute_migration_apply with a single migration
-// that successfully applies and updates latest_applied_migration.
-// The bootstrap query mock returns JSON with a type 1003 (applied) entry
-// so that after apply_single_migration succeeds, the second bootstrap query
-// updates latest_applied_migration from 0 to 1, preventing a stall.
+// that successfully applies. Applied state is advanced in memory; the QTC is
+// reloaded once after the phase finishes.
 void test_execute_migration_apply_success_single(void) {
     DatabaseQueue* queue = create_mock_lead_queue("testdb");
     TEST_ASSERT_NOT_NULL(queue);
@@ -128,8 +130,7 @@ void test_execute_migration_apply_success_single(void) {
     TEST_ASSERT_NOT_NULL(entry);
     TEST_ASSERT_TRUE(query_cache_add_entry(queue->query_cache, entry, "testdb"));
 
-    // Mock bootstrap query result: include a type 1003 (applied) entry
-    // so latest_applied_migration gets set to 1 after the second bootstrap
+    // Mock bootstrap query result: type 1003 so the final QTC reload keeps APPLY=1
     const char* bootstrap_json =
         "[{\"ref\":1,\"type\":1003,\"query\":\"SELECT 1;\",\"name\":\"Test migration\",\"queue\":0,\"timeout\":30}]";
     mock_database_engine_set_execute_json_data(bootstrap_json);
@@ -141,6 +142,7 @@ void test_execute_migration_apply_success_single(void) {
 
     bool result = database_queue_lead_execute_migration_apply(queue);
     TEST_ASSERT_TRUE(result);
+    TEST_ASSERT_EQUAL(1, queue->latest_applied_migration);
 
     destroy_mock_lead_queue(queue);
 }
@@ -209,13 +211,45 @@ void test_execute_migration_apply_rollback_on_execute_failure(void) {
     destroy_mock_lead_queue(queue);
 }
 
+// Test: type=1000 refs 1001 then 1020 (gap at 1002..1019) both apply; cursor does not assume +1.
+void test_execute_migration_apply_skips_loaded_gap(void) {
+    DatabaseQueue* queue = create_mock_lead_queue("testdb");
+    QueryCacheEntry* entry;
+    TEST_ASSERT_NOT_NULL(queue);
+
+    queue->query_cache = query_cache_create("testdb");
+    TEST_ASSERT_NOT_NULL(queue->query_cache);
+    entry = query_cache_entry_create(
+        1001, 1000, "SELECT 1001;", "Migration 1001", "slow", 30, "testdb");
+    TEST_ASSERT_NOT_NULL(entry);
+    TEST_ASSERT_TRUE(query_cache_add_entry(queue->query_cache, entry, "testdb"));
+    entry = query_cache_entry_create(
+        1020, 1000, "SELECT 1020;", "Migration 1020", "slow", 30, "testdb");
+    TEST_ASSERT_NOT_NULL(entry);
+    TEST_ASSERT_TRUE(query_cache_add_entry(queue->query_cache, entry, "testdb"));
+
+    mock_database_engine_set_execute_json_data(
+        "[{\"ref\":1001,\"type\":1003,\"query\":\"SELECT 1001;\",\"name\":\"Migration 1001\",\"queue\":0,\"timeout\":30},"
+        "{\"ref\":1020,\"type\":1003,\"query\":\"SELECT 1020;\",\"name\":\"Migration 1020\",\"queue\":0,\"timeout\":30}]");
+    mock_database_engine_set_begin_result(true);
+    mock_database_engine_set_execute_result(true);
+    mock_database_engine_set_commit_result(true);
+    queue->latest_applied_migration = 0;
+
+    TEST_ASSERT_TRUE(database_queue_lead_execute_migration_apply(queue));
+    TEST_ASSERT_EQUAL(1020, queue->latest_applied_migration);
+
+    destroy_mock_lead_queue(queue);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_execute_migration_apply_empty_cache);
     RUN_TEST(test_execute_migration_apply_apply_failure);
-    RUN_TEST(test_execute_migration_apply_apply_unchanged);
+    RUN_TEST(test_execute_migration_apply_advances_in_memory);
     RUN_TEST(test_execute_migration_apply_success_single);
     RUN_TEST(test_execute_migration_apply_success_multiple);
     RUN_TEST(test_execute_migration_apply_rollback_on_execute_failure);
+    RUN_TEST(test_execute_migration_apply_skips_loaded_gap);
     return UNITY_END();
 }

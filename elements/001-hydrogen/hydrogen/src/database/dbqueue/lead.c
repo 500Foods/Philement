@@ -599,6 +599,7 @@ bool database_queue_spawn_child_queue(DatabaseQueue* lead_queue, const char* que
         }
     }
     child_queue->queue_number = next_queue_number;
+    child_queue->transaction_timeout_seconds = lead_queue->transaction_timeout_seconds;
 
     // Start the worker thread for the child queue
     if (!database_queue_start_worker(child_queue)) {

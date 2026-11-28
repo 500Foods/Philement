@@ -68,8 +68,8 @@ bool sqlite_begin_transaction(DatabaseHandle* connection, DatabaseIsolationLevel
     int result = sqlite3_exec_ptr(sqlite_conn->db, query, NULL, NULL, &error_msg);
     
     // Check if operation took too long
-    if (sqlite_check_timeout_expired(start_time, 10)) {
-        log_this(SR_DATABASE, "SQLite BEGIN TRANSACTION execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+    if (sqlite_check_timeout_expired(start_time, database_transaction_timeout_seconds(connection))) {
+        log_this(SR_DATABASE, "SQLite BEGIN TRANSACTION execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
         if (error_msg) {
             free(error_msg);
         }
@@ -136,8 +136,8 @@ bool sqlite_commit_transaction(DatabaseHandle* connection, Transaction* transact
     int result = sqlite3_exec_ptr(sqlite_conn->db, "COMMIT;", NULL, NULL, &error_msg);
     
     // Check if commit took too long
-    if (sqlite_check_timeout_expired(start_time, 10)) {
-        log_this(SR_DATABASE, "SQLite COMMIT execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+    if (sqlite_check_timeout_expired(start_time, database_transaction_timeout_seconds(connection))) {
+        log_this(SR_DATABASE, "SQLite COMMIT execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
         if (error_msg) {
             free(error_msg);
         }
@@ -182,8 +182,8 @@ bool sqlite_rollback_transaction(DatabaseHandle* connection, Transaction* transa
     int result = sqlite3_exec_ptr(sqlite_conn->db, "ROLLBACK;", NULL, NULL, &error_msg);
     
     // Check if rollback took too long
-    if (sqlite_check_timeout_expired(start_time, 10)) {
-        log_this(SR_DATABASE, "SQLite ROLLBACK execution time exceeded 10 seconds", LOG_LEVEL_ERROR, 0);
+    if (sqlite_check_timeout_expired(start_time, database_transaction_timeout_seconds(connection))) {
+        log_this(SR_DATABASE, "SQLite ROLLBACK execution time exceeded %d seconds", LOG_LEVEL_ERROR, 1, database_transaction_timeout_seconds(connection));
         if (error_msg) {
             free(error_msg);
         }
