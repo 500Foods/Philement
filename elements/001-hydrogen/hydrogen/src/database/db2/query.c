@@ -164,28 +164,22 @@ bool db2_fetch_row_data(void* stmt_handle, char** column_names, int column_count
     
     // Add comma between rows if not first row
     if (!first_row) {
-        if (!db2_ensure_json_buffer_capacity(json_buffer, *json_buffer_size, json_buffer_capacity, 2)) {
+        if (!database_json_buffer_append(json_buffer, json_buffer_size, json_buffer_capacity, ",", 1)) {
             return false;
         }
-        strcat(*json_buffer, ",");
-        (*json_buffer_size)++;
     }
 
     // Start JSON object for this row
-    if (!db2_ensure_json_buffer_capacity(json_buffer, *json_buffer_size, json_buffer_capacity, 2)) {
+    if (!database_json_buffer_append(json_buffer, json_buffer_size, json_buffer_capacity, "{", 1)) {
         return false;
     }
-    strcat(*json_buffer, "{");
-    (*json_buffer_size)++;
 
     // Fetch each column
     for (int col = 0; col < column_count; col++) {
         if (col > 0) {
-            if (!db2_ensure_json_buffer_capacity(json_buffer, *json_buffer_size, json_buffer_capacity, 2)) {
+            if (!database_json_buffer_append(json_buffer, json_buffer_size, json_buffer_capacity, ",", 1)) {
                 return false;
             }
-            strcat(*json_buffer, ",");
-            (*json_buffer_size)++;
         }
 
         // Get column type to determine if we should quote the value
@@ -306,11 +300,9 @@ bool db2_fetch_row_data(void* stmt_handle, char** column_names, int column_count
     }
 
     // End JSON object for this row
-    if (!db2_ensure_json_buffer_capacity(json_buffer, *json_buffer_size, json_buffer_capacity, 2)) {
+    if (!database_json_buffer_append(json_buffer, json_buffer_size, json_buffer_capacity, "}", 1)) {
         return false;
     }
-    strcat(*json_buffer, "}");
-    (*json_buffer_size)++;
     
     return true;
 }

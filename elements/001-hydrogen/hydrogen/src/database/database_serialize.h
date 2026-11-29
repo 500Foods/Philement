@@ -21,4 +21,9 @@ bool database_json_format_value(const char* column_name, const char* value, bool
 bool database_json_ensure_buffer_capacity(char** buffer, size_t current_size,
                                          size_t* capacity, size_t needed_size);
 
+// Append len bytes at offset *size (no strlen/strcat on the growing buffer),
+// growing geometrically and keeping the buffer NUL-terminated
+bool database_json_buffer_append(char** buffer, size_t* size, size_t* capacity,
+                                 const char* piece, size_t len);
+
 #endif // DATABASE_SERIALIZE_H

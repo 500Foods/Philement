@@ -23,6 +23,8 @@ bool mysql_build_json_from_result(void* mysql_result, size_t row_count, size_t c
                                    char** column_names, char** json_buffer);
 size_t mysql_calculate_json_buffer_size(size_t row_count, size_t column_count);
 int mysql_json_escape_string(const char* input, char* output, size_t output_size);
+bool mysql_json_append_column(char** json_buffer, size_t* json_len, size_t* json_cap,
+                              const char* col_name, const char* value, bool is_numeric);
 
 // Additional helper functions for query execution (non-static for testing)
 bool mysql_validate_query_parameters(const DatabaseHandle* connection, const QueryRequest* request, QueryResult** result);

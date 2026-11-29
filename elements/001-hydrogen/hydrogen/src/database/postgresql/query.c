@@ -433,16 +433,17 @@ bool postgresql_execute_query(DatabaseHandle* connection, QueryRequest* request,
         }
 
         strcpy(db_result->data_json, "[");
+        size_t json_len = 1; // tracked write offset: no strlen/strcat on the growing buffer
         for (size_t row = 0; row < db_result->row_count; row++) {
-            if (row > 0) strcat(db_result->data_json, ",");
+            if (row > 0) database_json_buffer_append(&db_result->data_json, &json_len, &json_size, ",", 1);
             
             // Track start of this row for debug logging
-            size_t row_start_pos = strlen(db_result->data_json);
+            size_t row_start_pos = json_len;
             
-            strcat(db_result->data_json, "{");
+            database_json_buffer_append(&db_result->data_json, &json_len, &json_size, "{", 1);
 
             for (size_t col = 0; col < db_result->column_count; col++) {
-                if (col > 0) strcat(db_result->data_json, ",");
+                if (col > 0) database_json_buffer_append(&db_result->data_json, &json_len, &json_size, ",", 1);
                 
                 // Get column type to determine if we should quote the value
                 int col_type_oid = PQftype_ptr ? PQftype_ptr(pg_result, (int)col) : 0;
@@ -465,7 +466,7 @@ bool postgresql_execute_query(DatabaseHandle* connection, QueryRequest* request,
                 size_t needed_size = strlen(col_name) + (value_len * 2) + 20; // Extra for escaping
                 
                 // Ensure buffer has enough space
-                size_t current_len = strlen(db_result->data_json);
+                size_t current_len = json_len;
                 if (current_len + needed_size > json_size) {
                     json_size = (current_len + needed_size) * 2;
                     char* new_json = realloc(db_result->data_json, json_size);
@@ -525,6 +526,7 @@ bool postgresql_execute_query(DatabaseHandle* connection, QueryRequest* request,
                     // NULL value
                     sprintf(append_pos, "\"%s\":null", col_name);
                 }
+                json_len += strlen(append_pos);
 
                 // Clean up formatted value if it was allocated
                 if (formatted_value) {
@@ -538,11 +540,11 @@ bool postgresql_execute_query(DatabaseHandle* connection, QueryRequest* request,
                 //     db_result->column_names[col],
                 //     value ? value : "NULL");
             }
-            strcat(db_result->data_json, "}");
+            database_json_buffer_append(&db_result->data_json, &json_len, &json_size, "}", 1);
             
             // Debug: Log first row JSON for diagnosis
             if (row == 0) {
-                size_t row_len = strlen(db_result->data_json) - row_start_pos;
+                size_t row_len = json_len - row_start_pos;
                 char* row_json = strndup(db_result->data_json + row_start_pos, row_len);
                 if (row_json) {
 //                    log_this(designator, "PostgreSQL first row JSON: %s", LOG_LEVEL_DEBUG, 1, row_json);
@@ -550,7 +552,7 @@ bool postgresql_execute_query(DatabaseHandle* connection, QueryRequest* request,
                 }
             }
         }
-        strcat(db_result->data_json, "]");
+        database_json_buffer_append(&db_result->data_json, &json_len, &json_size, "]", 1);
 
         // log_this(designator, "PostgreSQL execute_query: Complete result JSON: %s", LOG_LEVEL_DEBUG, 1, db_result->data_json);
     } else {
@@ -777,16 +779,17 @@ bool postgresql_execute_prepared(DatabaseHandle* connection, const PreparedState
         }
 
         strcpy(db_result->data_json, "[");
+        size_t json_len = 1; // tracked write offset: no strlen/strcat on the growing buffer
         for (size_t row = 0; row < db_result->row_count; row++) {
-            if (row > 0) strcat(db_result->data_json, ",");
+            if (row > 0) database_json_buffer_append(&db_result->data_json, &json_len, &json_size, ",", 1);
 
             // Track start of this row for debug logging
-            size_t row_start_pos = strlen(db_result->data_json);
+            size_t row_start_pos = json_len;
 
-            strcat(db_result->data_json, "{");
+            database_json_buffer_append(&db_result->data_json, &json_len, &json_size, "{", 1);
 
             for (size_t col = 0; col < db_result->column_count; col++) {
-                if (col > 0) strcat(db_result->data_json, ",");
+                if (col > 0) database_json_buffer_append(&db_result->data_json, &json_len, &json_size, ",", 1);
 
                 // Get column type to determine if we should quote the value
                 int col_type_oid = PQftype_ptr ? PQftype_ptr(pg_result, (int)col) : 0;
@@ -809,7 +812,7 @@ bool postgresql_execute_prepared(DatabaseHandle* connection, const PreparedState
                 size_t needed_size = strlen(col_name) + (value_len * 2) + 20; // Extra for escaping
 
                 // Ensure buffer has enough space
-                size_t current_len = strlen(db_result->data_json);
+                size_t current_len = json_len;
                 if (current_len + needed_size > json_size) {
                     json_size = (current_len + needed_size) * 2;
                     char* new_json = realloc(db_result->data_json, json_size);
@@ -869,12 +872,13 @@ bool postgresql_execute_prepared(DatabaseHandle* connection, const PreparedState
                     // NULL value
                     sprintf(append_pos, "\"%s\":null", col_name);
                 }
+                json_len += strlen(append_pos);
             }
-            strcat(db_result->data_json, "}");
+            database_json_buffer_append(&db_result->data_json, &json_len, &json_size, "}", 1);
 
             // Debug: Log first row JSON for diagnosis
             if (row == 0) {
-                size_t row_len = strlen(db_result->data_json) - row_start_pos;
+                size_t row_len = json_len - row_start_pos;
                 char* row_json = strndup(db_result->data_json + row_start_pos, row_len);
                 if (row_json) {
 //                    log_this(designator, "PostgreSQL first row JSON: %s", LOG_LEVEL_DEBUG, 1, row_json);
@@ -882,7 +886,7 @@ bool postgresql_execute_prepared(DatabaseHandle* connection, const PreparedState
                 }
             }
         }
-        strcat(db_result->data_json, "]");
+        database_json_buffer_append(&db_result->data_json, &json_len, &json_size, "]", 1);
 
         // log_this(designator, "PostgreSQL execute_prepared: Complete result JSON: %s", LOG_LEVEL_DEBUG, 1, db_result->data_json);
     } else {

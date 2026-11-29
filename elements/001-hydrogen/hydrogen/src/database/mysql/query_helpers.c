@@ -7,6 +7,7 @@
 
 #include <src/hydrogen.h>
 #include <src/database/database.h>
+#include <src/database/database_serialize.h>
 #include <src/database/mysql/types.h>
 #include <src/database/mysql/connection.h>
 #include <src/database/mysql/query.h>
@@ -169,104 +170,83 @@ bool mysql_build_json_from_result(void* mysql_result, size_t row_count, size_t c
 
     const MYSQL_FIELD_COMPLETE* fields = mysql_fetch_fields_ptr ? (const MYSQL_FIELD_COMPLETE*)mysql_fetch_fields_ptr(mysql_result) : NULL;
 
-    size_t json_size = 1024 * row_count;
-    *json_buffer = calloc(1, json_size);
+    // Linear build: the write offset is tracked, so nothing rescans the
+    // growing buffer with strlen/strcat (bootstrap results are several MB).
+    size_t json_cap = 1024 * row_count;
+    size_t json_len = 0;
+    *json_buffer = calloc(1, json_cap);
     if (!*json_buffer) {
         return false;
     }
 
-    strcpy(*json_buffer, "[");
-    for (size_t row = 0; row < row_count; row++) {
-        if (row > 0) strcat(*json_buffer, ",");
+    bool ok = database_json_buffer_append(json_buffer, &json_len, &json_cap, "[", 1);
+    for (size_t row = 0; ok && row < row_count; row++) {
+        if (row > 0) {
+            ok = database_json_buffer_append(json_buffer, &json_len, &json_cap, ",", 1);
+        }
 
         // MYSQL_ROW is char** (array of strings)
         char** row_data = (char**)mysql_fetch_row_ptr(mysql_result);
-        if (row_data) {
-            strcat(*json_buffer, "{");
-            for (size_t col = 0; col < column_count; col++) {
-                if (col > 0) strcat(*json_buffer, ",");
-
-                // Build column JSON
-                const char* col_name = column_names ? column_names[col] : "unknown";
-
-                // Check for NULL value
-                if (row_data[col] == NULL) {
-                    // Ensure buffer has room for null value
-                    size_t needed = strlen(col_name) + 10; // "name":null plus comma
-                    if (strlen(*json_buffer) + needed >= json_size) {
-                        json_size = json_size * 2 + needed;
-                        char* new_json = realloc(*json_buffer, json_size);
-                        if (!new_json) break;
-                        *json_buffer = new_json;
-                    }
-                    char* pos = *json_buffer + strlen(*json_buffer);
-                    snprintf(pos, json_size - strlen(*json_buffer), "\"%s\":null", col_name);
-                } else {
-                    // Check if column is numeric type
-                    bool is_numeric = fields && mysql_is_numeric_type(fields[col].type);
-
-                    if (is_numeric) {
-                        // Numeric types - no quotes around value (JSON number)
-                        size_t needed = strlen(col_name) + strlen(row_data[col]) + 10;
-                        if (strlen(*json_buffer) + needed >= json_size) {
-                            json_size = json_size * 2 + needed;
-                            char* new_json = realloc(*json_buffer, json_size);
-                            if (!new_json) break;
-                            *json_buffer = new_json;
-                        }
-                        char* pos = *json_buffer + strlen(*json_buffer);
-                        snprintf(pos, json_size - strlen(*json_buffer), "\"%s\":%s", col_name, row_data[col]);
-                    } else {
-                        // String types - trim trailing whitespace, escape and quote the value
-                        // For large strings (like migration SQL), use dynamic allocation for escaped data
-                        // row_data[col] is guaranteed non-NULL here (in else block of NULL check)
-                        
-                        // Duplicate and trim the value
-                        char* trimmed_value = strdup(row_data[col]);
-                        if (trimmed_value) {
-                            mysql_trim_trailing_whitespace(trimmed_value);
-                        }
-                        
-                        size_t escaped_size = (trimmed_value ? strlen(trimmed_value) : strlen(row_data[col])) * 2 + 1;
-                        char* escaped_data = calloc(1, escaped_size);
-                        if (!escaped_data) {
-                            free(trimmed_value);
-                            size_t needed = strlen(col_name) + 10;
-                            if (strlen(*json_buffer) + needed >= json_size) {
-                                json_size = json_size * 2 + needed;
-                                char* new_json = realloc(*json_buffer, json_size);
-                                if (!new_json) break;
-                                *json_buffer = new_json;
-                            }
-                            char* pos = *json_buffer + strlen(*json_buffer);
-                            snprintf(pos, json_size - strlen(*json_buffer), "\"%s\":null", col_name);
-                        } else {
-                            mysql_json_escape_string(trimmed_value ? trimmed_value : row_data[col], escaped_data, escaped_size);
-                            size_t needed = strlen(col_name) + strlen(escaped_data) + 10;
-                            if (strlen(*json_buffer) + needed >= json_size) {
-                                json_size = json_size * 2 + needed;
-                                char* new_json = realloc(*json_buffer, json_size);
-                                if (!new_json) {
-                                    free(escaped_data);
-                                    free(trimmed_value);
-                                    break;
-                                }
-                                *json_buffer = new_json;
-                            }
-                            char* pos = *json_buffer + strlen(*json_buffer);
-                            snprintf(pos, json_size - strlen(*json_buffer), "\"%s\":\"%s\"", col_name, escaped_data);
-                            free(escaped_data);
-                            free(trimmed_value);
-                        }
-                    }
+        if (ok && row_data) {
+            ok = database_json_buffer_append(json_buffer, &json_len, &json_cap, "{", 1);
+            for (size_t col = 0; ok && col < column_count; col++) {
+                if (col > 0) {
+                    ok = database_json_buffer_append(json_buffer, &json_len, &json_cap, ",", 1);
                 }
+                const char* col_name = column_names ? column_names[col] : "unknown";
+                bool is_numeric = fields && mysql_is_numeric_type(fields[col].type);
+                ok = ok && mysql_json_append_column(json_buffer, &json_len, &json_cap,
+                                                    col_name, row_data[col], is_numeric);
             }
-            strcat(*json_buffer, "}");
+            ok = ok && database_json_buffer_append(json_buffer, &json_len, &json_cap, "}", 1);
         }
     }
-    strcat(*json_buffer, "]");
+    ok = ok && database_json_buffer_append(json_buffer, &json_len, &json_cap, "]", 1);
 
+    if (!ok) {
+        free(*json_buffer);
+        *json_buffer = NULL;
+        return false;
+    }
     return true;
+}
+
+// Append one "name":value pair to a linear JSON buffer (non-static for testing).
+// value NULL -> null; numeric -> raw; otherwise trailing whitespace trimmed,
+// escaped and quoted. Bytes match the previous snprintf-based builders.
+bool mysql_json_append_column(char** json_buffer, size_t* json_len, size_t* json_cap,
+                              const char* col_name, const char* value, bool is_numeric) {
+    if (!col_name ||
+        !database_json_buffer_append(json_buffer, json_len, json_cap, "\"", 1) ||
+        !database_json_buffer_append(json_buffer, json_len, json_cap, col_name, strlen(col_name)) ||
+        !database_json_buffer_append(json_buffer, json_len, json_cap, "\":", 2)) {
+        return false;
+    }
+    if (!value) {
+        return database_json_buffer_append(json_buffer, json_len, json_cap, "null", 4);
+    }
+    if (is_numeric) {
+        return database_json_buffer_append(json_buffer, json_len, json_cap, value, strlen(value));
+    }
+
+    char* trimmed_value = strdup(value);
+    if (trimmed_value) {
+        mysql_trim_trailing_whitespace(trimmed_value);
+    }
+    const char* src = trimmed_value ? trimmed_value : value;
+    size_t escaped_size = strlen(src) * 2 + 1;
+    char* escaped_data = calloc(1, escaped_size);
+    if (!escaped_data) {
+        free(trimmed_value);
+        return database_json_buffer_append(json_buffer, json_len, json_cap, "null", 4);
+    }
+    mysql_json_escape_string(src, escaped_data, escaped_size);
+    bool ok = database_json_buffer_append(json_buffer, json_len, json_cap, "\"", 1)
+           && database_json_buffer_append(json_buffer, json_len, json_cap, escaped_data, strlen(escaped_data))
+           && database_json_buffer_append(json_buffer, json_len, json_cap, "\"", 1);
+    free(escaped_data);
+    free(trimmed_value);
+    return ok;
 }
 
 // Helper function to calculate JSON buffer size (non-static for testing)
@@ -380,99 +360,8 @@ bool mysql_process_query_result(void* mysql_result, QueryResult* db_result, cons
 
         // Convert result to JSON
         if (db_result->row_count > 0 && db_result->column_count > 0 && mysql_fetch_row_ptr) {
-            size_t json_size = 1024 * db_result->row_count;
-            db_result->data_json = calloc(1, json_size);
-            if (db_result->data_json) {
-                strcpy(db_result->data_json, "[");
-                for (size_t row = 0; row < db_result->row_count; row++) {
-                    if (row > 0) strcat(db_result->data_json, ",");
-
-                    // MYSQL_ROW is char** (array of strings)
-                    char** row_data = (char**)mysql_fetch_row_ptr(mysql_result);
-                    if (row_data) {
-                        strcat(db_result->data_json, "{");
-                        for (size_t col = 0; col < db_result->column_count; col++) {
-                            if (col > 0) strcat(db_result->data_json, ",");
-
-                            // Build column JSON
-                            const char* col_name = db_result->column_names ? db_result->column_names[col] : "unknown";
-
-                            // Check for NULL value
-                            if (row_data[col] == NULL) {
-                                // Ensure buffer has room for null value
-                                size_t needed = strlen(col_name) + 10; // "name":null plus comma
-                                if (strlen(db_result->data_json) + needed >= json_size) {
-                                    json_size = json_size * 2 + needed;
-                                    char* new_json = realloc(db_result->data_json, json_size);
-                                    if (!new_json) break;
-                                    db_result->data_json = new_json;
-                                }
-                                char* pos = db_result->data_json + strlen(db_result->data_json);
-                                snprintf(pos, json_size - strlen(db_result->data_json), "\"%s\":null", col_name);
-                            } else {
-                                // Check if column is numeric type
-                                bool is_numeric = fields && mysql_is_numeric_type(fields[col].type);
-
-                                if (is_numeric) {
-                                    // Numeric types - no quotes around value (JSON number)
-                                    size_t needed = strlen(col_name) + strlen(row_data[col]) + 10;
-                                    if (strlen(db_result->data_json) + needed >= json_size) {
-                                        json_size = json_size * 2 + needed;
-                                        char* new_json = realloc(db_result->data_json, json_size);
-                                        if (!new_json) break;
-                                        db_result->data_json = new_json;
-                                    }
-                                    char* pos = db_result->data_json + strlen(db_result->data_json);
-                                    snprintf(pos, json_size - strlen(db_result->data_json), "\"%s\":%s", col_name, row_data[col]);
-                                } else {
-                                    // String types - trim trailing whitespace, escape and quote the value
-                                    // For large strings (like migration SQL), use dynamic allocation for escaped data
-                                    // row_data[col] is guaranteed non-NULL here (in else block of NULL check)
-                                    
-                                    // Duplicate and trim the value
-                                    char* trimmed_value = strdup(row_data[col]);
-                                    if (trimmed_value) {
-                                        mysql_trim_trailing_whitespace(trimmed_value);
-                                    }
-                                    
-                                    size_t escaped_size = (trimmed_value ? strlen(trimmed_value) : strlen(row_data[col])) * 2 + 1;
-                                    char* escaped_data = calloc(1, escaped_size);
-                                    if (!escaped_data) {
-                                        free(trimmed_value);
-                                        size_t needed = strlen(col_name) + 10;
-                                        if (strlen(db_result->data_json) + needed >= json_size) {
-                                            json_size = json_size * 2 + needed;
-                                            char* new_json = realloc(db_result->data_json, json_size);
-                                            if (!new_json) break;
-                                            db_result->data_json = new_json;
-                                        }
-                                        char* pos = db_result->data_json + strlen(db_result->data_json);
-                                        snprintf(pos, json_size - strlen(db_result->data_json), "\"%s\":null", col_name);
-                                    } else {
-                                        mysql_json_escape_string(trimmed_value ? trimmed_value : row_data[col], escaped_data, escaped_size);
-                                        size_t needed = strlen(col_name) + strlen(escaped_data) + 10;
-                                        if (strlen(db_result->data_json) + needed >= json_size) {
-                                            json_size = json_size * 2 + needed;
-                                            char* new_json = realloc(db_result->data_json, json_size);
-                                            if (!new_json) {
-                                                free(escaped_data);
-                                                free(trimmed_value);
-                                                break;
-                                            }
-                                            db_result->data_json = new_json;
-                                        }
-                                        char* pos = db_result->data_json + strlen(db_result->data_json);
-                                        snprintf(pos, json_size - strlen(db_result->data_json), "\"%s\":\"%s\"", col_name, escaped_data);
-                                        free(escaped_data);
-                                        free(trimmed_value);
-                                    }
-                                }
-                            }
-                        }
-                        strcat(db_result->data_json, "}");
-                    }
-                }
-                strcat(db_result->data_json, "]");
+            if (mysql_build_json_from_result(mysql_result, db_result->row_count, db_result->column_count,
+                                             db_result->column_names, &db_result->data_json)) {
 
                 log_this(designator, "MySQL execute_query: Generated result JSON", LOG_LEVEL_TRACE, 0);
             }
@@ -712,13 +601,14 @@ bool mysql_process_prepared_result(void* mysql_result, QueryResult* db_result, v
         }
         log_this(designator, "MySQL prepared stmt fetch loop start", LOG_LEVEL_TRACE, 0);
 
-        size_t json_size = 8192;
-        db_result->data_json = calloc(1, json_size);
+        size_t json_cap = 8192;
+        size_t json_len = 0;
+        db_result->data_json = calloc(1, json_cap);
         if (db_result->data_json) {
-            strcpy(db_result->data_json, "[");
             size_t row_count = 0;
+            bool ok = database_json_buffer_append(&db_result->data_json, &json_len, &json_cap, "[", 1);
 
-            while (mysql_stmt_fetch_ptr) {
+            while (ok && mysql_stmt_fetch_ptr) {
                 int fetch_rc = mysql_stmt_fetch_ptr(stmt_handle);
                 if (fetch_rc == MYSQL_NO_DATA) {
                     break;
@@ -727,90 +617,38 @@ bool mysql_process_prepared_result(void* mysql_result, QueryResult* db_result, v
                     break;
                 }
                 if (row_count > 0) {
-                    strcat(db_result->data_json, ",");
+                    ok = database_json_buffer_append(&db_result->data_json, &json_len, &json_cap, ",", 1);
                 }
 
-                strcat(db_result->data_json, "{");
-                for (size_t col = 0; col < column_count; col++) {
+                ok = ok && database_json_buffer_append(&db_result->data_json, &json_len, &json_cap, "{", 1);
+                for (size_t col = 0; ok && col < column_count; col++) {
                     if (col > 0) {
-                        strcat(db_result->data_json, ",");
+                        ok = database_json_buffer_append(&db_result->data_json, &json_len, &json_cap, ",", 1);
                     }
 
                     const char* col_name = db_result->column_names ? db_result->column_names[col] : "unknown";
-
-                    if (col_is_null[col]) {
-                        size_t needed = strlen(col_name) + 10;
-                        if (strlen(db_result->data_json) + needed >= json_size) {
-                            json_size = json_size * 2 + needed;
-                            char* new_json = realloc(db_result->data_json, json_size);
-                            if (!new_json) {
-                                break;
-                            }
-                            db_result->data_json = new_json;
-                        }
-                        char* pos = db_result->data_json + strlen(db_result->data_json);
-                        snprintf(pos, json_size - strlen(db_result->data_json), "\"%s\":null", col_name);
-                    } else {
+                    const char* value = NULL;
+                    bool is_numeric = false;
+                    if (!col_is_null[col]) {
                         unsigned long raw_len = col_lengths[col];
                         if (raw_len >= col_caps[col]) {
                             raw_len = col_caps[col] - 1;
                         }
                         col_buffers[col][raw_len] = '\0';
-
-                        bool is_numeric = fields && mysql_is_numeric_type(fields[col].type);
-                        if (is_numeric) {
-                            size_t needed = strlen(col_name) + strlen(col_buffers[col]) + 10;
-                            if (strlen(db_result->data_json) + needed >= json_size) {
-                                json_size = json_size * 2 + needed;
-                                char* new_json = realloc(db_result->data_json, json_size);
-                                if (!new_json) {
-                                    break;
-                                }
-                                db_result->data_json = new_json;
-                            }
-                            char* pos = db_result->data_json + strlen(db_result->data_json);
-                            snprintf(pos, json_size - strlen(db_result->data_json), "\"%s\":%s",
-                                     col_name, col_buffers[col]);
-                        } else {
-                            mysql_trim_trailing_whitespace(col_buffers[col]);
-                            size_t escaped_size = strlen(col_buffers[col]) * 2 + 1;
-                            char* escaped_data = calloc(1, escaped_size);
-                            if (!escaped_data) {
-                                size_t needed = strlen(col_name) + 10;
-                                if (strlen(db_result->data_json) + needed >= json_size) {
-                                    json_size = json_size * 2 + needed;
-                                    char* new_json = realloc(db_result->data_json, json_size);
-                                    if (!new_json) {
-                                        break;
-                                    }
-                                    db_result->data_json = new_json;
-                                }
-                                char* pos = db_result->data_json + strlen(db_result->data_json);
-                                snprintf(pos, json_size - strlen(db_result->data_json), "\"%s\":null", col_name);
-                            } else {
-                                mysql_json_escape_string(col_buffers[col], escaped_data, escaped_size);
-                                size_t needed = strlen(col_name) + strlen(escaped_data) + 10;
-                                if (strlen(db_result->data_json) + needed >= json_size) {
-                                    json_size = json_size * 2 + needed;
-                                    char* new_json = realloc(db_result->data_json, json_size);
-                                    if (!new_json) {
-                                        free(escaped_data);
-                                        break;
-                                    }
-                                    db_result->data_json = new_json;
-                                }
-                                char* pos = db_result->data_json + strlen(db_result->data_json);
-                                snprintf(pos, json_size - strlen(db_result->data_json),
-                                         "\"%s\":\"%s\"", col_name, escaped_data);
-                                free(escaped_data);
-                            }
-                        }
+                        value = col_buffers[col];
+                        is_numeric = fields && mysql_is_numeric_type(fields[col].type);
                     }
+                    ok = ok && mysql_json_append_column(&db_result->data_json, &json_len, &json_cap,
+                                                        col_name, value, is_numeric);
                 }
-                strcat(db_result->data_json, "}");
+                ok = ok && database_json_buffer_append(&db_result->data_json, &json_len, &json_cap, "}", 1);
                 row_count++;
             }
-            strcat(db_result->data_json, "]");
+            ok = ok && database_json_buffer_append(&db_result->data_json, &json_len, &json_cap, "]", 1);
+            if (!ok) {
+                free(db_result->data_json);
+                db_result->data_json = NULL;
+            }
             db_result->row_count = row_count;
         }
 

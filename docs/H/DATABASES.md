@@ -84,6 +84,7 @@ For more details on Lua scripting, sqruff usage, and the migration system, see [
 
 - **FILE, NOT SCHEMA.** `${SCHEMA}` is empty. `hydrogen_test.fdb` and `hydrogen_demo.fdb` are the isolation boundary. SuperServer listens on port 3050. The client is `libfbclient`.
 - **NATIVE AND UDR.** Base64 and SHA-256 are built in. Brotli decompression and `JSON_VALUE` are UDRs under `extras/brotli_udf_firebird` and `extras/json_udf_firebird`. JSON is stored as `BLOB SUB_TYPE TEXT` until Firebird 6.
+- **CLI ATTACH AND LOCALE.** Scripts attach `isql-fb` over TCP (`localhost/3050:/path/file.fdb`), never embedded, while SuperServer holds the file. Embedded mode keeps a separate lock table, so its writes are not coherent with the server. Run `isql-fb` under `LC_ALL=C.UTF-8`. Under `LANG=C` it strips non-ASCII bytes from its input, and `Café` is stored as `Caf`.
 - **SQL SHAPE.** Multi-row `INSERT … VALUES (…), (…)` is rewritten to `UNION ALL` from `RDB$DATABASE`. `LIMIT` is rewritten to `FETCH FIRST … ROWS ONLY` on the execute path. A singleton `INSERT … RETURNING` uses `isc_dsql_execute2`.
 - **WHERE IT SITS.** Firebird replaced the CockroachDB operator slot. Cockroach was a PostgreSQL alias and is not a current engine. Firestore was an earlier attempt at a fifth engine and is historical only. Macros: [database_firebird.md](/docs/He/DATABASES/database_firebird.md).
 

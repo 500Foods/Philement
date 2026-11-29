@@ -258,6 +258,7 @@ IMPORTANT: The alias `mkp` can be used to run cppcheck against all project sourc
 - SC2250: Braces around variable preferences even when not strictly required
 - SC2312: Invoke commands separately to avoid masking return values (or use `|| true` to ignore)
 - SC2248: Add double quotes even when variables don't contain special characters
+- Database CLI calls that can carry non-ASCII text (`isql-fb`, `sqlcmd`, `db2`, `mysql`, `psql`) set `LC_ALL=C.UTF-8` on that call. Never rely on the caller's locale: under `LANG=C`, `isql-fb` silently drops non-ASCII input bytes even with `-ch UTF8`
 - Run tests/test_92_shellcheck.sh whenever Bash code is changed
 
 IMPORTANT: The alias `mks` can be used to run shellcheck against all project scripts.

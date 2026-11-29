@@ -1,32 +1,32 @@
 {
     "metadata": {
         "generated": "2026-11-28",
-        "timestamp": "2026-Nov-28 (Sat) 15:38:24 MST",
+        "timestamp": "2026-Nov-28 (Sat) 18:10:27 MST",
         "version": "1.0.0"
     },
     "summary": {
-        "total_tests": 2967,
-        "total_passed": 2945,
-        "total_failed": 22,
-        "total_elapsed": "867.511111154",
-        "total_running_time": "3115.435",
-        "elapsed_formatted": "00:14:27.511",
-        "running_time_formatted": "00:51:55.435",
-        "unity_coverage": "76.786",
-        "blackbox_coverage": "55.690",
-        "combined_coverage": "85.918"
+        "total_tests": 3071,
+        "total_passed": 3070,
+        "total_failed": 1,
+        "total_elapsed": "756.328128907",
+        "total_running_time": "1556.120",
+        "elapsed_formatted": "00:12:36.328",
+        "running_time_formatted": "00:25:56.120",
+        "unity_coverage": "76.856",
+        "blackbox_coverage": "57.618",
+        "combined_coverage": "86.146"
     },
     "test_results": {
         "data": [
     {
         "group": 0,
         "test_id": "01-CMP",
-        "test_name": "Compilation  {BLUE}source code: 2,260 files{RESET}",
+        "test_name": "Compilation  {BLUE}source code: 2,261 files{RESET}",
         "test_version": "4.4.5",
         "tests": 18,
         "pass": 18,
         "fail": 0,
-        "elapsed": 33.954
+        "elapsed": 151.112
     },
     {
         "group": 0,
@@ -36,17 +36,17 @@
         "tests": 9,
         "pass": 9,
         "fail": 0,
-        "elapsed": 0.161
+        "elapsed": 0.348
     },
     {
         "group": 0,
         "test_id": "03-ZSH",
-        "test_name": "Shell Variables  {BLUE}whitelist: 1273 vars{RESET}",
+        "test_name": "Shell Variables  {BLUE}whitelist: 1276 vars{RESET}",
         "test_version": "1.4.8",
-        "tests": 66,
+        "tests": 63,
         "pass": 63,
-        "fail": 3,
-        "elapsed": 11.311
+        "fail": 0,
+        "elapsed": 33.036
     },
     {
         "group": 0,
@@ -56,17 +56,17 @@
         "tests": 4,
         "pass": 4,
         "fail": 0,
-        "elapsed": 3.085
+        "elapsed": 15.532
     },
     {
         "group": 1,
         "test_id": "10-UNT",
-        "test_name": "Unity Unit Tests",
+        "test_name": "Unity  {BLUE}12,970 / 12,970 unit tests passed{RESET}",
         "test_version": "3.5.0",
-        "tests": 1378,
-        "pass": 1377,
-        "fail": 1,
-        "elapsed": 68.512
+        "tests": 1379,
+        "pass": 1379,
+        "fail": 0,
+        "elapsed": 71.695
     },
     {
         "group": 1,
@@ -76,7 +76,7 @@
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 0.664
+        "elapsed": 0.899
     },
     {
         "group": 1,
@@ -86,7 +86,7 @@
         "tests": 15,
         "pass": 15,
         "fail": 0,
-        "elapsed": 1.439
+        "elapsed": 1.797
     },
     {
         "group": 1,
@@ -96,7 +96,7 @@
         "tests": 35,
         "pass": 35,
         "fail": 0,
-        "elapsed": 2.381
+        "elapsed": 2.714
     },
     {
         "group": 1,
@@ -106,7 +106,7 @@
         "tests": 20,
         "pass": 20,
         "fail": 0,
-        "elapsed": 0.773
+        "elapsed": 1.188
     },
     {
         "group": 1,
@@ -116,27 +116,27 @@
         "tests": 4,
         "pass": 4,
         "fail": 0,
-        "elapsed": 0.247
+        "elapsed": 0.288
     },
     {
         "group": 1,
         "test_id": "16-SHD",
-        "test_name": "Shutdown  {BLUE}cycle: 0.198s{RESET}",
+        "test_name": "Shutdown  {BLUE}cycle: 0.296s{RESET}",
         "test_version": "4.0.0",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 0.553
+        "elapsed": 0.747
     },
     {
         "group": 1,
         "test_id": "17-UPD",
-        "test_name": "Startup/Shutdown  {BLUE}cycle: 0.072s /  0.175s{RESET}",
+        "test_name": "Startup/Shutdown  {BLUE}cycle: 0.155s /  0.226s{RESET}",
         "test_version": "5.1.0",
         "tests": 11,
         "pass": 11,
         "fail": 0,
-        "elapsed": 1.316
+        "elapsed": 1.615
     },
     {
         "group": 1,
@@ -146,7 +146,7 @@
         "tests": 9,
         "pass": 9,
         "fail": 0,
-        "elapsed": 10.331
+        "elapsed": 10.668
     },
     {
         "group": 1,
@@ -156,7 +156,7 @@
         "tests": 8,
         "pass": 8,
         "fail": 0,
-        "elapsed": 0.948
+        "elapsed": 1.201
     },
     {
         "group": 2,
@@ -166,27 +166,27 @@
         "tests": 11,
         "pass": 11,
         "fail": 0,
-        "elapsed": 0.650
+        "elapsed": 0.669
     },
     {
         "group": 2,
         "test_id": "21-SYS",
-        "test_name": "Endpoints  {BLUE}avg: 9.431ms{RESET}",
+        "test_name": "Endpoints  {BLUE}avg: 9.392ms{RESET}",
         "test_version": "6.1.0",
         "tests": 11,
         "pass": 11,
         "fail": 0,
-        "elapsed": 1.010
+        "elapsed": 1.026
     },
     {
         "group": 2,
         "test_id": "22-SWG",
-        "test_name": "Swagger  {BLUE}avg: 0.737ms{RESET}",
+        "test_name": "Swagger  {BLUE}avg: 0.819ms{RESET}",
         "test_version": "7.5.0",
         "tests": 27,
         "pass": 27,
         "fail": 0,
-        "elapsed": 1.623
+        "elapsed": 1.612
     },
     {
         "group": 2,
@@ -196,7 +196,7 @@
         "tests": 23,
         "pass": 23,
         "fail": 0,
-        "elapsed": 1.252
+        "elapsed": 1.301
     },
     {
         "group": 2,
@@ -206,7 +206,7 @@
         "tests": 13,
         "pass": 13,
         "fail": 0,
-        "elapsed": 0.925
+        "elapsed": 1.022
     },
     {
         "group": 2,
@@ -216,7 +216,7 @@
         "tests": 40,
         "pass": 40,
         "fail": 0,
-        "elapsed": 28.157
+        "elapsed": 26.922
     },
     {
         "group": 2,
@@ -226,17 +226,17 @@
         "tests": 25,
         "pass": 25,
         "fail": 0,
-        "elapsed": 5.534
+        "elapsed": 4.375
     },
     {
         "group": 3,
         "test_id": "30-DBS",
         "test_name": "Databases  {BLUE}engines: 8{RESET}",
         "test_version": "1.6.1",
-        "tests": 24,
-        "pass": 24,
+        "tests": 39,
+        "pass": 39,
         "fail": 0,
-        "elapsed": 17.196
+        "elapsed": 11.213
     },
     {
         "group": 3,
@@ -246,77 +246,77 @@
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 19.543
+        "elapsed": 1.752
     },
     {
         "group": 3,
         "test_id": "33-MYS",
-        "test_name": "MySQL Migration  {BLUE}cyc: 0.002s, mig: 0{RESET}",
+        "test_name": "MySQL Migration  {BLUE}cyc: 0.006s, mig: 0{RESET}",
         "test_version": "1.1.2",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 22.540
+        "elapsed": 1.871
     },
     {
         "group": 3,
         "test_id": "34-SQL",
-        "test_name": "SQLite Migration  {BLUE}cyc: 0.004s, mig: 0{RESET}",
+        "test_name": "SQLite Migration  {BLUE}cyc: 0.007s, mig: 0{RESET}",
         "test_version": "1.1.2",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 18.625
+        "elapsed": 1.521
     },
     {
         "group": 3,
         "test_id": "35-DB2",
-        "test_name": "DB2 Migration  {BLUE}cyc: 0.003s, mig: 0{RESET}",
+        "test_name": "DB2 Migration  {BLUE}cyc: 0.004s, mig: 0{RESET}",
         "test_version": "1.1.2",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 19.980
+        "elapsed": 3.993
     },
     {
         "group": 3,
         "test_id": "36-MDB",
-        "test_name": "MariaDB Migration  {BLUE}cyc: 0.002s, mig: 0{RESET}",
+        "test_name": "MariaDB Migration  {BLUE}cyc: 0.003s, mig: 0{RESET}",
         "test_version": "1.1.2",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 22.997
+        "elapsed": 7.655
     },
     {
         "group": 3,
         "test_id": "37-FBD",
-        "test_name": "Firebird Migration  {BLUE}cyc: 0.016s, mig: 0{RESET}",
+        "test_name": "Firebird Migration  {BLUE}cyc: 0.003s, mig: 0{RESET}",
         "test_version": "1.4.2",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 2.336
+        "elapsed": 2.033
     },
     {
         "group": 3,
         "test_id": "38-YDB",
-        "test_name": "YugabyteDB Migration  {BLUE}cyc: 0.003s, mig: 0{RESET}",
+        "test_name": "YugabyteDB Migration  {BLUE}cyc: 0.006s, mig: 0{RESET}",
         "test_version": "1.1.1",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 21.196
+        "elapsed": 2.844
     },
     {
         "group": 3,
         "test_id": "39-MSS",
-        "test_name": "MS SQL Server Migration  {BLUE}cyc: 0.002s, mig: 0{RESET}",
+        "test_name": "MS SQL Server Migration  {BLUE}cyc: 0.003s, mig: 0{RESET}",
         "test_version": "1.0.2",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 21.169
+        "elapsed": 2.022
     },
     {
         "group": 4,
@@ -326,7 +326,7 @@
         "tests": 53,
         "pass": 53,
         "fail": 0,
-        "elapsed": 126.359
+        "elapsed": 24.875
     },
     {
         "group": 4,
@@ -336,37 +336,37 @@
         "tests": 13,
         "pass": 13,
         "fail": 0,
-        "elapsed": 154.814
+        "elapsed": 55.639
     },
     {
         "group": 4,
         "test_id": "42-ORP",
         "test_name": "OIDC Relying Party",
         "test_version": "2.5.0",
-        "tests": 44,
-        "pass": 41,
-        "fail": 3,
-        "elapsed": 66.349
+        "tests": 88,
+        "pass": 88,
+        "fail": 0,
+        "elapsed": 33.319
     },
     {
         "group": 4,
         "test_id": "43-SCR",
         "test_name": "Scripting  {BLUE}engines: 8{RESET}",
         "test_version": "2.9.0",
-        "tests": 32,
-        "pass": 22,
-        "fail": 10,
-        "elapsed": 105.869
+        "tests": 52,
+        "pass": 52,
+        "fail": 0,
+        "elapsed": 34.809
     },
     {
         "group": 4,
         "test_id": "44-EXN",
-        "test_name": "Exercise Native  {BLUE}growth: 29 B/req{RESET}",
+        "test_name": "Exercise Native  {BLUE}growth: 34 B/req{RESET}",
         "test_version": "1.3.0",
         "tests": 9,
         "pass": 9,
         "fail": 0,
-        "elapsed": 218.798
+        "elapsed": 141.669
     },
     {
         "group": 4,
@@ -376,7 +376,7 @@
         "tests": 103,
         "pass": 103,
         "fail": 0,
-        "elapsed": 124.708
+        "elapsed": 24.283
     },
     {
         "group": 4,
@@ -384,9 +384,9 @@
         "test_name": "Conduit Script",
         "test_version": "1.7.0",
         "tests": 20,
-        "pass": 19,
-        "fail": 1,
-        "elapsed": 132.376
+        "pass": 20,
+        "fail": 0,
+        "elapsed": 23.372
     },
     {
         "group": 4,
@@ -396,7 +396,7 @@
         "tests": 22,
         "pass": 22,
         "fail": 0,
-        "elapsed": 143.885
+        "elapsed": 28.105
     },
     {
         "group": 4,
@@ -406,7 +406,7 @@
         "tests": 15,
         "pass": 15,
         "fail": 0,
-        "elapsed": 141.671
+        "elapsed": 54.033
     },
     {
         "group": 5,
@@ -416,7 +416,7 @@
         "tests": 137,
         "pass": 137,
         "fail": 0,
-        "elapsed": 136.076
+        "elapsed": 33.909
     },
     {
         "group": 5,
@@ -426,7 +426,7 @@
         "tests": 70,
         "pass": 70,
         "fail": 0,
-        "elapsed": 132.729
+        "elapsed": 27.448
     },
     {
         "group": 5,
@@ -436,7 +436,7 @@
         "tests": 70,
         "pass": 70,
         "fail": 0,
-        "elapsed": 131.984
+        "elapsed": 26.869
     },
     {
         "group": 5,
@@ -446,7 +446,7 @@
         "tests": 82,
         "pass": 82,
         "fail": 0,
-        "elapsed": 132.785
+        "elapsed": 28.421
     },
     {
         "group": 5,
@@ -456,7 +456,7 @@
         "tests": 27,
         "pass": 27,
         "fail": 0,
-        "elapsed": 124.659
+        "elapsed": 23.192
     },
     {
         "group": 5,
@@ -466,7 +466,7 @@
         "tests": 51,
         "pass": 51,
         "fail": 0,
-        "elapsed": 125.419
+        "elapsed": 25.148
     },
     {
         "group": 5,
@@ -476,7 +476,7 @@
         "tests": 8,
         "pass": 8,
         "fail": 0,
-        "elapsed": 133.833
+        "elapsed": 30.079
     },
     {
         "group": 5,
@@ -486,7 +486,7 @@
         "tests": 8,
         "pass": 8,
         "fail": 0,
-        "elapsed": 3.842
+        "elapsed": 3.054
     },
     {
         "group": 5,
@@ -494,19 +494,29 @@
         "test_name": "MailRelay API  {BLUE}variants: 16{RESET}",
         "test_version": "2.13.0",
         "tests": 23,
-        "pass": 20,
-        "fail": 3,
-        "elapsed": 189.802
+        "pass": 23,
+        "fail": 0,
+        "elapsed": 71.088
+    },
+    {
+        "group": 5,
+        "test_id": "59-ACH",
+        "test_name": "Auth Chat",
+        "test_version": "1.9.0",
+        "tests": 31,
+        "pass": 31,
+        "fail": 0,
+        "elapsed": 47.733
     },
     {
         "group": 6,
         "test_id": "60-PRF",
-        "test_name": "Performance Test  {BLUE}winner:  Demo_FB median 0.207s{RESET}",
+        "test_name": "Performance Test  {BLUE}winner:  Demo_SQL median 0.131s{RESET}",
         "test_version": "1.1.0",
         "tests": 46,
         "pass": 46,
         "fail": 0,
-        "elapsed": 45.369
+        "elapsed": 35.994
     },
     {
         "group": 6,
@@ -516,7 +526,7 @@
         "tests": 9,
         "pass": 9,
         "fail": 0,
-        "elapsed": 11.554
+        "elapsed": 11.565
     },
     {
         "group": 6,
@@ -526,7 +536,7 @@
         "tests": 13,
         "pass": 13,
         "fail": 0,
-        "elapsed": 13.115
+        "elapsed": 11.555
     },
     {
         "group": 6,
@@ -534,9 +544,9 @@
         "test_name": "Conduit Webhook",
         "test_version": "1.1.0",
         "tests": 24,
-        "pass": 24,
-        "fail": 0,
-        "elapsed": 19.540
+        "pass": 23,
+        "fail": 1,
+        "elapsed": 3.945
     },
     {
         "group": 6,
@@ -546,7 +556,7 @@
         "tests": 60,
         "pass": 60,
         "fail": 0,
-        "elapsed": 20.826
+        "elapsed": 19.407
     },
     {
         "group": 7,
@@ -556,7 +566,7 @@
         "tests": 9,
         "pass": 9,
         "fail": 0,
-        "elapsed": 11.021
+        "elapsed": 47.878
     },
     {
         "group": 7,
@@ -566,7 +576,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 51.054
+        "elapsed": 48.191
     },
     {
         "group": 7,
@@ -574,9 +584,9 @@
         "test_name": "SchemaHelper",
         "test_version": "1.8.0",
         "tests": 23,
-        "pass": 22,
-        "fail": 1,
-        "elapsed": 61.798
+        "pass": 23,
+        "fail": 0,
+        "elapsed": 64.400
     },
     {
         "group": 7,
@@ -586,7 +596,7 @@
         "tests": 21,
         "pass": 21,
         "fail": 0,
-        "elapsed": 112.837
+        "elapsed": 107.903
     },
     {
         "group": 8,
@@ -596,7 +606,7 @@
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 58.646
+        "elapsed": 60.111
     },
     {
         "group": 9,
@@ -606,17 +616,17 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 1.819
+        "elapsed": 2.462
     },
     {
         "group": 9,
         "test_id": "91-GCC",
-        "test_name": "C Lint  {BLUE}cppcheck: 2,265 files{RESET}",
+        "test_name": "C Lint  {BLUE}cppcheck: 2,266 files{RESET}",
         "test_version": "3.2.0",
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 6.649
+        "elapsed": 7.332
     },
     {
         "group": 9,
@@ -626,7 +636,7 @@
         "tests": 2,
         "pass": 2,
         "fail": 0,
-        "elapsed": 3.650
+        "elapsed": 8.420
     },
     {
         "group": 9,
@@ -636,7 +646,7 @@
         "tests": 155,
         "pass": 155,
         "fail": 0,
-        "elapsed": 9.177
+        "elapsed": 10.728
     },
     {
         "group": 9,
@@ -646,7 +656,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 1.059
+        "elapsed": 1.470
     },
     {
         "group": 9,
@@ -656,7 +666,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 0.834
+        "elapsed": 0.961
     },
     {
         "group": 9,
@@ -666,7 +676,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 0.639
+        "elapsed": 0.834
     },
     {
         "group": 9,
@@ -676,7 +686,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 0.288
+        "elapsed": 0.520
     },
     {
         "group": 9,
@@ -686,17 +696,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 9.678
-    },
-    {
-        "group": 9,
-        "test_id": "99-SIZ",
-        "test_name": "Code Size Analysis  {BLUE}lines: 1,189,094{RESET}",
-        "test_version": "3.6.0",
-        "tests": 4,
-        "pass": 4,
-        "fail": 0,
-        "elapsed": 9.516
+        "elapsed": 10.728
     }]
     },
     "cloc": {
@@ -704,21 +704,21 @@
   {
     "section": "primary",
     "language": "Test C/Headers",
-    "files": 1451,
-    "blank": 57923,
-    "comment": 42945,
-    "code": 220625,
-    "lines": 321493,
+    "files": 1452,
+    "blank": 57937,
+    "comment": 42958,
+    "code": 220719,
+    "lines": 321614,
     "comment_code_percentage": "19.5 %"
   },
   {
     "section": "primary",
     "language": "Core C/Headers",
     "files": 811,
-    "blank": 23628,
-    "comment": 34429,
-    "code": 126606,
-    "lines": 184663,
+    "blank": 23618,
+    "comment": 34422,
+    "code": 126478,
+    "lines": 184518,
     "comment_code_percentage": "27.2 %"
   },
   {
@@ -727,8 +727,8 @@
     "files": 348,
     "blank": 26681,
     "comment": 31,
-    "code": 90215,
-    "lines": 116927,
+    "code": 90217,
+    "lines": 116929,
     "comment_code_percentage": "0.0 %"
   },
   {
@@ -736,9 +736,9 @@
     "language": "Shell",
     "files": 224,
     "blank": 8736,
-    "comment": 12407,
-    "code": 53132,
-    "lines": 74275,
+    "comment": 12412,
+    "code": 53131,
+    "lines": 74279,
     "comment_code_percentage": "23.4 %"
   },
   {
@@ -746,10 +746,10 @@
     "language": "Lua",
     "files": 253,
     "blank": 6284,
-    "comment": 10150,
-    "code": 52737,
+    "comment": 10152,
+    "code": 52735,
     "lines": 69171,
-    "comment_code_percentage": "19.2 %"
+    "comment_code_percentage": "19.3 %"
   },
   {
     "section": "primary",
@@ -787,8 +787,8 @@
     "files": 7,
     "blank": 0,
     "comment": 6,
-    "code": 17178,
-    "lines": 17184,
+    "code": 17175,
+    "lines": 17181,
     "comment_code_percentage": "0.0 %"
   },
   {
@@ -874,11 +874,11 @@
   {
     "section": "totals",
     "language": "Totals",
-    "files": 3390,
-    "blank": 124788,
-    "comment": 103492,
-    "code": 594548,
-    "lines": 822828,
+    "files": 3391,
+    "blank": 124792,
+    "comment": 103505,
+    "code": 594510,
+    "lines": 822807,
     "comment_code_percentage": "17.4 %"
   }
 ],
@@ -886,19 +886,19 @@
      {
          "section": "code_metrics",
          "metric": "Docs",
-         "value": "90,215",
+         "value": "90,217",
          "description": "Markdown documentation code"
      },
      {
          "section": "code_metrics",
          "metric": "Test",
-         "value": "220,625",
+         "value": "220,719",
          "description": "Test C/Headers code"
      },
      {
          "section": "code_metrics",
          "metric": "Code",
-         "value": "238,116",
+         "value": "237,985",
          "description": "Core C/Headers + Shell + CMake + Lua + JS code"
      },
      {
@@ -910,13 +910,13 @@
      {
          "section": "code_metrics",
          "metric": "Combined",
-         "value": "386,962",
+         "value": "386,833",
          "description": "Total content lines (Docs + Code + Comments)"
      },
      {
          "section": "ratios",
          "metric": "Code/Docs",
-         "value": "2.655",
+         "value": "2.653",
          "description": "Ratio of Code to Docs       {CYAN}Target: 1.500 - 2.500{RESET}"
      },
      {
@@ -928,7 +928,7 @@
      {
          "section": "ratios",
          "metric": "Code/Comments",
-         "value": "4.061",
+         "value": "4.059",
          "description": "Ratio of Code to Comments   {GREEN}Target: 3.000 - 5.000{RESET}"
      },
      {
@@ -940,73 +940,73 @@
      {
          "section": "coverage_lines",
          "metric": "Instrumented Blackbox",
-         "value": "74,222",
+         "value": "74,107",
          "description": "Lines of instrumented code - Blackbox"
      },
      {
          "section": "coverage_lines",
          "metric": "Instrumented Unity",
-         "value": "74,218",
+         "value": "74,107",
          "description": "Lines of instrumented code - Unity"
      },
      {
          "section": "coverage_lines",
          "metric": "Instrumented Tests",
-         "value": "167,765",
+         "value": "167,846",
          "description": "Lines of instrumented code - Test articles"
      },
      {
          "section": "coverage_lines",
          "metric": "Coverage Blackbox",
-         "value": "41,334",
+         "value": "42,699",
          "description": "Lines of covered code - Blackbox"
      },
      {
          "section": "coverage_lines",
          "metric": "Coverage Unity",
-         "value": "56,989",
+         "value": "56,956",
          "description": "Lines of covered code - Unity"
      },
      {
          "section": "coverage_lines",
          "metric": "Coverage Combined",
-         "value": "63,770",
+         "value": "63,840",
          "description": "Lines of covered code - Combined"
      },
      {
          "section": "coverage_percentages",
          "metric": "Coverage Blackbox %",
-         "value": "55.690 %",
+         "value": "57.618 %",
          "description": "Blackbox test coverage               {CYAN}Target: 60 %{RESET}"
      },
      {
          "section": "coverage_percentages",
          "metric": "Coverage Unity %",
-         "value": "76.786 %",
+         "value": "76.856 %",
          "description": "Unity test coverage                  {GREEN}Target: 75 %{RESET}"
      },
      {
          "section": "coverage_percentages",
          "metric": "Coverage Combined %",
-         "value": "85.918 %",
+         "value": "86.146 %",
          "description": "Combined test coverage               {GREEN}Target: 85 %{RESET}"
      },
      {
          "section": "coverage_percentages",
          "metric": "Unity Ratio",
-         "value": "174.260 %",
+         "value": "174.510 %",
          "description": "Test/Core C/Headers         {GREEN}Target: 150 % - 200 %{RESET}"
      },
      {
          "section": "file_sizes",
          "metric": "Hydrogen Naked",
-         "value": "452 KB",
+         "value": "453 KB",
          "description": "Hydrogen Release Executable without Payload"
      },
      {
          "section": "file_sizes",
          "metric": "Hydrogen Binary",
-         "value": "1,793 KB",
+         "value": "1,794 KB",
          "description": "Hydrogen Release Executable with Payload"
      },
      {
@@ -1018,13 +1018,13 @@
      {
          "section": "file_sizes",
          "metric": "Hydrogen Installer",
-         "value": "2,499 KB",
+         "value": "2,500 KB",
          "description": "Base64-Encoded Bash Installer Script"
      },
      {
          "section": "file_sizes",
          "metric": "Hydrogen Repository",
-         "value": "298 MB",
+         "value": "312 MB",
          "description": "Repository without Git, Build, Unity Framework"
      }
 ]
@@ -1066,17 +1066,17 @@
     },
     {
         "folder": "src/api",
-        "max_coverage_percentage": 78.889,
-        "combined_coverage_percentage": 86.667,
+        "max_coverage_percentage": 79.167,
+        "combined_coverage_percentage": 86.944,
         "file_path": "api/api_service.c",
         "unity_test_count": 74,
         "unity_covered": 148,
         "unity_instrumented": 360,
         "unity_percentage": 41.111,
-        "coverage_covered": 284,
+        "coverage_covered": 285,
         "coverage_instrumented": 360,
-        "coverage_percentage": 78.889,
-        "combined_covered": 312,
+        "coverage_percentage": 79.167,
+        "combined_covered": 313,
         "combined_instrumented": 360,
         "focus": 0.0
     },
@@ -1098,33 +1098,33 @@
     },
     {
         "folder": "src/api/auth",
-        "max_coverage_percentage": 70.766,
-        "combined_coverage_percentage": 87.879,
+        "max_coverage_percentage": 70.232,
+        "combined_coverage_percentage": 88.057,
         "file_path": "api/auth/auth_service_database.c",
         "unity_test_count": 88,
         "unity_covered": 367,
         "unity_instrumented": 561,
         "unity_percentage": 65.419,
-        "coverage_covered": 397,
+        "coverage_covered": 394,
         "coverage_instrumented": 561,
-        "coverage_percentage": 70.766,
-        "combined_covered": 493,
+        "coverage_percentage": 70.232,
+        "combined_covered": 494,
         "combined_instrumented": 561,
         "focus": 0.0
     },
     {
         "folder": "src/api/auth",
         "max_coverage_percentage": 75.510,
-        "combined_coverage_percentage": 89.796,
+        "combined_coverage_percentage": 90.249,
         "file_path": "api/auth/auth_service_jwt.c",
         "unity_test_count": 100,
         "unity_covered": 333,
         "unity_instrumented": 441,
         "unity_percentage": 75.510,
-        "coverage_covered": 292,
+        "coverage_covered": 294,
         "coverage_instrumented": 441,
-        "coverage_percentage": 66.213,
-        "combined_covered": 396,
+        "coverage_percentage": 66.667,
+        "combined_covered": 398,
         "combined_instrumented": 441,
         "focus": 0.0
     },
@@ -1153,9 +1153,9 @@
         "unity_covered": 239,
         "unity_instrumented": 251,
         "unity_percentage": 95.219,
-        "coverage_covered": 114,
+        "coverage_covered": 105,
         "coverage_instrumented": 251,
-        "coverage_percentage": 45.418,
+        "coverage_percentage": 41.833,
         "combined_covered": 240,
         "combined_instrumented": 251,
         "focus": 0.0
@@ -1194,19 +1194,19 @@
     },
     {
         "folder": "src/api/auth",
-        "max_coverage_percentage": 37.921,
-        "combined_coverage_percentage": 58.989,
+        "max_coverage_percentage": 65.169,
+        "combined_coverage_percentage": 77.247,
         "file_path": "api/auth/oidc_rp/oidc_rp_callback.c",
         "unity_test_count": 27,
         "unity_covered": 127,
         "unity_instrumented": 356,
         "unity_percentage": 35.674,
-        "coverage_covered": 135,
+        "coverage_covered": 232,
         "coverage_instrumented": 356,
-        "coverage_percentage": 37.921,
-        "combined_covered": 210,
+        "coverage_percentage": 65.169,
+        "combined_covered": 275,
         "combined_instrumented": 356,
-        "focus": 104.6
+        "focus": 0.0
     },
     {
         "folder": "src/api/auth",
@@ -1242,19 +1242,19 @@
     },
     {
         "folder": "src/api/auth",
-        "max_coverage_percentage": 43.902,
-        "combined_coverage_percentage": 43.902,
-        "file_path": "{MAGENTA}api/auth/oidc_rp/oidc_rp_end_session.c{RESET}",
+        "max_coverage_percentage": 71.545,
+        "combined_coverage_percentage": 78.862,
+        "file_path": "api/auth/oidc_rp/oidc_rp_end_session.c",
         "unity_test_count": 16,
         "unity_covered": 54,
         "unity_instrumented": 123,
         "unity_percentage": 43.902,
-        "coverage_covered": 0,
+        "coverage_covered": 88,
         "coverage_instrumented": 123,
-        "coverage_percentage": 0.000,
-        "combined_covered": 54,
+        "coverage_percentage": 71.545,
+        "combined_covered": 97,
         "combined_instrumented": 123,
-        "focus": 117.2
+        "focus": 0.0
     },
     {
         "folder": "src/api/auth",
@@ -1291,16 +1291,16 @@
     {
         "folder": "src/api/auth",
         "max_coverage_percentage": 75.283,
-        "combined_coverage_percentage": 86.395,
+        "combined_coverage_percentage": 91.383,
         "file_path": "api/auth/oidc_rp/oidc_rp_http.c",
         "unity_test_count": 58,
         "unity_covered": 332,
         "unity_instrumented": 441,
         "unity_percentage": 75.283,
-        "coverage_covered": 242,
+        "coverage_covered": 315,
         "coverage_instrumented": 441,
-        "coverage_percentage": 54.875,
-        "combined_covered": 381,
+        "coverage_percentage": 71.429,
+        "combined_covered": 403,
         "combined_instrumented": 441,
         "focus": 0.0
     },
@@ -1345,9 +1345,9 @@
         "unity_covered": 32,
         "unity_instrumented": 33,
         "unity_percentage": 96.970,
-        "coverage_covered": 10,
+        "coverage_covered": 18,
         "coverage_instrumented": 33,
-        "coverage_percentage": 30.303,
+        "coverage_percentage": 54.545,
         "combined_covered": 32,
         "combined_instrumented": 33,
         "focus": 0.0
@@ -1355,16 +1355,16 @@
     {
         "folder": "src/api/auth",
         "max_coverage_percentage": 87.069,
-        "combined_coverage_percentage": 88.793,
+        "combined_coverage_percentage": 87.069,
         "file_path": "api/auth/oidc_rp/oidc_rp_link_default.c",
         "unity_test_count": 14,
         "unity_covered": 101,
         "unity_instrumented": 116,
         "unity_percentage": 87.069,
-        "coverage_covered": 11,
+        "coverage_covered": 69,
         "coverage_instrumented": 116,
-        "coverage_percentage": 9.483,
-        "combined_covered": 103,
+        "coverage_percentage": 59.483,
+        "combined_covered": 101,
         "combined_instrumented": 116,
         "focus": 0.0
     },
@@ -1377,9 +1377,9 @@
         "unity_covered": 56,
         "unity_instrumented": 63,
         "unity_percentage": 88.889,
-        "coverage_covered": 0,
+        "coverage_covered": 37,
         "coverage_instrumented": 63,
-        "coverage_percentage": 0.000,
+        "coverage_percentage": 58.730,
         "combined_covered": 56,
         "combined_instrumented": 63,
         "focus": 0.0
@@ -1393,9 +1393,9 @@
         "unity_covered": 225,
         "unity_instrumented": 248,
         "unity_percentage": 90.726,
-        "coverage_covered": 29,
+        "coverage_covered": 187,
         "coverage_instrumented": 248,
-        "coverage_percentage": 11.694,
+        "coverage_percentage": 75.403,
         "combined_covered": 225,
         "combined_instrumented": 248,
         "focus": 0.0
@@ -1409,9 +1409,9 @@
         "unity_covered": 77,
         "unity_instrumented": 81,
         "unity_percentage": 95.062,
-        "coverage_covered": 0,
+        "coverage_covered": 59,
         "coverage_instrumented": 81,
-        "coverage_percentage": 0.000,
+        "coverage_percentage": 72.840,
         "combined_covered": 77,
         "combined_instrumented": 81,
         "focus": 0.0
@@ -1425,9 +1425,9 @@
         "unity_covered": 21,
         "unity_instrumented": 23,
         "unity_percentage": 91.304,
-        "coverage_covered": 0,
+        "coverage_covered": 19,
         "coverage_instrumented": 23,
-        "coverage_percentage": 0.000,
+        "coverage_percentage": 82.609,
         "combined_covered": 21,
         "combined_instrumented": 23,
         "focus": 0.0
@@ -1457,9 +1457,9 @@
         "unity_covered": 177,
         "unity_instrumented": 224,
         "unity_percentage": 79.018,
-        "coverage_covered": 54,
+        "coverage_covered": 148,
         "coverage_instrumented": 224,
-        "coverage_percentage": 24.107,
+        "coverage_percentage": 66.071,
         "combined_covered": 178,
         "combined_instrumented": 224,
         "focus": 0.0
@@ -1681,9 +1681,9 @@
         "unity_covered": 88,
         "unity_instrumented": 108,
         "unity_percentage": 81.481,
-        "coverage_covered": 47,
+        "coverage_covered": 45,
         "coverage_instrumented": 108,
-        "coverage_percentage": 43.519,
+        "coverage_percentage": 41.667,
         "combined_covered": 92,
         "combined_instrumented": 108,
         "focus": 0.0
@@ -1706,16 +1706,16 @@
     },
     {
         "folder": "src/api/conduit",
-        "max_coverage_percentage": 69.531,
+        "max_coverage_percentage": 68.750,
         "combined_coverage_percentage": 82.031,
         "file_path": "api/conduit/helpers/database_operations.c",
         "unity_test_count": 13,
         "unity_covered": 83,
         "unity_instrumented": 128,
         "unity_percentage": 64.844,
-        "coverage_covered": 89,
+        "coverage_covered": 88,
         "coverage_instrumented": 128,
-        "coverage_percentage": 69.531,
+        "coverage_percentage": 68.750,
         "combined_covered": 105,
         "combined_instrumented": 128,
         "focus": 0.0
@@ -1898,17 +1898,17 @@
     },
     {
         "folder": "src/api/conduit",
-        "max_coverage_percentage": 79.470,
-        "combined_coverage_percentage": 85.430,
+        "max_coverage_percentage": 78.808,
+        "combined_coverage_percentage": 84.768,
         "file_path": "api/conduit/webhook/webhook.c",
         "unity_test_count": 16,
         "unity_covered": 234,
         "unity_instrumented": 302,
         "unity_percentage": 77.483,
-        "coverage_covered": 240,
+        "coverage_covered": 238,
         "coverage_instrumented": 302,
-        "coverage_percentage": 79.470,
-        "combined_covered": 258,
+        "coverage_percentage": 78.808,
+        "combined_covered": 256,
         "combined_instrumented": 302,
         "focus": 0.0
     },
@@ -2458,16 +2458,16 @@
     },
     {
         "folder": "src/api/wschat",
-        "max_coverage_percentage": 54.082,
+        "max_coverage_percentage": 61.480,
         "combined_coverage_percentage": 78.316,
         "file_path": "api/wschat/helpers/engine_cache.c",
         "unity_test_count": 24,
         "unity_covered": 196,
         "unity_instrumented": 392,
         "unity_percentage": 50.000,
-        "coverage_covered": 212,
+        "coverage_covered": 241,
         "coverage_instrumented": 392,
-        "coverage_percentage": 54.082,
+        "coverage_percentage": 61.480,
         "combined_covered": 307,
         "combined_instrumented": 392,
         "focus": 0.0
@@ -2545,9 +2545,9 @@
         "unity_covered": 263,
         "unity_instrumented": 336,
         "unity_percentage": 78.274,
-        "coverage_covered": 80,
+        "coverage_covered": 93,
         "coverage_instrumented": 336,
-        "coverage_percentage": 23.810,
+        "coverage_percentage": 27.679,
         "combined_covered": 263,
         "combined_instrumented": 336,
         "focus": 0.0
@@ -2714,17 +2714,17 @@
     },
     {
         "folder": "src/config",
-        "max_coverage_percentage": 82.197,
-        "combined_coverage_percentage": 89.015,
+        "max_coverage_percentage": 81.818,
+        "combined_coverage_percentage": 88.636,
         "file_path": "config/config.c",
         "unity_test_count": 16,
         "unity_covered": 174,
         "unity_instrumented": 264,
         "unity_percentage": 65.909,
-        "coverage_covered": 217,
+        "coverage_covered": 216,
         "coverage_instrumented": 264,
-        "coverage_percentage": 82.197,
-        "combined_covered": 235,
+        "coverage_percentage": 81.818,
+        "combined_covered": 234,
         "combined_instrumented": 264,
         "focus": 0.0
     },
@@ -2961,9 +2961,9 @@
         "unity_covered": 272,
         "unity_instrumented": 277,
         "unity_percentage": 98.195,
-        "coverage_covered": 202,
+        "coverage_covered": 211,
         "coverage_instrumented": 277,
-        "coverage_percentage": 72.924,
+        "coverage_percentage": 76.173,
         "combined_covered": 272,
         "combined_instrumented": 277,
         "focus": 0.0
@@ -3153,9 +3153,9 @@
         "unity_covered": 257,
         "unity_instrumented": 298,
         "unity_percentage": 86.242,
-        "coverage_covered": 93,
+        "coverage_covered": 99,
         "coverage_instrumented": 298,
-        "coverage_percentage": 31.208,
+        "coverage_percentage": 33.221,
         "combined_covered": 271,
         "combined_instrumented": 298,
         "focus": 0.0
@@ -3211,16 +3211,16 @@
     {
         "folder": "src/database",
         "max_coverage_percentage": 89.394,
-        "combined_coverage_percentage": 97.727,
+        "combined_coverage_percentage": 96.970,
         "file_path": "database/database_engine.c",
         "unity_test_count": 64,
         "unity_covered": 236,
         "unity_instrumented": 264,
         "unity_percentage": 89.394,
-        "coverage_covered": 196,
+        "coverage_covered": 186,
         "coverage_instrumented": 264,
-        "coverage_percentage": 74.242,
-        "combined_covered": 258,
+        "coverage_percentage": 70.455,
+        "combined_covered": 256,
         "combined_instrumented": 264,
         "focus": 0.0
     },
@@ -3370,18 +3370,18 @@
     },
     {
         "folder": "src/database",
-        "max_coverage_percentage": 95.876,
-        "combined_coverage_percentage": 95.876,
+        "max_coverage_percentage": 97.196,
+        "combined_coverage_percentage": 97.196,
         "file_path": "database/database_serialize.c",
-        "unity_test_count": 58,
-        "unity_covered": 93,
-        "unity_instrumented": 97,
-        "unity_percentage": 95.876,
-        "coverage_covered": 27,
-        "coverage_instrumented": 97,
-        "coverage_percentage": 27.835,
-        "combined_covered": 93,
-        "combined_instrumented": 97,
+        "unity_test_count": 63,
+        "unity_covered": 104,
+        "unity_instrumented": 107,
+        "unity_percentage": 97.196,
+        "coverage_covered": 47,
+        "coverage_instrumented": 107,
+        "coverage_percentage": 43.925,
+        "combined_covered": 104,
+        "combined_instrumented": 107,
         "focus": 0.0
     },
     {
@@ -3403,32 +3403,32 @@
     {
         "folder": "src/database",
         "max_coverage_percentage": 78.431,
-        "combined_coverage_percentage": 86.275,
+        "combined_coverage_percentage": 79.412,
         "file_path": "database/database_watchdog.c",
         "unity_test_count": 24,
         "unity_covered": 160,
         "unity_instrumented": 204,
         "unity_percentage": 78.431,
-        "coverage_covered": 158,
+        "coverage_covered": 124,
         "coverage_instrumented": 204,
-        "coverage_percentage": 77.451,
-        "combined_covered": 176,
+        "coverage_percentage": 60.784,
+        "combined_covered": 162,
         "combined_instrumented": 204,
         "focus": 0.0
     },
     {
         "folder": "src/database/db2",
         "max_coverage_percentage": 63.158,
-        "combined_coverage_percentage": 80.592,
+        "combined_coverage_percentage": 79.276,
         "file_path": "database/db2/connection.c",
         "unity_test_count": 35,
         "unity_covered": 192,
         "unity_instrumented": 304,
         "unity_percentage": 63.158,
-        "coverage_covered": 174,
+        "coverage_covered": 170,
         "coverage_instrumented": 304,
-        "coverage_percentage": 57.237,
-        "combined_covered": 245,
+        "coverage_percentage": 55.921,
+        "combined_covered": 241,
         "combined_instrumented": 304,
         "focus": 0.0
     },
@@ -3482,18 +3482,18 @@
     },
     {
         "folder": "src/database/db2",
-        "max_coverage_percentage": 85.542,
-        "combined_coverage_percentage": 92.599,
+        "max_coverage_percentage": 85.340,
+        "combined_coverage_percentage": 92.496,
         "file_path": "database/db2/query.c",
         "unity_test_count": 143,
-        "unity_covered": 497,
-        "unity_instrumented": 581,
-        "unity_percentage": 85.542,
-        "coverage_covered": 450,
-        "coverage_instrumented": 581,
-        "coverage_percentage": 77.453,
-        "combined_covered": 538,
-        "combined_instrumented": 581,
+        "unity_covered": 489,
+        "unity_instrumented": 573,
+        "unity_percentage": 85.340,
+        "coverage_covered": 442,
+        "coverage_instrumented": 573,
+        "coverage_percentage": 77.138,
+        "combined_covered": 530,
+        "combined_instrumented": 573,
         "focus": 0.0
     },
     {
@@ -3610,33 +3610,33 @@
     },
     {
         "folder": "src/database/dbqueue",
-        "max_coverage_percentage": 81.818,
-        "combined_coverage_percentage": 94.949,
+        "max_coverage_percentage": 77.778,
+        "combined_coverage_percentage": 90.909,
         "file_path": "database/dbqueue/destroy.c",
         "unity_test_count": 8,
         "unity_covered": 63,
         "unity_instrumented": 99,
         "unity_percentage": 63.636,
-        "coverage_covered": 81,
+        "coverage_covered": 77,
         "coverage_instrumented": 99,
-        "coverage_percentage": 81.818,
-        "combined_covered": 94,
+        "coverage_percentage": 77.778,
+        "combined_covered": 90,
         "combined_instrumented": 99,
         "focus": 0.0
     },
     {
         "folder": "src/database/dbqueue",
         "max_coverage_percentage": 77.395,
-        "combined_coverage_percentage": 85.057,
+        "combined_coverage_percentage": 85.441,
         "file_path": "database/dbqueue/heartbeat.c",
         "unity_test_count": 54,
         "unity_covered": 202,
         "unity_instrumented": 261,
         "unity_percentage": 77.395,
-        "coverage_covered": 180,
+        "coverage_covered": 184,
         "coverage_instrumented": 261,
-        "coverage_percentage": 68.966,
-        "combined_covered": 222,
+        "coverage_percentage": 70.498,
+        "combined_covered": 223,
         "combined_instrumented": 261,
         "focus": 0.0
     },
@@ -4027,16 +4027,16 @@
     {
         "folder": "src/database/mariadb",
         "max_coverage_percentage": 73.696,
-        "combined_coverage_percentage": 77.324,
+        "combined_coverage_percentage": 79.138,
         "file_path": "database/mariadb/query_helpers.c",
         "unity_test_count": 75,
         "unity_covered": 325,
         "unity_instrumented": 441,
         "unity_percentage": 73.696,
-        "coverage_covered": 212,
+        "coverage_covered": 220,
         "coverage_instrumented": 441,
-        "coverage_percentage": 48.073,
-        "combined_covered": 341,
+        "coverage_percentage": 49.887,
+        "combined_covered": 349,
         "combined_instrumented": 441,
         "focus": 0.0
     },
@@ -4193,9 +4193,9 @@
         "unity_covered": 245,
         "unity_instrumented": 309,
         "unity_percentage": 79.288,
-        "coverage_covered": 179,
+        "coverage_covered": 175,
         "coverage_instrumented": 309,
-        "coverage_percentage": 57.929,
+        "coverage_percentage": 56.634,
         "combined_covered": 282,
         "combined_instrumented": 309,
         "focus": 0.0
@@ -4282,18 +4282,18 @@
     },
     {
         "folder": "src/database/mssql",
-        "max_coverage_percentage": 82.906,
-        "combined_coverage_percentage": 87.607,
+        "max_coverage_percentage": 83.186,
+        "combined_coverage_percentage": 87.168,
         "file_path": "database/mssql/query_result.c",
         "unity_test_count": 0,
-        "unity_covered": 194,
-        "unity_instrumented": 234,
-        "unity_percentage": 82.906,
-        "coverage_covered": 176,
-        "coverage_instrumented": 234,
-        "coverage_percentage": 75.214,
-        "combined_covered": 205,
-        "combined_instrumented": 234,
+        "unity_covered": 188,
+        "unity_instrumented": 226,
+        "unity_percentage": 83.186,
+        "coverage_covered": 155,
+        "coverage_instrumented": 226,
+        "coverage_percentage": 68.584,
+        "combined_covered": 197,
+        "combined_instrumented": 226,
         "focus": 0.0
     },
     {
@@ -4410,18 +4410,18 @@
     },
     {
         "folder": "src/database/mysql",
-        "max_coverage_percentage": 73.696,
-        "combined_coverage_percentage": 77.324,
+        "max_coverage_percentage": 84.592,
+        "combined_coverage_percentage": 85.801,
         "file_path": "database/mysql/query_helpers.c",
         "unity_test_count": 75,
-        "unity_covered": 325,
-        "unity_instrumented": 441,
-        "unity_percentage": 73.696,
-        "coverage_covered": 212,
-        "coverage_instrumented": 441,
-        "coverage_percentage": 48.073,
-        "combined_covered": 341,
-        "combined_instrumented": 441,
+        "unity_covered": 280,
+        "unity_instrumented": 331,
+        "unity_percentage": 84.592,
+        "coverage_covered": 197,
+        "coverage_instrumented": 331,
+        "coverage_percentage": 59.517,
+        "combined_covered": 284,
+        "combined_instrumented": 331,
         "focus": 0.0
     },
     {
@@ -4522,18 +4522,18 @@
     },
     {
         "folder": "src/database/postgresql",
-        "max_coverage_percentage": 74.477,
-        "combined_coverage_percentage": 84.937,
+        "max_coverage_percentage": 74.689,
+        "combined_coverage_percentage": 84.855,
         "file_path": "database/postgresql/query.c",
         "unity_test_count": 82,
-        "unity_covered": 356,
-        "unity_instrumented": 478,
-        "unity_percentage": 74.477,
-        "coverage_covered": 290,
-        "coverage_instrumented": 478,
-        "coverage_percentage": 60.669,
-        "combined_covered": 406,
-        "combined_instrumented": 478,
+        "unity_covered": 360,
+        "unity_instrumented": 482,
+        "unity_percentage": 74.689,
+        "coverage_covered": 291,
+        "coverage_instrumented": 482,
+        "coverage_percentage": 60.373,
+        "combined_covered": 409,
+        "combined_instrumented": 482,
         "focus": 0.0
     },
     {
@@ -4625,27 +4625,27 @@
         "unity_covered": 357,
         "unity_instrumented": 445,
         "unity_percentage": 80.225,
-        "coverage_covered": 244,
+        "coverage_covered": 243,
         "coverage_instrumented": 445,
-        "coverage_percentage": 54.831,
+        "coverage_percentage": 54.607,
         "combined_covered": 362,
         "combined_instrumented": 445,
         "focus": 0.0
     },
     {
         "folder": "src/database/sqlite",
-        "max_coverage_percentage": 94.245,
-        "combined_coverage_percentage": 95.683,
+        "max_coverage_percentage": 93.798,
+        "combined_coverage_percentage": 95.349,
         "file_path": "database/sqlite/query_helpers.c",
         "unity_test_count": 46,
-        "unity_covered": 131,
-        "unity_instrumented": 139,
-        "unity_percentage": 94.245,
-        "coverage_covered": 107,
-        "coverage_instrumented": 139,
-        "coverage_percentage": 76.978,
-        "combined_covered": 133,
-        "combined_instrumented": 139,
+        "unity_covered": 121,
+        "unity_instrumented": 129,
+        "unity_percentage": 93.798,
+        "coverage_covered": 104,
+        "coverage_instrumented": 129,
+        "coverage_percentage": 80.620,
+        "combined_covered": 123,
+        "combined_instrumented": 129,
         "focus": 0.0
     },
     {
@@ -5041,9 +5041,9 @@
         "unity_covered": 33,
         "unity_instrumented": 35,
         "unity_percentage": 94.286,
-        "coverage_covered": 32,
+        "coverage_covered": 31,
         "coverage_instrumented": 35,
-        "coverage_percentage": 91.429,
+        "coverage_percentage": 88.571,
         "combined_covered": 33,
         "combined_instrumented": 35,
         "focus": 0.0
@@ -5630,9 +5630,9 @@
         "combined_coverage_percentage": 84.828,
         "file_path": "mailrelay/mailrelay.c",
         "unity_test_count": 42,
-        "unity_covered": 220,
+        "unity_covered": 217,
         "unity_instrumented": 290,
-        "unity_percentage": 75.862,
+        "unity_percentage": 74.828,
         "coverage_covered": 224,
         "coverage_instrumented": 290,
         "coverage_percentage": 77.241,
@@ -5658,33 +5658,33 @@
     },
     {
         "folder": "src/mailrelay",
-        "max_coverage_percentage": 70.263,
-        "combined_coverage_percentage": 76.316,
+        "max_coverage_percentage": 70.000,
+        "combined_coverage_percentage": 76.053,
         "file_path": "mailrelay/mailrelay_events.c",
         "unity_test_count": 8,
         "unity_covered": 239,
         "unity_instrumented": 380,
         "unity_percentage": 62.895,
-        "coverage_covered": 267,
+        "coverage_covered": 266,
         "coverage_instrumented": 380,
-        "coverage_percentage": 70.263,
-        "combined_covered": 290,
+        "coverage_percentage": 70.000,
+        "combined_covered": 289,
         "combined_instrumented": 380,
         "focus": 0.0
     },
     {
         "folder": "src/mailrelay",
         "max_coverage_percentage": 83.898,
-        "combined_coverage_percentage": 83.898,
+        "combined_coverage_percentage": 84.746,
         "file_path": "mailrelay/mailrelay_message.c",
         "unity_test_count": 39,
         "unity_covered": 198,
         "unity_instrumented": 236,
         "unity_percentage": 83.898,
-        "coverage_covered": 128,
+        "coverage_covered": 134,
         "coverage_instrumented": 236,
-        "coverage_percentage": 54.237,
-        "combined_covered": 198,
+        "coverage_percentage": 56.780,
+        "combined_covered": 200,
         "combined_instrumented": 236,
         "focus": 0.0
     },
@@ -5723,32 +5723,32 @@
     {
         "folder": "src/mailrelay",
         "max_coverage_percentage": 84.950,
-        "combined_coverage_percentage": 85.619,
+        "combined_coverage_percentage": 86.288,
         "file_path": "mailrelay/mailrelay_producer.c",
         "unity_test_count": 33,
         "unity_covered": 254,
         "unity_instrumented": 299,
         "unity_percentage": 84.950,
-        "coverage_covered": 137,
+        "coverage_covered": 184,
         "coverage_instrumented": 299,
-        "coverage_percentage": 45.819,
-        "combined_covered": 256,
+        "coverage_percentage": 61.538,
+        "combined_covered": 258,
         "combined_instrumented": 299,
         "focus": 0.0
     },
     {
         "folder": "src/mailrelay",
         "max_coverage_percentage": 83.333,
-        "combined_coverage_percentage": 83.333,
+        "combined_coverage_percentage": 89.080,
         "file_path": "mailrelay/mailrelay_queue.c",
         "unity_test_count": 7,
         "unity_covered": 145,
         "unity_instrumented": 174,
         "unity_percentage": 83.333,
-        "coverage_covered": 134,
+        "coverage_covered": 145,
         "coverage_instrumented": 174,
-        "coverage_percentage": 77.011,
-        "combined_covered": 145,
+        "coverage_percentage": 83.333,
+        "combined_covered": 155,
         "combined_instrumented": 174,
         "focus": 0.0
     },
@@ -5761,9 +5761,9 @@
         "unity_covered": 120,
         "unity_instrumented": 132,
         "unity_percentage": 90.909,
-        "coverage_covered": 114,
+        "coverage_covered": 115,
         "coverage_instrumented": 132,
-        "coverage_percentage": 86.364,
+        "coverage_percentage": 87.121,
         "combined_covered": 120,
         "combined_instrumented": 132,
         "focus": 0.0
@@ -5771,16 +5771,16 @@
     {
         "folder": "src/mailrelay",
         "max_coverage_percentage": 72.758,
-        "combined_coverage_percentage": 80.541,
+        "combined_coverage_percentage": 80.034,
         "file_path": "mailrelay/mailrelay_repository.c",
         "unity_test_count": 82,
         "unity_covered": 430,
         "unity_instrumented": 591,
         "unity_percentage": 72.758,
-        "coverage_covered": 304,
+        "coverage_covered": 301,
         "coverage_instrumented": 591,
-        "coverage_percentage": 51.438,
-        "combined_covered": 476,
+        "coverage_percentage": 50.931,
+        "combined_covered": 473,
         "combined_instrumented": 591,
         "focus": 0.0
     },
@@ -5818,17 +5818,17 @@
     },
     {
         "folder": "src/mailrelay",
-        "max_coverage_percentage": 78.307,
-        "combined_coverage_percentage": 87.831,
+        "max_coverage_percentage": 82.011,
+        "combined_coverage_percentage": 90.476,
         "file_path": "mailrelay/mailrelay_smtp.c",
         "unity_test_count": 18,
         "unity_covered": 73,
         "unity_instrumented": 189,
         "unity_percentage": 38.624,
-        "coverage_covered": 148,
+        "coverage_covered": 155,
         "coverage_instrumented": 189,
-        "coverage_percentage": 78.307,
-        "combined_covered": 166,
+        "coverage_percentage": 82.011,
+        "combined_covered": 171,
         "combined_instrumented": 189,
         "focus": 0.0
     },
@@ -6090,17 +6090,17 @@
     },
     {
         "folder": "src/mdns",
-        "max_coverage_percentage": 85.714,
-        "combined_coverage_percentage": 89.610,
+        "max_coverage_percentage": 84.416,
+        "combined_coverage_percentage": 88.312,
         "file_path": "mdns/mdns_client_health.c",
         "unity_test_count": 3,
         "unity_covered": 20,
         "unity_instrumented": 77,
         "unity_percentage": 25.974,
-        "coverage_covered": 66,
+        "coverage_covered": 65,
         "coverage_instrumented": 77,
-        "coverage_percentage": 85.714,
-        "combined_covered": 69,
+        "coverage_percentage": 84.416,
+        "combined_covered": 68,
         "combined_instrumented": 77,
         "focus": 0.0
     },
@@ -6202,16 +6202,16 @@
     },
     {
         "folder": "src/mdns",
-        "max_coverage_percentage": 71.705,
+        "max_coverage_percentage": 72.481,
         "combined_coverage_percentage": 77.907,
         "file_path": "mdns/mdns_server_probe.c",
         "unity_test_count": 15,
         "unity_covered": 124,
         "unity_instrumented": 258,
         "unity_percentage": 48.062,
-        "coverage_covered": 185,
+        "coverage_covered": 187,
         "coverage_instrumented": 258,
-        "coverage_percentage": 71.705,
+        "coverage_percentage": 72.481,
         "combined_covered": 201,
         "combined_instrumented": 258,
         "focus": 0.0
@@ -6266,17 +6266,17 @@
     },
     {
         "folder": "src/mdns",
-        "max_coverage_percentage": 65.152,
-        "combined_coverage_percentage": 84.091,
+        "max_coverage_percentage": 62.879,
+        "combined_coverage_percentage": 81.818,
         "file_path": "mdns/mdns_server_threads.c",
         "unity_test_count": 35,
         "unity_covered": 72,
         "unity_instrumented": 132,
         "unity_percentage": 54.545,
-        "coverage_covered": 86,
+        "coverage_covered": 83,
         "coverage_instrumented": 132,
-        "coverage_percentage": 65.152,
-        "combined_covered": 111,
+        "coverage_percentage": 62.879,
+        "combined_covered": 108,
         "combined_instrumented": 132,
         "focus": 0.0
     },
@@ -6410,16 +6410,16 @@
     },
     {
         "folder": "src/nats",
-        "max_coverage_percentage": 61.667,
+        "max_coverage_percentage": 58.333,
         "combined_coverage_percentage": 85.000,
         "file_path": "nats/nats_reconnect.c",
         "unity_test_count": 9,
         "unity_covered": 32,
         "unity_instrumented": 60,
         "unity_percentage": 53.333,
-        "coverage_covered": 37,
+        "coverage_covered": 35,
         "coverage_instrumented": 60,
-        "coverage_percentage": 61.667,
+        "coverage_percentage": 58.333,
         "combined_covered": 51,
         "combined_instrumented": 60,
         "focus": 0.0
@@ -6945,9 +6945,9 @@
         "unity_covered": 92,
         "unity_instrumented": 92,
         "unity_percentage": 100.000,
-        "coverage_covered": 24,
+        "coverage_covered": 28,
         "coverage_instrumented": 92,
-        "coverage_percentage": 26.087,
+        "coverage_percentage": 30.435,
         "combined_covered": 92,
         "combined_instrumented": 92,
         "focus": 0.0
@@ -6961,9 +6961,9 @@
         "unity_covered": 128,
         "unity_instrumented": 146,
         "unity_percentage": 87.671,
-        "coverage_covered": 88,
+        "coverage_covered": 105,
         "coverage_instrumented": 146,
-        "coverage_percentage": 60.274,
+        "coverage_percentage": 71.918,
         "combined_covered": 129,
         "combined_instrumented": 146,
         "focus": 0.0
@@ -7002,32 +7002,32 @@
     },
     {
         "folder": "src/scripting",
-        "max_coverage_percentage": 63.369,
-        "combined_coverage_percentage": 78.075,
+        "max_coverage_percentage": 60.160,
+        "combined_coverage_percentage": 76.471,
         "file_path": "scripting/orchestrator.c",
         "unity_test_count": 49,
         "unity_covered": 224,
         "unity_instrumented": 374,
         "unity_percentage": 59.893,
-        "coverage_covered": 237,
+        "coverage_covered": 225,
         "coverage_instrumented": 374,
-        "coverage_percentage": 63.369,
-        "combined_covered": 292,
+        "coverage_percentage": 60.160,
+        "combined_covered": 286,
         "combined_instrumented": 374,
         "focus": 0.0
     },
     {
         "folder": "src/scripting",
-        "max_coverage_percentage": 83.615,
+        "max_coverage_percentage": 83.277,
         "combined_coverage_percentage": 87.500,
         "file_path": "scripting/scoreboard.c",
         "unity_test_count": 144,
-        "unity_covered": 495,
+        "unity_covered": 493,
         "unity_instrumented": 592,
-        "unity_percentage": 83.615,
-        "coverage_covered": 453,
+        "unity_percentage": 83.277,
+        "coverage_covered": 458,
         "coverage_instrumented": 592,
-        "coverage_percentage": 76.520,
+        "coverage_percentage": 77.365,
         "combined_covered": 518,
         "combined_instrumented": 592,
         "focus": 0.0
@@ -7105,9 +7105,9 @@
         "unity_covered": 323,
         "unity_instrumented": 378,
         "unity_percentage": 85.450,
-        "coverage_covered": 108,
+        "coverage_covered": 226,
         "coverage_instrumented": 378,
-        "coverage_percentage": 28.571,
+        "coverage_percentage": 59.788,
         "combined_covered": 323,
         "combined_instrumented": 378,
         "focus": 0.0
@@ -7115,16 +7115,16 @@
     {
         "folder": "src/scripting",
         "max_coverage_percentage": 77.328,
-        "combined_coverage_percentage": 77.733,
+        "combined_coverage_percentage": 78.543,
         "file_path": "scripting/scripting_api_json.c",
         "unity_test_count": 26,
         "unity_covered": 191,
         "unity_instrumented": 247,
         "unity_percentage": 77.328,
-        "coverage_covered": 177,
+        "coverage_covered": 184,
         "coverage_instrumented": 247,
-        "coverage_percentage": 71.660,
-        "combined_covered": 192,
+        "coverage_percentage": 74.494,
+        "combined_covered": 194,
         "combined_instrumented": 247,
         "focus": 0.0
     },
@@ -7137,9 +7137,9 @@
         "unity_covered": 248,
         "unity_instrumented": 277,
         "unity_percentage": 89.531,
-        "coverage_covered": 12,
+        "coverage_covered": 165,
         "coverage_instrumented": 277,
-        "coverage_percentage": 4.332,
+        "coverage_percentage": 59.567,
         "combined_covered": 248,
         "combined_instrumented": 277,
         "focus": 0.0
@@ -7153,9 +7153,9 @@
         "unity_covered": 52,
         "unity_instrumented": 72,
         "unity_percentage": 72.222,
-        "coverage_covered": 43,
+        "coverage_covered": 46,
         "coverage_instrumented": 72,
-        "coverage_percentage": 59.722,
+        "coverage_percentage": 63.889,
         "combined_covered": 52,
         "combined_instrumented": 72,
         "focus": 0.0
@@ -7163,16 +7163,16 @@
     {
         "folder": "src/scripting",
         "max_coverage_percentage": 79.007,
-        "combined_coverage_percentage": 79.007,
+        "combined_coverage_percentage": 79.684,
         "file_path": "scripting/scripting_api_mail_notify.c",
         "unity_test_count": 49,
         "unity_covered": 350,
         "unity_instrumented": 443,
         "unity_percentage": 79.007,
-        "coverage_covered": 199,
+        "coverage_covered": 291,
         "coverage_instrumented": 443,
-        "coverage_percentage": 44.921,
-        "combined_covered": 350,
+        "coverage_percentage": 65.688,
+        "combined_covered": 353,
         "combined_instrumented": 443,
         "focus": 0.0
     },
@@ -7281,9 +7281,9 @@
         "unity_covered": 157,
         "unity_instrumented": 187,
         "unity_percentage": 83.957,
-        "coverage_covered": 41,
+        "coverage_covered": 107,
         "coverage_instrumented": 187,
-        "coverage_percentage": 21.925,
+        "coverage_percentage": 57.219,
         "combined_covered": 157,
         "combined_instrumented": 187,
         "focus": 0.0
@@ -7291,48 +7291,48 @@
     {
         "folder": "src/scripting",
         "max_coverage_percentage": 95.906,
-        "combined_coverage_percentage": 95.906,
+        "combined_coverage_percentage": 96.491,
         "file_path": "scripting/scripting_api_query_wait.c",
         "unity_test_count": 33,
         "unity_covered": 164,
         "unity_instrumented": 171,
         "unity_percentage": 95.906,
-        "coverage_covered": 34,
+        "coverage_covered": 102,
         "coverage_instrumented": 171,
-        "coverage_percentage": 19.883,
-        "combined_covered": 164,
+        "coverage_percentage": 59.649,
+        "combined_covered": 165,
         "combined_instrumented": 171,
         "focus": 0.0
     },
     {
         "folder": "src/scripting",
         "max_coverage_percentage": 89.815,
-        "combined_coverage_percentage": 92.901,
+        "combined_coverage_percentage": 93.210,
         "file_path": "scripting/scripting_api_scoreboard.c",
         "unity_test_count": 62,
         "unity_covered": 291,
         "unity_instrumented": 324,
         "unity_percentage": 89.815,
-        "coverage_covered": 120,
+        "coverage_covered": 146,
         "coverage_instrumented": 324,
-        "coverage_percentage": 37.037,
-        "combined_covered": 301,
+        "coverage_percentage": 45.062,
+        "combined_covered": 302,
         "combined_instrumented": 324,
         "focus": 0.0
     },
     {
         "folder": "src/scripting",
         "max_coverage_percentage": 90.987,
-        "combined_coverage_percentage": 90.987,
+        "combined_coverage_percentage": 91.845,
         "file_path": "scripting/scripting_api_system.c",
         "unity_test_count": 80,
         "unity_covered": 212,
         "unity_instrumented": 233,
         "unity_percentage": 90.987,
-        "coverage_covered": 110,
+        "coverage_covered": 183,
         "coverage_instrumented": 233,
-        "coverage_percentage": 47.210,
-        "combined_covered": 212,
+        "coverage_percentage": 78.541,
+        "combined_covered": 214,
         "combined_instrumented": 233,
         "focus": 0.0
     },
@@ -7345,28 +7345,28 @@
         "unity_covered": 174,
         "unity_instrumented": 212,
         "unity_percentage": 82.075,
-        "coverage_covered": 140,
+        "coverage_covered": 158,
         "coverage_instrumented": 212,
-        "coverage_percentage": 66.038,
+        "coverage_percentage": 74.528,
         "combined_covered": 174,
         "combined_instrumented": 212,
         "focus": 0.0
     },
     {
         "folder": "src/scripting",
-        "max_coverage_percentage": 54.808,
-        "combined_coverage_percentage": 64.423,
+        "max_coverage_percentage": 63.721,
+        "combined_coverage_percentage": 67.907,
         "file_path": "scripting/scripting_invoke.c",
         "unity_test_count": 23,
-        "unity_covered": 114,
-        "unity_instrumented": 208,
-        "unity_percentage": 54.808,
-        "coverage_covered": 101,
-        "coverage_instrumented": 208,
-        "coverage_percentage": 48.558,
-        "combined_covered": 134,
-        "combined_instrumented": 208,
-        "focus": 82.5
+        "unity_covered": 137,
+        "unity_instrumented": 215,
+        "unity_percentage": 63.721,
+        "coverage_covered": 102,
+        "coverage_instrumented": 215,
+        "coverage_percentage": 47.442,
+        "combined_covered": 146,
+        "combined_instrumented": 215,
+        "focus": 74.9
     },
     {
         "folder": "src/scripting",
@@ -7393,9 +7393,9 @@
         "unity_covered": 155,
         "unity_instrumented": 201,
         "unity_percentage": 77.114,
-        "coverage_covered": 143,
+        "coverage_covered": 148,
         "coverage_instrumented": 201,
-        "coverage_percentage": 71.144,
+        "coverage_percentage": 73.632,
         "combined_covered": 155,
         "combined_instrumented": 201,
         "focus": 0.0
@@ -7470,9 +7470,9 @@
         "combined_coverage_percentage": 90.491,
         "file_path": "status/status_process.c",
         "unity_test_count": 7,
-        "unity_covered": 234,
+        "unity_covered": 237,
         "unity_instrumented": 326,
-        "unity_percentage": 71.779,
+        "unity_percentage": 72.699,
         "coverage_covered": 293,
         "coverage_instrumented": 326,
         "coverage_percentage": 89.877,
@@ -7531,16 +7531,16 @@
     {
         "folder": "src/terminal",
         "max_coverage_percentage": 80.000,
-        "combined_coverage_percentage": 83.571,
+        "combined_coverage_percentage": 82.500,
         "file_path": "terminal/terminal_session.c",
         "unity_test_count": 87,
         "unity_covered": 224,
         "unity_instrumented": 280,
         "unity_percentage": 80.000,
-        "coverage_covered": 120,
+        "coverage_covered": 108,
         "coverage_instrumented": 280,
-        "coverage_percentage": 42.857,
-        "combined_covered": 234,
+        "coverage_percentage": 38.571,
+        "combined_covered": 231,
         "combined_instrumented": 280,
         "focus": 0.0
     },
@@ -7713,9 +7713,9 @@
         "unity_covered": 100,
         "unity_instrumented": 106,
         "unity_percentage": 94.340,
-        "coverage_covered": 52,
+        "coverage_covered": 54,
         "coverage_instrumented": 106,
-        "coverage_percentage": 49.057,
+        "coverage_percentage": 50.943,
         "combined_covered": 100,
         "combined_instrumented": 106,
         "focus": 0.0
@@ -7803,16 +7803,16 @@
     {
         "folder": "src/websocket",
         "max_coverage_percentage": 80.473,
-        "combined_coverage_percentage": 85.207,
+        "combined_coverage_percentage": 86.391,
         "file_path": "{CYAN}websocket/websocket_server.c{RESET}",
         "unity_test_count": 139,
         "unity_covered": 136,
         "unity_instrumented": 169,
         "unity_percentage": 80.473,
-        "coverage_covered": 56,
+        "coverage_covered": 62,
         "coverage_instrumented": 169,
-        "coverage_percentage": 33.136,
-        "combined_covered": 144,
+        "coverage_percentage": 36.686,
+        "combined_covered": 146,
         "combined_instrumented": 169,
         "focus": 0.0
     },

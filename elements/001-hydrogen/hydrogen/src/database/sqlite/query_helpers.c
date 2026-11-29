@@ -5,6 +5,7 @@
 // Project includes
 #include <src/hydrogen.h>
 #include <src/database/database.h>
+#include <src/database/database_serialize.h>
 
 // Local includes
 #include "types.h"
@@ -168,28 +169,22 @@ bool sqlite_fetch_row_data(void* stmt_handle, char** column_names, int column_co
     
     // Add comma between rows if not first row
     if (!first_row) {
-        if (!sqlite_ensure_json_buffer_capacity(json_buffer, *json_buffer_size, json_buffer_capacity, 2)) {
+        if (!database_json_buffer_append(json_buffer, json_buffer_size, json_buffer_capacity, ",", 1)) {
             return false;
         }
-        strcat(*json_buffer, ",");
-        (*json_buffer_size)++;
     }
 
     // Start JSON object for this row
-    if (!sqlite_ensure_json_buffer_capacity(json_buffer, *json_buffer_size, json_buffer_capacity, 2)) {
+    if (!database_json_buffer_append(json_buffer, json_buffer_size, json_buffer_capacity, "{", 1)) {
         return false;
     }
-    strcat(*json_buffer, "{");
-    (*json_buffer_size)++;
 
     // Fetch each column
     for (int col = 0; col < column_count; col++) {
         if (col > 0) {
-            if (!sqlite_ensure_json_buffer_capacity(json_buffer, *json_buffer_size, json_buffer_capacity, 2)) {
+            if (!database_json_buffer_append(json_buffer, json_buffer_size, json_buffer_capacity, ",", 1)) {
                 return false;
             }
-            strcat(*json_buffer, ",");
-            (*json_buffer_size)++;
         }
 
         const char* col_name = column_names ? column_names[col] : "unknown";
@@ -203,11 +198,9 @@ bool sqlite_fetch_row_data(void* stmt_handle, char** column_names, int column_co
             char col_json[256];
             snprintf(col_json, sizeof(col_json), "\"%s\":null", col_name);
             size_t col_json_len = strlen(col_json);
-            if (!sqlite_ensure_json_buffer_capacity(json_buffer, *json_buffer_size, json_buffer_capacity, col_json_len + 1)) {
+            if (!database_json_buffer_append(json_buffer, json_buffer_size, json_buffer_capacity, col_json, col_json_len)) {
                 return false;
             }
-            strcat(*json_buffer, col_json);
-            *json_buffer_size += col_json_len;
         } else {
             const unsigned char* text = sqlite3_column_text_ptr ? sqlite3_column_text_ptr(stmt_handle, col) : NULL;
             const char* value = text ? (const char*)text : "";
@@ -263,16 +256,14 @@ bool sqlite_fetch_row_data(void* stmt_handle, char** column_names, int column_co
                 free(trimmed_value);
             }
             
-            *json_buffer_size = strlen(*json_buffer);
+            *json_buffer_size += strlen(*json_buffer + *json_buffer_size);
         }
     }
 
     // End JSON object for this row
-    if (!sqlite_ensure_json_buffer_capacity(json_buffer, *json_buffer_size, json_buffer_capacity, 2)) {
+    if (!database_json_buffer_append(json_buffer, json_buffer_size, json_buffer_capacity, "}", 1)) {
         return false;
     }
-    strcat(*json_buffer, "}");
-    (*json_buffer_size)++;
     
     return true;
 }

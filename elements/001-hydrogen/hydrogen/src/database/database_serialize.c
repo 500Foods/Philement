@@ -173,3 +173,22 @@ bool database_json_ensure_buffer_capacity(char** buffer, size_t current_size,
     *capacity = new_capacity;
     return true;
 }
+// Append len bytes of piece at *size. Linear: the write offset is tracked, so
+// row/column building never rescans the growing buffer with strlen/strcat.
+// Capacity grows geometrically via database_json_ensure_buffer_capacity and
+// the buffer stays NUL-terminated at *size.
+bool database_json_buffer_append(char** buffer, size_t* size, size_t* capacity,
+                                 const char* piece, size_t len) {
+    if (!buffer || !*buffer || !size || !capacity || (!piece && len > 0)) {
+        return false;
+    }
+    if (!database_json_ensure_buffer_capacity(buffer, *size, capacity, len + 1)) {
+        return false;
+    }
+    if (len > 0) {
+        memcpy(*buffer + *size, piece, len);
+    }
+    *size += len;
+    (*buffer)[*size] = '\0';
+    return true;
+}
