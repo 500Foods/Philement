@@ -163,7 +163,9 @@ This document provides a comprehensive overview of the Hydrogen project's file o
 - [src/database/dbqueue/](/elements/001-hydrogen/hydrogen/src/database/dbqueue/) - Database queue system
 - [src/database/migration/](/elements/001-hydrogen/hydrogen/src/database/migration/) - Database migration system
 - [src/database/mysql/](/elements/001-hydrogen/hydrogen/src/database/mysql/) - MySQL-specific database implementation
+- [src/database/mariadb/](/elements/001-hydrogen/hydrogen/src/database/mariadb/) - MariaDB-specific database implementation (distinct from MySQL)
 - [src/database/postgresql/](/elements/001-hydrogen/hydrogen/src/database/postgresql/) - PostgreSQL-specific database implementation
+- YugabyteDB has no `src/database/yugabytedb/` tree; it uses the PostgreSQL (`libpq`) engine. JSON `Engine` must be `postgresql` or `postgres` (the C registry has no `yugabytedb` alias).
 - [src/database/sqlite/](/elements/001-hydrogen/hydrogen/src/database/sqlite/) - SQLite-specific database implementation
 
 </details>
@@ -670,8 +672,8 @@ This document provides a comprehensive overview of the Hydrogen project's file o
 - [tests/test_39_mssql_migrations.sh](/elements/001-hydrogen/hydrogen/tests/test_39_mssql_migrations.sh) - MSSQL migration performance test
 - [tests/test_39_mssql.json](/elements/001-hydrogen/hydrogen/tests/configs/hydrogen_test_39_mssql.json) - MSSQL test config (port 5390)
 - [tests/test_40_auth.sh](/elements/001-hydrogen/hydrogen/tests/test_40_auth.sh) - Authentication endpoints testing (JWT tokens across multiple database engines)
-- [tests/test_41_exercise_asan.sh](/elements/001-hydrogen/hydrogen/tests/test_41_exercise_asan.sh) - Memory exercise ASAN (500 concurrent auths, 7 enabled databases + LSAN; YugabyteDB disabled)
-- [tests/test_44_exercise_native.sh](/elements/001-hydrogen/hydrogen/tests/test_44_exercise_native.sh) - Memory exercise native RSS (5000 concurrent auths, 7 enabled databases; YugabyteDB disabled; port 5444)
+- [tests/test_41_exercise_asan.sh](/elements/001-hydrogen/hydrogen/tests/test_41_exercise_asan.sh) - Memory exercise ASAN (500 concurrent auths, 6 enabled databases + LSAN; YugabyteDB disabled)
+- [tests/test_44_exercise_native.sh](/elements/001-hydrogen/hydrogen/tests/test_44_exercise_native.sh) - Memory exercise native RSS (5000 concurrent auths, 6 enabled databases; YugabyteDB disabled; port 5444)
 - [tests/test_42_oidc_rp.sh](/elements/001-hydrogen/hydrogen/tests/test_42_oidc_rp.sh) - OIDC Relying Party - complete authentication flow testing
 - [tests/test_45_oidc_idp.sh](/elements/001-hydrogen/hydrogen/tests/test_45_oidc_idp.sh) - OIDC Identity Provider - discovery, authorize/login, PKCE token, userinfo, refresh
 - [tests/test_50_conduit_query.sh](/elements/001-hydrogen/hydrogen/tests/test_50_conduit_query.sh) - Conduit single query endpoint testing (public queries across 8 database engines)

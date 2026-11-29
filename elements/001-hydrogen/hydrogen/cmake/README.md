@@ -2,7 +2,7 @@
 
 ## Overview
 
-Hydrogen is a C project that implements a comprehensive suite of capabilities including REST API with Swagger provided by embedded payload, web services (Web, WebSocket, SMTP, mDNS), and both blackbox integration and Unity unit tests with gcov coverage reporting. The CMake build system provides multiple build variants optimized for different use cases, mirroring the functionality of the original Makefile while leveraging CMake's modern features and cross-platform capabilities.
+Hydrogen is a C project that implements a comprehensive suite of capabilities including REST API with Swagger provided by embedded payload, web services (Web, WebSocket, SMTP, mDNS), and both blackbox integration and Unity unit tests with gcov coverage reporting. The CMake build system provides multiple build variants optimized for different use cases. There is no project Makefile at the Hydrogen root. Daily builds go through `extras/make-trial.sh` (alias `mkt`) and `extras/make-all.sh` (alias `mka`, which runs `tests/test_01_compilation.sh`). CMake lives in this `cmake/` directory and drives all variants, including Unity.
 
 ## Available Targets
 

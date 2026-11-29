@@ -24,8 +24,8 @@
 
 /**
  * Handles the /api/system/prometheus endpoint request.
- * Initially returns system information in JSON format (same as /api/system/info)
- * Will be updated in future to return Prometheus-compatible format
+ * Returns system metrics as Prometheus text (Content-Type: text/plain; charset=utf-8)
+ * This is not JSON and is not the same payload as /api/system/info.
  *
  * @param connection The MHD_Connection to send the response through
  * @return MHD_Result indicating success or failure
@@ -36,7 +36,7 @@
 //@ swagger:tags "System Service"
 //@ swagger:summary System metrics endpoint (Prometheus)
 //@ swagger:description Returns system metrics in a format compatible with Prometheus monitoring system
-//@ swagger:response 200 application/json {"type":"object","properties":{"hardware":{"type":"object"},"os":{"type":"object"},"runtime":{"type":"object"},"version":{"type":"object"}}}
+//@ swagger:response 200 text/plain {"type":"string","description":"Prometheus text exposition format"}
 //@ swagger:response 500 application/json {"type":"object","properties":{"error":{"type":"string","example":"Failed to create response"}}}
 enum MHD_Result handle_system_prometheus_request(struct MHD_Connection *connection);
 

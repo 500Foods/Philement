@@ -97,12 +97,26 @@ Phased work follows [`docs/PLANNING.md`](/docs/PLANNING.md). Read it at the star
 
 ## Environment & build tooling
 
-Aliases live in the developer's `~/.zshrc` and are **not in the repo** — on a fresh clone they are absent. They wrap scripts in `elements/001-hydrogen/hydrogen/extras/` (`make-trial.sh` → `mkt`, `make-all.sh` → `mka`, `run-unity-test.sh <name>` → `mku`, `mku_completion.zsh`) and `elements/001-hydrogen/hydrogen/tests/` (`test_91_cppcheck.sh` → `mkp`, `test_92_shellcheck.sh` → `mks`). On a clean box, export `PHILEMENT_ROOT`, `HYDROGEN_ROOT`, and `HELIUM_ROOT` and call those scripts directly.
+Aliases live in the developer's `~/.zshrc` and are **not in the repo** — on a fresh clone they are absent. Each alias (and `mku`) `cd`s to `HYDROGEN_ROOT` first (`cdh`). On a clean box, export `PHILEMENT_ROOT`, `HYDROGEN_ROOT` (`$PHILEMENT_ROOT/elements/001-hydrogen/hydrogen`), and `HELIUM_ROOT` (`$PHILEMENT_ROOT/elements/002-helium`) and call the scripts directly from the Hydrogen root.
+
+Verified against the current `~/.zshrc` and the scripts they wrap:
+
+| Alias | Script | What it does |
+| ----- | ------ | ------------ |
+| `mkq` | `extras/make-trial.sh QUICK` | Trial build; skips clean and CMake reconfigure |
+| `mkt` | `extras/make-trial.sh` | Full trial: clean, configure, build `hydrogen` + Unity tests, static-function gate, dead-code check |
+| `mka` | `extras/make-all.sh` | Runs `tests/test_01_compilation.sh` (all variants; regenerates the payload) |
+| `mku` | `extras/run-unity-test.sh <name>` | Build and run one Unity test (`mku` is a zsh function, not an alias) |
+| `mkp` | `tests/test_91_cppcheck.sh` | C lint, Test 91 |
+| `mks` | `tests/test_92_shellcheck.sh` | Bash lint, Test 92 |
+| `mkl` | `tests/lib/github-sitemap.sh README.md --quiet --noreport` | Markdown link check, Test 04 |
+| `mkb` | `tests/test_00_all.sh` | Andrew's full suite run. The alias also clears the terminal and plays a completion sound; the project command is the test script. Do not run `mkb` unless the task asks for the full suite. |
 
 To run the same aliases non-interactively (e.g. from an agent shell):
 
 ```bash
-zsh -ic 'mkt'        # trial build (C)
+zsh -ic 'mkq'        # trial build, skip clean/reconfigure
+zsh -ic 'mkt'        # full trial build (C)
 zsh -ic 'mkp'        # cppcheck (C lint, Test 91)
 zsh -ic 'mks'        # shellcheck (Bash lint, Test 92)
 zsh -ic 'mka'        # build-all (Test 01 compilation)
@@ -110,11 +124,11 @@ zsh -ic 'mku beryllium_test_analyze_gcode'   # build + run one Unity test
 zsh -ic 'mkl'        # markdown link check (Test 04)
 ```
 
-All Hydrogen build scripts require `HYDROGEN_ROOT` and `HELIUM_ROOT` to be set. The working directory for Hydrogen tasks is `elements/001-hydrogen/hydrogen/`. Ignore local editor/agent worktree directories — they are gitignored and are not part of the project.
+All Hydrogen build scripts require `HYDROGEN_ROOT` and `HELIUM_ROOT` to be set. `mkl` / `github-sitemap.sh` also needs `PHILEMENT_ROOT` (the monorepo root) so absolute `/docs/...` and `/elements/...` links resolve. The working directory for Hydrogen tasks is `elements/001-hydrogen/hydrogen/`. Ignore local editor/agent worktree directories — they are gitignored and are not part of the project.
 
 ## Hydrogen (001) — the workhorse
 
-Session map: [`elements/001-hydrogen/AGENTS.md`](/elements/001-hydrogen/AGENTS.md). If you are asked to change the project, it is almost certainly Hydrogen. The build/test conventions below — the `mkt`/`mkp`/`mks`/`mku`/`mka` aliases, the Unity + blackbox test suite, and the no-`static`-in-`src/` rule — are **Hydrogen-specific**; other elements (notably Lithium) use their own toolchains.
+Session map: [`elements/001-hydrogen/AGENTS.md`](/elements/001-hydrogen/AGENTS.md). If you are asked to change the project, it is almost certainly Hydrogen. The build/test conventions below — the `mkq`/`mkt`/`mka`/`mku`/`mkp`/`mks`/`mkl`/`mkb` commands, the Unity + blackbox test suite, and the no-`static`-in-`src/` rule — are **Hydrogen-specific**; other elements (notably Lithium) use their own toolchains.
 
 - **Source:** [`elements/001-hydrogen/hydrogen/src/`](/elements/001-hydrogen/hydrogen/src) — subsystems (`api/`, `config/`, `database/`, `launch/`, `logging/`, `mcp/`, `network/`, `oidc/`, `print/`, `queue/`, `scripting/`, `state/`, `threads/`, `utils/`, `webserver/`, `websocket/`, `mailrelay/`, …) and `src/hydrogen.h` (included first in every `.c`).
 - **CMake:** `elements/001-hydrogen/hydrogen/cmake/` (`CMakeLists.txt` for all builds including Unity).
@@ -125,22 +139,26 @@ Session map: [`elements/001-hydrogen/AGENTS.md`](/elements/001-hydrogen/AGENTS.m
 - **Unity unit tests** (`elements/001-hydrogen/hydrogen/tests/unity/`) — C unit tests, one file per function, 75% line coverage target. Test files are named uniquely — search before creating a new one.
 - **Blackbox / integration** (`elements/001-hydrogen/hydrogen/tests/test_NN_*.sh`) — run the real binary + embedded payload; 60% target (lower by design — it covers happy paths and code unit tests can't reach).
 - **Combined target: 85%** (either Unity OR blackbox).
-- **Orchestrator:** `tests/test_00_all.sh` runs the whole suite. Individual tests are numbered; the lint/coverage ones: `test_89` coverage, `test_90` markdownlint, `test_91` cppcheck, `test_92` shellcheck, `test_93` jsonlint, `test_94` eslint, `test_95` stylelint, `test_96` htmlhint, `test_97` xmlstarlet, `test_98` luacheck, `test_99` code size/cloc.
+- **Orchestrator:** `tests/test_00_all.sh` runs the whole suite (alias `mkb` on Andrew's machine; do not run it unless asked). Individual tests are numbered; the lint/coverage ones: `test_89` coverage, `test_90` markdownlint, `test_91` cppcheck, `test_92` shellcheck, `test_93` jsonlint, `test_94` eslint, `test_95` stylelint, `test_96` htmlhint, `test_97` xmlstarlet, `test_98` luacheck, `test_99` code size/cloc.
 - **Database tests** (30–38, 40–47, 71) need live DB engines; tests 32–38 are per-engine migrations.
 
 ### Coding standards (session-critical)
 
-Full C, Bash, and Markdown rules live in [`docs/H/INSTRUCTIONS.md`](/docs/H/INSTRUCTIONS.md); skim it before editing Hydrogen source. The essentials that abort a session if missed:
+Full C, Bash, and Markdown rules live in [`docs/H/INSTRUCTIONS.md`](/docs/H/INSTRUCTIONS.md); skim it before editing Hydrogen source. The Hydrogen convention card is also in [`elements/001-hydrogen/AGENTS.md`](/elements/001-hydrogen/AGENTS.md). The essentials that abort a session if missed:
 
-- **No `static` functions in `src/`.** Unity links object files directly and cannot call `static` helpers; `mkt` fails the build on any **new** `static` function. File-scope *state* only. Grandfathered set: `tests/.static-baseline.txt`.
+- **No `static` functions in `src/`, including `static inline`.** Unity links object files directly and cannot call `static` helpers; `mkt`/`mkq` fail the build on any **new** `static` function. File-scope *state* only. Grandfathered set: `tests/.static-baseline.txt`.
+- **Do not bump VERSION in C or `.h` files.** Bash scripts update `CHANGELOG` and `TEST_VERSION` (or `VERSION`) at the top of the file after a change. Lua sources update their `CHANGELOG` / version header the same way.
+- **Engines are distinct.** MySQL is not MariaDB. PostgreSQL is not YugabyteDB. Do not share connection settings, typenames, or test fixtures across those pairs.
+- **Configuration** is JSON loaded by `src/config/config_*.c`. Values may use `${env.NAME}` substitution. `initialize_config_defaults()` sets compiled defaults; section loaders apply the file on top.
+- **Docs** for Hydrogen live in [`/docs/H/`](/docs/H/), outside the C tree.
+- **After Lua or Helium migration changes**, regenerate the payload with `payloads/payload-generate.sh` (or `mka` / `extras/make-all.sh`, which runs the compilation test that does so). `mkt` does not refresh the archive.
+- **Never commit, push, or open a PR unless explicitly asked.**
 - **Headers first.** `src/hydrogen.h` is included first in every `.c`; every function needs a visible prototype in a header.
 - **Includes:** `#include <src/folder/...>`, not `"../../..."`.
 - **`jq` for JSON**, never `grep`/text tools.
 - **Lint clean:** cppcheck all-directives (Test 91, `mkp`) and shellcheck all-directives (Test 92, `mks`) — fix, don't suppress.
-- **`CHANGELOG`/`TEST_VERSION`** at the top of every script after a change.
-- **Markdown:** absolute links rooted at `/docs/H` or `/elements/...`; no `:line` refs; run Test 04.
-- **Verify:** `mkt` after any C change, `mkp` after that, `mks` after any script change. `mkt` is also the dead-code gate (`build/deadcode/dead_functions.txt`).
-
+- **Markdown:** absolute links rooted at `/docs/H` or `/elements/...`; no `:line` refs; run Test 04 (`mkl`).
+- **Verify:** `mkt` (or `mkq` when `build/` is already configured and no `src/` files were added or removed) after any C change, `mkp` after that, `mks` after any script change. `mkt` is also the dead-code gate (`build/deadcode/dead_functions.txt`).
 For Lithium UI work, follow the element-specific [`elements/003-lithium/AGENTS.md`](/elements/003-lithium/AGENTS.md) and [`docs/Li/LITHIUM-INS.md`](/docs/Li/LITHIUM-INS.md) instead.
 
 ## Helium (002) — migrations
@@ -167,6 +185,8 @@ For any element 004+, **read its `README.md` in place of assuming activity.** Mo
 - **Master cross-element index:** [`docs/README.md`](/docs/README.md)
 - **Phased plans:** [`docs/PLANNING.md`](/docs/PLANNING.md) — one phase per conversation, qualifying questions, and the close-out written before a phase is marked complete
 - **All Hydrogen docs:** [`docs/H/README.md`](/docs/H/README.md) (table of contents)
+- **Getting started (Hydrogen):** [`docs/H/GETTING_STARTED.md`](/docs/H/GETTING_STARTED.md) and the [Quick Start](/docs/H/core/guides/quick-start.md)
+- **Contributing:** [`CONTRIBUTING.md`](/CONTRIBUTING.md)
 - **Markdown index (Hydrogen-centric):** [`docs/H/SITEMAP.md`](/docs/H/SITEMAP.md)
 - **Every file in the repo:** [`docs/H/STRUCTURE.md`](/docs/H/STRUCTURE.md)
 - **Helium docs:** [`docs/He/README.md`](/docs/He/README.md) · agent map [`elements/002-helium/AGENTS.md`](/elements/002-helium/AGENTS.md) · **Lithium docs:** [`docs/Li/README.md`](/docs/Li/README.md)

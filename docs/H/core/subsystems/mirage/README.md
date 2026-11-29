@@ -1,16 +1,15 @@
 # Mirage Subsystem
 
-## What is the Mirage Subsystem?
+## Current status
 
-The Mirage subsystem is the distributed proxy network that enables secure and seamless remote access to Hydrogen servers. It acts as a bridge between public access points and private Hydrogen instances, allowing users to connect to their devices from anywhere in the world while preserving all customizations, branding, and features.
+Mirage is **not implemented** as a Hydrogen subsystem. `src/mirage/` exists as an empty reserved directory (no C sources). Do not delete that directory; it is a placeholder for a future tree.
 
-## Why is it Important?
+Earlier text on this page described a shipping distributed proxy for remote access to Hydrogen instances. That product is not in the tree today. The design notes that do exist are [MIRAGE_PLAN.md](/docs/H/plans/MIRAGE_PLAN.md) and the short [mirage.md](/docs/H/core/subsystems/mirage/mirage.md) page. Treat those as plans, not as documentation of running code.
 
-Mirage makes remote device management simple and secure. Whether you're monitoring industrial equipment, accessing home automation systems, or managing remote servers, Mirage ensures that you get the exact same experience as if you were directly connected locally. It supports multiple devices through a single infrastructure, scales to handle thousands of connections, and maintains complete security through encrypted tunnels and proper authentication.
+If you need remote access now, use the HTTP, WebSocket, and authentication features that actually ship (web server, API, OIDC RP, and your own TLS proxy). See [DEPLOYMENT.md](/docs/H/DEPLOYMENT.md) and [Security configuration](/docs/H/core/reference/security_configuration.md).
 
-## Key Benefits
+## Related documentation
 
-- **Seamless Remote Access**: Connect to your Hydrogen-powered devices from any location without losing functionality
-- **Preserved Customization**: Your unique configurations, themes, and features remain exactly as configured
-- **Multi-Device Support**: Manage numerous devices efficiently through a unified proxy system
-- **Enterprise-Ready**: Supports large-scale deployments with proper security and scalability
+- [MIRAGE_PLAN.md](/docs/H/plans/MIRAGE_PLAN.md)
+- [mirage.md](/docs/H/core/subsystems/mirage/mirage.md)
+- [Subsystem index](/docs/H/core/subsystems/README.md)

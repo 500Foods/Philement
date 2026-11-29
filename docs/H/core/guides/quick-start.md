@@ -1,161 +1,114 @@
 # Quick Start Guide
 
-This guide will help you get Hydrogen up and running quickly with a basic configuration.
+This guide gets a Hydrogen development build running on Linux and checks that the process is alive. It does not require a 3D printer. A fuller dependency list is in [SETUP.md](/docs/H/SETUP.md).
+
+Hydrogen lives in the [500Foods/Philement](https://github.com/500Foods/Philement) monorepo, not in a standalone `hydrogen` repository. There is no `Makefile` at the Hydrogen root. Builds use CMake through scripts in `extras/`.
 
 ## Prerequisites
 
-- Linux system (Ubuntu 20.04+ or similar)
-- Root or sudo access
-- Network connectivity
-- Connected 3D printer
+- A Linux system (Ubuntu or Fedora are the usual starting points)
+- Build tools and libraries from [SETUP.md](/docs/H/SETUP.md)
+- `git`, and a shell where you can export environment variables
 
-## Installation
+You do not need root to run the server on port 5000 with a log file in the current directory.
 
-1. **Install Dependencies**
+## Clone and environment
 
-   ```bash
-   # Ubuntu/Debian
-   sudo apt-get update
-   sudo apt-get install build-essential git libjansson-dev libmicrohttpd-dev \
-                        libwebsockets-dev libssl-dev
+```bash
+git clone https://github.com/500Foods/Philement.git
+cd Philement
 
-   # Fedora/RHEL
-   sudo dnf install gcc git jansson-devel libmicrohttpd-devel \
-                    libwebsockets-devel openssl-devel
-   ```
+export PHILEMENT_ROOT="$PWD"
+export HYDROGEN_ROOT="$PHILEMENT_ROOT/elements/001-hydrogen/hydrogen"
+export HELIUM_ROOT="$PHILEMENT_ROOT/elements/002-helium"
 
-2. **Download and Build Hydrogen**
+cd "$HYDROGEN_ROOT"
+```
 
-   ```bash
-   # Clone the repository
-   git clone https://github.com/philement/hydrogen.git
-   cd hydrogen
+`extras/make-trial.sh` and the test scripts require `HYDROGEN_ROOT` and `HELIUM_ROOT`. Run those scripts from the Hydrogen root (`elements/001-hydrogen/hydrogen`).
 
-   # Build the server
-   make
+On a machine that already has the developer `~/.zshrc` aliases, `cdh` is `cd "${HYDROGEN_ROOT}"`. Those aliases are not in the repository; on a fresh clone, call the scripts as shown below.
 
-   # Optional: Build debug version
-   make debug
-   ```
+## Build
 
-3. **Basic Configuration**
-   Create a file named `hydrogen.json`:
+```bash
+./extras/make-trial.sh
+```
 
-   ```json
-   {
-       "ServerName": "my-3d-printer",
-       "LogFile": "/var/log/hydrogen.log",
-       "WebServer": {
-           "Enabled": true,
-           "Port": 5000,
-           "WebRoot": "/var/www/hydrogen",
-           "UploadDir": "/var/lib/hydrogen/uploads"
-       },
-       "PrintQueue": {
-           "Enabled": true
-       }
-   }
-   ```
+That script cleans `build/`, configures CMake from `cmake/` with the `default` preset, and builds the `hydrogen` target plus Unity tests. The default binary is written to the Hydrogen root as `./hydrogen`.
 
-4. **Start the Server**
+If the aliases are loaded:
 
-   ```bash
-   # Start with your configuration
-   ./hydrogen hydrogen.json
+- `mkt` runs `extras/make-trial.sh` (full trial: clean and reconfigure)
+- `mkq` runs `extras/make-trial.sh QUICK` (skip clean and CMake reconfigure; use this only when `build/` is already configured and you have not added or removed `src/` files)
 
-   # Or for debug version
-   ./hydrogen_debug hydrogen.json
-   ```
+## Minimal configuration
 
-## Verify Installation
+Create a file named `hydrogen-local.json` in the Hydrogen root. Print is off by default; the block below makes that explicit. Keys follow [configuration](/docs/H/core/configuration.md) and the loaders in `src/config/`.
 
-1. **Check Server Status**
+```json
+{
+  "Server": {
+    "ServerName": "hydrogen-local",
+    "LogFile": "hydrogen.log"
+  },
+  "WebServer": {
+    "EnableIPv4": true,
+    "EnableIPv6": false,
+    "Port": 5000
+  },
+  "Print": {
+    "Enabled": false
+  }
+}
+```
 
-   ```bash
-   curl http://localhost:5000/api/system/health
-   ```
+The server also looks for `hydrogen.json` in the current directory, then `/etc/hydrogen/hydrogen.json` and `/usr/local/etc/hydrogen/hydrogen.json`. If no file is found, it uses compiled defaults (IPv4 on port 5000, print disabled). A named file is easier to inspect.
 
-   Expected response:
+Swagger, Lua scripts, and database migrations need the embedded payload and secrets such as `PAYLOAD_KEY`. That is not required for the health check below. See [SECRETS.md](/docs/H/SECRETS.md) when you get there.
 
-   ```json
-   {
-       "status": "Yes, I'm alive, thanks!"
-   }
-   ```
+## Run
 
-2. **View System Information**
+```bash
+./hydrogen hydrogen-local.json
+```
 
-   ```bash
-   curl http://localhost:5000/api/system/info
-   ```
+Help and version are `--help` and `--version`.
 
-   Example response (truncated):
+## Verify
 
-   ```json
-   {
-     "status": {
-       "server_running": true,
-       "server_starting": false,
-       "server_started": "2025-02-19T09:03:42.000Z",
-       "server_runtime": 22,
-       "server_runtime_formatted": "0d 0h 0m 22s",
-       "totalThreads": 7
-     }
-   }
-   ```
+```bash
+curl http://localhost:5000/api/system/health
+```
 
-   The response includes server uptime and timing information useful for monitoring.
+The JSON includes a `status` field whose value is `Yes, I'm alive, thanks!`.
 
-## Basic Operations
+## Next steps
 
-### Upload a Print Job
+- [Getting Started](/docs/H/GETTING_STARTED.md) — short map of what to read after this
+- [SETUP.md](/docs/H/SETUP.md) — build and runtime dependencies, Codespaces
+- [SECRETS.md](/docs/H/SECRETS.md) — environment variables, including payload keys and database credentials
+- [Testing](/elements/001-hydrogen/hydrogen/tests/README.md) — Unity tests and the blackbox suite (`tests/test_00_all.sh`; alias `mkb` when present)
+- [STRUCTURE.md](/docs/H/STRUCTURE.md) — source and test layout
+- [DATABASES.md](/docs/H/DATABASES.md) — eight engines (MySQL is not MariaDB; PostgreSQL is not YugabyteDB)
+- [Lua Guide](/docs/H/LUA_GUIDE.md) — scripts against the host API
+- [Contributing](/CONTRIBUTING.md) — conventions for people and agents
+- [AGENTS.md](/AGENTS.md) — repo guide for automated agents
 
-1. Open web interface at `http://localhost:5000`
-2. Click "Upload File"
-3. Select your G-code file
-4. Choose print options
-5. Submit job
+## Common issues
 
-### Monitor Print Progress
+### The trial script exits immediately
 
-1. View queue status at `http://localhost:5000/print/queue`
-2. Check real-time updates via WebSocket
-3. Monitor system status
+`HYDROGEN_ROOT` or `HELIUM_ROOT` is unset, or you are not in the Hydrogen root when you invoke `extras/make-trial.sh`.
 
-## Next Steps
+### Port 5000 is already in use
 
-1. [Configure Your Environment](/docs/H/core/configuration.md)
-2. [Set Up as a Service](/docs/H/core/service.md)
-3. [Explore Advanced Features](/docs/H/core/reference/api.md)
+Change `WebServer.Port` in the JSON, or stop the other process.
 
-## Common Issues
+### The log file cannot be created
 
-### Server Won't Start
+The compiled default log path is under `/var/log/hydrogen/`. The sample config writes `hydrogen.log` in the current directory instead.
 
-- Check port availability
-- Verify file permissions
-- Review log file
+### Swagger, Lua, or migrations are missing
 
-### Can't Connect
-
-- Verify server is running
-- Check firewall settings
-- Confirm network configuration
-
-### Upload Problems
-
-- Check directory permissions
-- Verify disk space
-- Review file size limits
-
-## Getting Help
-
-1. Review the [System Information](/docs/H/core/reference/system_info.md)
-2. Check the [Configuration Guide](/docs/H/core/configuration.md)
-3. Search existing issues
-4. Create a new issue if needed
-
-## Use Case Examples
-
-- [Home Workshop Setup](/docs/H/core/guides/use-cases/home-workshop.md)
-- [Print Farm Configuration](/docs/H/core/guides/use-cases/print-farm.md)
+Generate the payload with `payloads/swagger-generate.sh` and then `payloads/payload-generate.sh` (or a full compilation test via `extras/make-all.sh`), and set the secrets in [SECRETS.md](/docs/H/SECRETS.md). `extras/make-trial.sh` does not regenerate the payload archive.

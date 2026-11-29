@@ -65,7 +65,15 @@ This document provides a comprehensive reference for all environment variables u
     - [MSSQL_SA_PASSWORD](#mssql_sa_password)
     - [MSSQL_TEST_DB](#mssql_test_db)
 
-10. [NATS Credentials](#10-nats-credentials)
+10. [Database Credentials - YugabyteDB](#10-database-credentials---yugabytedb)
+    - [YUGABYTE_DB_HOST](#yugabyte_db_host)
+    - [YUGABYTE_DB_NAME](#yugabyte_db_name)
+    - [YUGABYTE_DB_USER](#yugabyte_db_user)
+    - [YUGABYTE_DB_PASS](#yugabyte_db_pass)
+    - [YUGABYTE_DB_PORT](#yugabyte_db_port)
+    - [YUGABYTE_DB_TYPE](#yugabyte_db_type)
+
+11. [NATS Credentials](#11-nats-credentials)
     - [NATS_USERNAME](#nats_username)
     - [NATS_PASSWORD](#nats_password)
 
@@ -887,7 +895,102 @@ export MSSQL_TEST_DB="hydrotst"
 
 ---
 
-## 10. NATS Credentials
+## 10. Database Credentials - YugabyteDB
+
+These variables configure a YugabyteDB (YSQL) connection used by
+Test 38 and other `*yugabytedb*` test configs (for example
+`tests/configs/hydrogen_test_38_yugabytedb.json`). They are
+connection-target names, distinct from the Acuranzo
+`ACURANZO_DB_*` PostgreSQL names.
+
+YugabyteDB is a distinct engine in tests and SchemaTool
+(`yugabytedb`). Hydrogen's C runtime has no `yugabytedb` registry
+slot; it uses the libpq (PostgreSQL) interface. The value
+substituted into the JSON `Engine` field — typically
+`${env.YUGABYTE_DB_TYPE}` — must be `postgresql` or `postgres`.
+The literal engine name `yugabytedb` is not accepted and launch
+logs `Database engine not available`. See
+[yugabytedb.md](/docs/H/database/yugabytedb.md).
+
+This page documents **names only**. Do not commit real values.
+
+**Tests:** 38 and other `*yugabytedb*` configs
+
+**Files:**
+
+- [/elements/001-hydrogen/hydrogen/tests/test_38_yugabytedb_migrations.sh](/elements/001-hydrogen/hydrogen/tests/test_38_yugabytedb_migrations.sh)
+- [/elements/001-hydrogen/hydrogen/tests/configs/hydrogen_test_38_yugabytedb.json](/elements/001-hydrogen/hydrogen/tests/configs/hydrogen_test_38_yugabytedb.json)
+- [/docs/H/database/yugabytedb.md](/docs/H/database/yugabytedb.md)
+
+### YUGABYTE_DB_HOST
+
+**Description:** Hostname or IP address of the YugabyteDB YSQL endpoint.
+
+**Setup:**
+
+```bash
+export YUGABYTE_DB_HOST="localhost"
+```
+
+### YUGABYTE_DB_NAME
+
+**Description:** YSQL database name. Maps to Hydrogen `Database`.
+
+**Setup:**
+
+```bash
+export YUGABYTE_DB_NAME="your_ysql_database"
+```
+
+### YUGABYTE_DB_USER
+
+**Description:** Username for the YSQL connection. Maps to Hydrogen `User`.
+
+**Setup:**
+
+```bash
+export YUGABYTE_DB_USER="your_ysql_user"
+```
+
+### YUGABYTE_DB_PASS
+
+**Description:** Password for the YSQL connection. Maps to Hydrogen `Pass`.
+**Never committed.**
+
+**Setup:**
+
+```bash
+export YUGABYTE_DB_PASS="your_secure_password"
+```
+
+### YUGABYTE_DB_PORT
+
+**Description:** YSQL listen port. Maps to Hydrogen `Port`. YugabyteDB's
+typical YSQL port is 5433; set whatever your cluster uses. Hydrogen
+does not default this port at launch validation.
+
+**Setup:**
+
+```bash
+export YUGABYTE_DB_PORT="5433"
+```
+
+### YUGABYTE_DB_TYPE
+
+**Description:** Value substituted into the JSON `Engine` field for a
+YugabyteDB connection. Must be `postgresql` or `postgres` so the C
+registry selects the libpq interface. Do not set this to
+`yugabytedb`.
+
+**Setup:**
+
+```bash
+export YUGABYTE_DB_TYPE="postgresql"
+```
+
+---
+
+## 11. NATS Credentials
 
 The example config maps these names onto `NATS.Username` and `NATS.Password`
 with `${env.NATS_USERNAME}` and `${env.NATS_PASSWORD}`. Set them when the
@@ -1002,6 +1105,15 @@ export FIREBIRD_DB_PASS="${FIREBIRD_SYSDBA_PASSWORD}"
 # MSSQL (SQL Server 2022 Linux container) - customize for your environment
 export MSSQL_SA_PASSWORD="your_strong_password_here"
 export MSSQL_TEST_DB="hydrotst"
+
+# YugabyteDB (YSQL) - customize for your environment
+# YUGABYTE_DB_TYPE must be postgresql or postgres (not yugabytedb).
+export YUGABYTE_DB_HOST="localhost"
+export YUGABYTE_DB_NAME="your_ysql_database"
+export YUGABYTE_DB_USER="your_ysql_user"
+export YUGABYTE_DB_PASS="your_secure_password"
+export YUGABYTE_DB_PORT="5433"
+export YUGABYTE_DB_TYPE="postgresql"
 
 # NATS (optional; required when the broker has accounts)
 export NATS_USERNAME="nats_user"

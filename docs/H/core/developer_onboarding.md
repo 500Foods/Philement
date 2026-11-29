@@ -192,7 +192,8 @@ if (operation_failed) {
 ### Prerequisites
 
 - GCC compiler toolchain
-- GNU Make
+- CMake and Ninja ([SETUP.md](/docs/H/SETUP.md) has the full package list)
+- `HYDROGEN_ROOT` and `HELIUM_ROOT` exported (see the [Quick Start](/docs/H/core/guides/quick-start.md))
 - Required libraries:
   - POSIX threads (`pthreads`)
   - JSON parsing (`jansson`)
@@ -202,32 +203,40 @@ if (operation_failed) {
 
 ### Building the Project
 
+There is no project `Makefile` at the Hydrogen root. Work from `elements/001-hydrogen/hydrogen`.
+
 ```bash
-# Basic build
-make
+# Trial build (clean, configure CMake, build hydrogen + Unity tests)
+./extras/make-trial.sh
 
-# Debug build with symbols
-make debug
+# Same as extras/make-trial.sh QUICK (skip clean and reconfigure when build/ exists)
+./extras/make-trial.sh QUICK
 
-# Build with memory checking
-make valgrind
+# All build variants (runs tests/test_01_compilation.sh, regenerates the payload)
+./extras/make-all.sh
 
-# Clean build artifacts
-make clean
+# Remove build artifacts
+./extras/make-clean.sh
 ```
+
+If the developer `~/.zshrc` aliases are loaded, those commands are `mkt`, `mkq`, `mka`, and `mkc` respectively. The aliases are not in the repository.
+
+The default binary is written to the Hydrogen root as `./hydrogen`. Other variants (`hydrogen_debug`, `hydrogen_valgrind`, `hydrogen_release`, and so on) are produced by `extras/make-all.sh`.
 
 ### Testing Changes
 
 ```bash
-# Run the test suite
-./tests/run_tests.sh
+# One Unity test (base name without .c)
+./extras/run-unity-test.sh config_databases_test_load_database_config
 
-# Test startup and shutdown
-./tests/test_startup_shutdown.sh
+# Full suite (blackbox, Unity coverage, lint, cloc)
+./tests/test_00_all.sh
 
-# Monitor resource usage
-./tests/monitor_resources.sh
+# Individual blackbox tests (from the Hydrogen root)
+./tests/test_00_all.sh 01_compilation 17_startup_shutdown
 ```
+
+If the aliases are loaded: `mku <test_name>` wraps `extras/run-unity-test.sh`; `mkb` is Andrew's alias for `tests/test_00_all.sh`. See [tests/README.md](/elements/001-hydrogen/hydrogen/tests/README.md).
 
 ## Getting Started with Code Changes
 
@@ -257,9 +266,8 @@ make clean
 ### Debugging Tips
 
 - Use log messages with appropriate severity levels
-- Check thread status with `./tests/analyze_stuck_threads.sh`
-- Monitor resource usage with `./tests/monitor_resources.sh`
-- Review log files in the `results/` directory
+- Check thread behavior with the blackbox startup/shutdown test: `./tests/test_00_all.sh 17_startup_shutdown`
+- Review logs and summaries under `tests/logs/` and `tests/results/` after a suite run
 
 ## Additional Resources
 

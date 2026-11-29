@@ -31,7 +31,7 @@ NOTE: A separate document covers the [Unity Unit Test Framework](/docs/H/tests/T
   ./test_00_all.sh --sequential
 
   # Run specific tests
-  ./test_00_all.sh 01_compilation 22_startup_shutdown
+  ./test_00_all.sh 01_compilation 17_startup_shutdown
 
   # Skip test execution and update README
   ./test_00_all.sh --skip-tests
@@ -171,12 +171,28 @@ When creating new test scripts, adhere to the following standards:
 4. Test the script independently before integrating into the suite.
 5. Document the test purpose and usage in the `docs/` directory.
 
+## Build and test aliases
+
+The developer `~/.zshrc` (not in the repo) defines shortcuts that `cd` to `HYDROGEN_ROOT` and wrap these scripts. On a fresh clone, export `HYDROGEN_ROOT` and `HELIUM_ROOT` and run the scripts from the Hydrogen root.
+
+| Alias | Script | What it does |
+| ----- | ------ | ------------ |
+| `mkq` | `extras/make-trial.sh QUICK` | Trial build; skips clean and CMake reconfigure |
+| `mkt` | `extras/make-trial.sh` | Full trial build (clean + configure + `hydrogen` + Unity tests) |
+| `mka` | `extras/make-all.sh` | Compilation test (`tests/test_01_compilation.sh`); regenerates the payload |
+| `mku` | `extras/run-unity-test.sh <name>` | One Unity test (`mku` is a zsh function) |
+| `mkp` | `tests/test_91_cppcheck.sh` | C lint, Test 91 |
+| `mks` | `tests/test_92_shellcheck.sh` | Bash lint, Test 92 |
+| `mkl` | `tests/lib/github-sitemap.sh README.md --quiet --noreport` | Markdown link check, Test 04 |
+| `mkb` | `tests/test_00_all.sh` | Andrew's full suite run. The alias also clears the terminal and plays a completion sound; the project command is this script. |
+
 ## Usage Examples
 
 ### Running the Full Test Suite
 
 ```bash
 # Run all tests in parallel batches (default mode)
+# From the tests directory, or from the Hydrogen root: tests/test_00_all.sh
 ./test_00_all.sh all
 
 # Run all tests sequentially
@@ -187,7 +203,7 @@ When creating new test scripts, adhere to the following standards:
 
 ```bash
 # Run specific tests sequentially
-./test_00_all.sh 01_compilation 22_startup_shutdown
+./test_00_all.sh 01_compilation 17_startup_shutdown
 ```
 
 ### Skipping Test Execution
@@ -201,10 +217,10 @@ When creating new test scripts, adhere to the following standards:
 
 ```bash
 # Run Hydrogen with minimal configuration
-../hydrogen ./configs/hydrogen_test_min.json
+../hydrogen ./configs/hydrogen_test_17_startup_min.json
 
 # Run Hydrogen with maximal configuration
-../hydrogen ./configs/hydrogen_test_max.json
+../hydrogen ./configs/hydrogen_test_17_startup_max.json
 ```
 
 For more detailed information on the Hydrogen testing approach, refer to the [Testing Documentation](/docs/H/core/testing.md).

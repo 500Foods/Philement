@@ -12,18 +12,13 @@
 # run_all_tests_parallel() 
 
 # CHANGELOG
-# 8.5.0 - 2026-11-28 - Results table render is checked: a tables failure (e.g. 139 = segfault) prints a visible
-#                     warning with the exit code and layout/data paths; the rest of test 00 still runs
+# 8.5.0 - 2026-11-28 - Results table render is checked: a tables failure (e.g. 139 = segfault) prints a visible warning with the exit code and layout/data paths; the rest of test 00 still runs
 # 8.4.0 - 2026-11-09 - Added --range=START-END,N to run tests by number (e.g. --range=30-34,39)
-# 8.3.1 - 2026-09-06 - Fixed TEST/PASS/FAIL pairing: command availability results now emit as INFO
-#                     messages under the subtest, with a single final print_result (PASS or FAIL)
+# 8.3.1 - 2026-09-06 - Fixed TEST/PASS/FAIL pairing: command availability results now emit as INFO# messages under the subtest, with a single final print_result (PASS or FAIL)
 # 8.3.0 - 2026-08-22 - Tests/Pass/Fail use tables num datatype (thousands separators)
 # 8.2.2 - 2026-08-02 - Updated Test 22 version to 7.5.0 (Brotli decompression + proxy/Host header tests)
-# 8.2.1 - 2026-07-29 - Wait for Oh SVG jobs before email; retry COVERAGE.svg without ANSI
-#                       if Oh aborts (munmap_chunk on large colored coverage tables)
-# 8.2.0 - 2026-07-16 - Added --redisplay to re-show the saved final results table and
-#                       re-run coverage reconciliation/per-file discrepancy from persisted
-#                       RESULTS_DIR artifacts without executing any tests
+# 8.2.1 - 2026-07-29 - Wait for Oh SVG jobs before email; retry COVERAGE.svg without ANSI if Oh aborts (munmap_chunk on large colored coverage tables)
+# 8.2.0 - 2026-07-16 - Added --redisplay to re-show the saved final results table and re-run coverage reconciliation/per-file discrepancy from persisted RESULTS_DIR artifacts without executing any tests
 # 8.1.0 - 2026-07-09 - Extracted coverage reconcile to lib/coverage_reconcile.sh; fixed /100 bug in DISCREPANCY advice
 # 8.0.2 - 2026-07-04 - Fixed DISCREPANCY calculation: use covered/target_pct formula instead of (Results-Coverage)*1000 approximation; added per-component breakdown
 # 8.0.1 - 2026-01-09 - Enhanced coverage discrepancy error message to show suggested adjustment values

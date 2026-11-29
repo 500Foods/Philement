@@ -9,13 +9,16 @@ This is the master index for documentation across the entire Philement project.
 ## 001 Hydrogen - Server Application
 
 - [Hydrogen Project](/docs/H/README.md) - Table of contents
+- [Getting Started](/docs/H/GETTING_STARTED.md) - Build, run, and test overview
+- [Quick Start](/docs/H/core/guides/quick-start.md) - Clone, trial build, and health check
+- [Contributing](/CONTRIBUTING.md) - How to contribute
 - [Hydrogen API](/docs/H/api/README.md) - REST API and Websocket API
 - [Hydrogen Tests](/docs/H/tests/README.md) - Unity Framework unit tests and Blackbox tests
 - [Hydrogen License](/docs/H/LICENSE.md) - MIT License
 
 ## 002 Helium - Database Schemas
 
-- [Helium Project](/1docs/He/README.md) - Table of contents
+- [Helium Project](/docs/He/README.md) - Table of contents
 - [Acuranzo Schema](/elements/002-helium/acuranzo/README.md) - Database migrations for [Acuranzo](https://client.acuranzo.com)
 - [GAIUS Schema](/elements/002-helium/gaius/README.md) - Database migrations for [GAIUS](https://www.gaiusmodel.com)
 - [GLM Schema](/elements/002-helium/glm/README.md) - Database migrations for [GLM](https://www.500foods.com)

@@ -4,7 +4,7 @@
 
 [`test_44_exercise_native.sh`](/elements/001-hydrogen/hydrogen/tests/test_44_exercise_native.sh) runs the long **native (non-ASAN) RSS** multi-engine auth exercise. A single `hydrogen_release` instance uses six database engines (YugabyteDB disabled) and issues **5000** concurrent authentication requests while scraping Prometheus for steady-state memory growth.
 
-ASAN / LeakSanitizer coverage is [test_41_exercise.md](/docs/H/tests/test_41_exercise.md). Different ports allow **suite-parallel** execution with test 41.
+ASAN / LeakSanitizer coverage is [test_41_exercise_asan.md](/docs/H/tests/test_41_exercise_asan.md). Different ports allow **suite-parallel** execution with test 41.
 
 ## Purpose
 
@@ -78,7 +78,7 @@ Sub-page rates (e.g. ~10 B/req) are normal RSS noise after warmup.
 
 ## Related
 
-- [test_41_exercise.md](/docs/H/tests/test_41_exercise.md)
+- [test_41_exercise_asan.md](/docs/H/tests/test_41_exercise_asan.md)
 - [test_11_leaks_like_a_sieve.md](/docs/H/tests/test_11_leaks_like_a_sieve.md)
 - [TESTING.md](/docs/H/tests/TESTING.md)
 

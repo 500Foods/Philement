@@ -1,16 +1,21 @@
-# Resources Subsystem
+# Resources
 
-## What is the Resources Subsystem?
+## What actually ships
 
-The Resources subsystem is a core component of the Hydrogen project that manages shared system resources and ensures efficient allocation across all subsystems. Think of it as a central coordinator that handles the distribution and monitoring of critical shared assets like message queues, configuration data, memory buffers, and other components that multiple parts of the system need to access simultaneously.
+`Resources` is a **configuration and launch-validation** concern, not a large standalone subsystem with its own implementation tree. `src/resources/` is an empty reserved directory (no C sources). Do not delete that directory.
 
-## Why is the Resources Subsystem Important?
+What does exist:
 
-In a complex system like Hydrogen with many interacting subsystems, proper resource management is essential to prevent conflicts, ensure performance, and maintain system stability. The Resources subsystem:
+- The `Resources` section of `hydrogen.json`, loaded by [`config_resources.c`](/elements/001-hydrogen/hydrogen/src/config/config_resources.c)
+- Compiled defaults in [`initialize_config_defaults_resources()`](/elements/001-hydrogen/hydrogen/src/config/config_defaults.c) (for example `MaxMemoryMB` 1024, `MaxThreads` 64, `CheckIntervalMS` 60000, `EnforceLimits` true)
+- Launch readiness checks in [`launch_resources.c`](/elements/001-hydrogen/hydrogen/src/launch/launch_resources.c) that validate memory, queue, thread, file, and monitoring settings before the process continues
+- Matching landing hooks in `src/landing/landing_resources.c`
 
-- **Coordinates shared access** - Manages how different subsystems access common resources without interfering with each other
-- **Optimizes performance** - Monitors and adjusts resource allocation to ensure the system runs efficiently
-- **Prevents resource conflicts** - Implements controls to avoid situations where subsystems compete for the same resources
-- **Enables scalability** - Provides the foundation for the system to handle increased loads by managing resource thresholds and limits
+There is no separate resources daemon or `src/resources/*.c` coordinator. Limits and intervals are documented in [System resources configuration](/docs/H/core/reference/resources_configuration.md).
 
-Without this subsystem, subsystems would need to manage their own resource sharing, leading to potential inefficiencies, conflicts, and reduced overall system reliability.
+## Related documentation
+
+- [System resources configuration](/docs/H/core/reference/resources_configuration.md)
+- [Performance](/docs/H/core/reference/performance.md)
+- [Thread monitoring](/docs/H/core/reference/thread_monitoring.md)
+- [Subsystem index](/docs/H/core/subsystems/README.md)

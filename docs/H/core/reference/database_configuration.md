@@ -2,279 +2,301 @@
 
 ## Overview
 
-The Database component manages connections to various databases used by Hydrogen's subsystems. This guide explains how to configure database connections through the `Databases` section of your `hydrogen.json` configuration file.
+The `Databases` section of `hydrogen.json` configures every Hydrogen
+database connection. This page is the JSON key reference. For
+engine-specific client libraries, type quirks, migrations, and
+tests, use the [per-engine guides](/docs/H/database/README.md) and
+the [Databases index](/docs/H/DATABASES.md). Runtime architecture
+(Lead DQM, watchdog, QueryRef transactions) is in the
+[database subsystem page](/docs/H/core/subsystems/database/database.md).
+
+`${env.NAME}` substitution is resolved when the JSON is loaded.
+The C loaders do not read those environment names themselves.
+Document names only; never commit values for `Pass` or other
+secrets.
 
 ## Basic Configuration
 
-Minimal configuration example:
+`Connections` may be a JSON **array** (the form used by the
+current test configs) or a **named object** (legacy; also
+accepted by `load_database_config()`). Prefer an array with an
+explicit `Name` on each connection. Prefer `Engine` over `Type`.
+There is no `DefaultWorkers` or per-connection `Workers` key in
+the loader; worker counts come from `Queues`.
 
 ```json
 {
-    "Databases": {
-        "DefaultWorkers": 1,
-        "Connections": {
-            "Acuranzo": {
-                "Enabled": true,
-                "Type": "${env.ACURANZO_DB_TYPE}",
-                "Database": "${env.ACURANZO_DB_DATABASE}",
-                "Host": "${env.ACURANZO_DB_HOST}",
-                "Port": "${env.ACURANZO_DB_PORT}",
-                "User": "${env.ACURANZO_DB_USER}",
-                "Pass": "${env.ACURANZO_DB_PASS}",
-                "Workers": 1
-            },
-            "OIDC": {
-                "Enabled": false
-            },
-            "Log": {
-                "Enabled": false
-            },
-            "Canvas": {
-                "Enabled": false
-            },
-            "Helium": {
-                "Enabled": false
-            }
-        }
-    }
+  "Databases": {
+    "BootstrapTimeoutSeconds": 30,
+    "BootstrapRetries": 3,
+    "WatchdogMinSeconds": 5,
+    "WatchdogMaxSeconds": 3600,
+    "MaxConnectionsPerDatabase": 32,
+    "Connections": [
+      {
+        "Name": "Acuranzo",
+        "Enabled": true,
+        "Engine": "${env.ACURANZO_DB_TYPE}",
+        "Database": "${env.ACURANZO_DB_NAME}",
+        "Host": "${env.ACURANZO_DB_HOST}",
+        "Port": "${env.ACURANZO_DB_PORT}",
+        "User": "${env.ACURANZO_DB_USER}",
+        "Pass": "${env.ACURANZO_DB_PASS}",
+        "AutoMigration": true,
+        "Migrations": "PAYLOAD:acuranzo+courses+argent",
+        "StmtCache": 1000,
+        "TransactionTimeout": 10,
+        "MaxQueriesPerRequest": 20
+      }
+    ]
+  }
 }
 ```
 
+`ACURANZO_DB_TYPE` must substitute to a C registry name (for
+PostgreSQL, `postgresql` or `postgres`). The documented Acuranzo
+name for the database is `ACURANZO_DB_NAME` in
+[SECRETS.md](/docs/H/SECRETS.md), not `ACURANZO_DB_DATABASE`.
+
 ## Available Settings
+
+Shared keys, defaults, and the default queue table are also
+summarized in [DATABASES.md](/docs/H/DATABASES.md#shared-configuration-keys).
 
 ### Core Settings
 
-| Setting | Description | Default | Notes |
-|---------|-------------|---------|-------|
-| `DefaultWorkers` | Default worker threads for all databases | `1` | Required |
+| Setting | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `ConnectionCount` | integer | `MAX_DATABASES` (10) if omitted and `Connections` is present | If `Databases` or `Connections` is missing, the count is 0 and load still succeeds. The `connections` array is `DatabaseConnection connections[MAX_DATABASES]`. |
+| `MaxConnectionsPerDatabase` | integer | `32` | Cap on connections for one database. |
+
+There is no `DefaultWorkers` setting. Older examples that used it
+were stale.
 
 ### Query Watchdog Settings
 
-These settings configure the client-side query watchdog and the engine-agnostic retry layer that wraps every `database_engine_execute` call. They live at the top level of the `Databases` object, alongside `DefaultWorkers`. The full architecture is documented under [Query Watchdog and Transient Failure Recovery](/docs/H/core/subsystems/database/database.md#query-watchdog-and-transient-failure-recovery); this section is the config-only reference.
+These settings configure the client-side query watchdog and the
+engine-agnostic retry layer that wraps every
+`database_engine_execute` call. They live at the top level of the
+`Databases` object. The full architecture is under
+[Query Watchdog and Transient Failure Recovery](/docs/H/core/subsystems/database/database.md#query-watchdog-and-transient-failure-recovery).
 
-| Setting | Description | Default | Range | Notes |
-|---------|-------------|---------|-------|-------|
-| `BootstrapTimeoutSeconds` | Per-query timeout (seconds) for the bootstrap query and the orphan-DROP. Also used as the watchdog's default when a request's `timeout_seconds` is 0 or negative. | `30` | Clamped to `[WatchdogMinSeconds, WatchdogMaxSeconds]` | A 30s default is the original hard-coded value; production deployments against slow databases should raise this |
-| `BootstrapRetries` | Number of additional attempts the engine abstraction makes on `DB_ERR_TRANSPORT` or `DB_ERR_TIMEOUT` before giving up. Each retry uses the full `BootstrapTimeoutSeconds` as its own budget; backoff between attempts is 1s, 2s, 4s, ... (capped at 30s). | `3` | `0` (no retry) or positive | 3 retries + 7s of backoff is the original motivation: survive a single transient hiccup without making the bootstrap take an unbounded amount of time |
-| `WatchdogMinSeconds` | Lower bound (seconds) for any `QueryRequest.timeout_seconds` the watchdog enforces. Values below this are clamped up. | `30` | positive integer | A misconfigured 1s timeout would cause the watchdog to log ALERTs on every legitimate query; this floor prevents that |
-| `WatchdogMaxSeconds` | Upper bound (seconds) for any `QueryRequest.timeout_seconds`. Values above this are clamped down. | `3600` | positive integer, must be `>= WatchdogMinSeconds` | An hour is the practical ceiling - a hung query held in the registry longer than this is taking up operator attention without anyone being able to act on the ALERTs |
+Defaults below are from `load_database_config()` /
+`config_defaults.c` and the `DATABASE_WATCHDOG_*` macros in
+`database_watchdog.h` (minimum 5, default timeout 30, maximum
+3600).
 
-The watchdog's startup log line reports the effective values that will be used for every request, so a misconfiguration in `hydrogen.json` is immediately visible:
+| Setting | Description | Default | Notes |
+| --- | --- | --- | --- |
+| `BootstrapTimeoutSeconds` | Per-query timeout (seconds) for the bootstrap query and the orphan-DROP. Also used as the watchdog's default when a request's `timeout_seconds` is 0 or negative. | `30` | Clamped to `[WatchdogMinSeconds, WatchdogMaxSeconds]`. Raise this for slow production databases. |
+| `BootstrapRetries` | Additional attempts on `DB_ERR_TRANSPORT` or `DB_ERR_TIMEOUT`. Each retry uses a full `BootstrapTimeoutSeconds` budget; backoff is 1s, 2s, 4s, … capped at 30s. | `3` | `0` disables retry. |
+| `WatchdogMinSeconds` | Lower bound for any `QueryRequest.timeout_seconds` the watchdog enforces. | `5` | Positive integer. Older documentation showed `30`; the compile-time and loader default is `5`. |
+| `WatchdogMaxSeconds` | Upper bound for `QueryRequest.timeout_seconds`. | `3600` | Must be `>= WatchdogMinSeconds`. If min and max are crossed, init clamps min down to max. |
 
-```log
-[SR-DATABASE] Database query watchdog initialized (min=30s, max=3600s, default=30s, heartbeat=30s)
+The watchdog's startup log reports the effective values:
+
+```text
+Database query watchdog initialized (min=%ds, max=%ds, default=%ds, heartbeat=%ds)
 ```
+
+With the code defaults this is `min=5s, max=3600s, default=30s`
+plus the heartbeat interval. An older example that printed
+`min=30s` was stale.
 
 #### Example: tuning for a slow production database
 
 ```json
 {
-    "Databases": {
-        "DefaultWorkers": 2,
-        "BootstrapTimeoutSeconds": 120,
-        "BootstrapRetries": 5,
-        "WatchdogMinSeconds": 60,
-        "WatchdogMaxSeconds": 1800,
-        "Connections": {
-            "Production": {
-                "Enabled": true,
-                "Type": "postgresql",
-                "Host": "${env.PG_HOST}",
-                "Port": 5432,
-                "Database": "${env.PG_DB}",
-                "User": "${env.PG_USER}",
-                "Pass": "${env.PG_PASS}",
-                "Workers": 4
-            }
-        }
-    }
+  "Databases": {
+    "BootstrapTimeoutSeconds": 120,
+    "BootstrapRetries": 5,
+    "WatchdogMinSeconds": 60,
+    "WatchdogMaxSeconds": 1800,
+    "Connections": [
+      {
+        "Name": "Production",
+        "Enabled": true,
+        "Engine": "postgresql",
+        "Host": "${env.PG_HOST}",
+        "Port": "${env.PG_PORT}",
+        "Database": "${env.PG_DB}",
+        "User": "${env.PG_USER}",
+        "Pass": "${env.PG_PASS}",
+        "TransactionTimeout": 10
+      }
+    ]
+  }
 }
 ```
 
-This raises the per-query budget to two minutes, allows up to 5 retries on transient hiccups, and tightens the watchdog floor to one minute (so a long-running legitimate query doesn't accidentally cross the threshold and trigger a cancel).
+This raises the per-query budget to two minutes, allows up to 5
+retries on transient hiccups, and raises the watchdog floor to one
+minute so a long-running legitimate query is less likely to be
+cancelled.
+
+`PG_HOST` / `PG_PORT` / `PG_DB` / `PG_USER` / `PG_PASS` are
+illustrative names for this example. The test suite uses
+`ACURANZO_DB_*` for PostgreSQL. Use whatever names your
+`hydrogen.json` references.
 
 #### What these knobs do not control
 
-- **Per-query timeouts for normal Conduit / migration / health-check queries** — those still use the value in `QueryRequest.timeout_seconds` (the watchdog clamps it to the configured `[min, max]`). If you need different timeouts for different query types, set them in the request that submits the query.
-- **Server-side timeouts** — engines still issue `SET statement_timeout = N` on the connection, and engines like SQLite honor `sqlite3_busy_timeout`. The watchdog is the *client-side* counterpart; both layers coexist.
-- **The cancel mechanism itself** — that is per-engine and is enabled automatically when the underlying client library is loaded successfully. If `dlsym` fails to find `PQcancel` / `mysql_kill` / `sqlite3_interrupt` / `SQLCancel`, the watchdog logs a one-time `ALERT` at startup naming the missing function.
-- **BEGIN/COMMIT/ROLLBACK duration** — those use the per-connection `TransactionTimeout` setting (default 10 seconds), not the bootstrap or watchdog knobs.
+- **Per-query timeouts for normal Conduit / migration / health-check queries** — those still use `QueryRequest.timeout_seconds` (the watchdog clamps it to `[min, max]`).
+- **Server-side timeouts** — engines may still issue server-side statement timeouts (for example `SET statement_timeout`) and SQLite honors `sqlite3_busy_timeout`. The watchdog is the client-side counterpart; both layers coexist.
+- **The cancel mechanism itself** — that is per-engine and is enabled when the client library symbols load. If `dlsym` fails to find `PQcancel` / `mysql_kill` / `sqlite3_interrupt` / `SQLCancel`, the watchdog logs a one-time `ALERT` at startup naming the missing function.
+- **BEGIN/COMMIT/ROLLBACK duration** — those use the per-connection `TransactionTimeout` setting (default 10 seconds).
 
 ### Connection Settings
 
-Each connection in `Connections` supports:
+| Setting | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `Name` | string | none | yes | 1–64 characters. |
+| `Enabled` | boolean | false if omitted | — | Disabled connections are not started. Named examples (Acuranzo, OIDC, …) are convention, not code defaults. |
+| `Engine` | string | none | when enabled | Preferred. Must be a C registry name after substitution. See [DATABASES.md](/docs/H/DATABASES.md). |
+| `Type` | string | none | when enabled if `Engine` is absent | Legacy alias for `Engine`. |
+| `Database` | string | none | when enabled | Catalog name, or a file/attach path for SQLite and Firebird. |
+| `Host` | string | none | when enabled, except SQLite | |
+| `Port` | string | none | when enabled, except SQLite | Hydrogen does not fill well-known ports at launch validation. |
+| `User` | string | none | when enabled, except SQLite | |
+| `Pass` | string (sensitive) | none | when enabled, except SQLite | Loaded with `PROCESS_SENSITIVE`. Dumped as `****`. |
+| `Bootstrap` | string | none | no | Bootstrap SQL (query table cache). |
+| `Schema` | string | none | no | Application schema. |
+| `AutoMigration` | boolean | false if omitted | no | Run Helium migrations at startup. |
+| `TestMigration` | boolean | false if omitted | no | Test-mode migration flag. |
+| `Migrations` | string | none | no | `PAYLOAD:name` or a filesystem path. |
+| `StmtCache` | integer | `1000` | no | Prepared-statement cache size. |
+| `TransactionTimeout` | integer (seconds) | `10` | no | Values `<= 0` reset to 10. |
+| `MaxQueriesPerRequest` | integer | `20` | no | Range 1–100. Out of range uses 20 and logs a WARNING. The loader comment matches `MAX_QUERIES_PER_REQUEST` (20). |
+| `Chat` | boolean | false if omitted | no | Chat flag for this database. |
+| `Parameters` | object | none | no | Extra substitution parameters. |
+| `Queues` | object | see [DATABASES.md](/docs/H/DATABASES.md#shared-configuration-keys) | no | `Slow` / `Medium` / `Fast` / `Cache` with `start`, `min`, `max`, `up`, `down`, `inactivity`. |
 
-| Setting | Description | Default | Required |
-|---------|-------------|---------|----------|
-| `Enabled` | Enable/disable this database | Varies* | Yes |
-| `Type` | Database type ("postgres") | "postgres" | When enabled |
-| `Database` | Database name | - | When enabled |
-| `Host` | Database hostname | - | When enabled |
-| `Port` | Database port | - | When enabled |
-| `User` | Authentication username | - | When enabled |
-| `Pass` | Authentication password | - | When enabled |
-| `Workers` | Worker threads for this database | DefaultWorkers | When enabled |
-| `TransactionTimeout` | Seconds allowed for BEGIN, COMMIT, and ROLLBACK on engines that enforce a client-side cap (MySQL, MariaDB, PostgreSQL, YugabyteDB, and SQLite). DB2, Firebird, and MSSQL rely on the engine/connection timeout instead. | `10` | No |
+SQLite requires only `Database` (an existing file). Other engines
+require `Database`, `Host`, `Port`, `User`, and `Pass`. Launch
+messages:
 
-\* Default enabled state:
-
-- Acuranzo: true
-- OIDC: false
-- Log: false
-- Canvas: false
-- Helium: false
+- `No-Go: Invalid database name for connection %d`
+- `No-Go: Invalid database type for %s`
+- `No-Go: Missing required field "Database" for SQLite connection %s`
+- `No-Go: SQLite database file "…" not found`
+- `Go: SQLite database file "…" found`
+- `No-Go: Missing required fields "Host", "Port", … for %s connection %s`
+- `Go: Database %s configuration valid (Prepared Statement Cache: %d)`
+- `Database engine not available` (unregistered `Engine` string)
 
 ## Environment Variables
 
-The Acuranzo database uses environment variables by default:
-
-```bash
-# Acuranzo Database Configuration
-export ACURANZO_DB_TYPE="postgres"
-export ACURANZO_DB_DATABASE="Acuranzo"
-export ACURANZO_DB_HOST="carnival.500foods.com"
-export ACURANZO_DB_PORT="55433"
-export ACURANZO_DB_USER="postgres"
-export ACURANZO_DB_PASS="ForEnglandJames"
-```
+Connection fields commonly use `${env.NAME}` substitutions. Names
+differ by engine and are listed in the
+[per-engine guides](/docs/H/database/README.md). Documented Acuranzo
+and Hydrotst names are also in [SECRETS.md](/docs/H/SECRETS.md).
+This page does not print values.
 
 ## Configuration Output
 
-The configuration system logs each setting with clear attribution:
+`dump_database_config()` logs engine counts and then each
+connection. `Pass` is always `****` when set. The dump still
+labels the engine field as `Type:` even when the JSON used
+`Engine`. Engine-count lines exist for PostgreSQL, MySQL, MariaDB,
+SQLite, DB2, Firebird, and MSSQL. The total line is the sum of those
+counts (an enabled YugabyteDB connection whose `Engine` substituted to
+`postgresql` or `postgres` is counted as PostgreSQL).
 
-```log
-Databases
-― DefaultWorkers: 1 *
-― Connections
-  ― Acuranzo
-    ― Type: ${env.ACURANZO_DB_TYPE} *
-    ― Database: ${env.ACURANZO_DB_DATABASE} *
-    ― Host: ${env.ACURANZO_DB_HOST} *
-    ― Port: ${env.ACURANZO_DB_PORT} *
-    ― User: configured *
-    ― Enabled: true *
-    ― Workers: 1 *
-  ― OIDC
-    ― Enabled: false *
-  ― Log
-    ― Enabled: false *
-  ― Canvas
-    ― Enabled: false *
-  ― Helium
-    ― Enabled: false *
+```text
+――― PostgreSQL Databases: 1
+――― MySQL Databases: 0
+――― MariaDB Databases: 0
+――― SQLite Databases: 0
+――― DB2 Databases: 0
+――― Firebird Databases: 0
+――― MSSQL Databases: 0
+――― Total databases configured: 1
+――― Acuranzo
+――― Enabled: true
+――― Type: postgresql
+――― Database: (substituted value, not shown here)
+――― Host: (substituted value, not shown here)
+――― Port: (substituted value, not shown here)
+――― User: (substituted value, not shown here)
+――― Pass: ****
+――― Bootstrap: (not set)
+――― AutoMigration: true
+――― TestMigration: false
+――― TransactionTimeout: 10
+――― Migrations: PAYLOAD:acuranzo+courses+argent
+――― Chat: disabled
+――― Queues
+―――   Slow: start=0, min=1, max=4, up=10, down=2, inactivity=300
 ```
 
-An asterisk (*) indicates a default value is being used.
+## Connection names vs engines
 
-## Database Types
+`Name` is an application label (Acuranzo, OIDC, Log, Canvas,
+Helium, and so on). It is not an engine type. The engine is
+`Engine`/`Type`. You can point any name at any registered engine.
 
-### Acuranzo Database (Primary)
-
-The main application database, enabled by default with environment variable configuration.
-
-### OIDC Database
-
-Stores OpenID Connect data when enabled:
-
-- Client registrations
-- Access tokens
-- Refresh tokens
-- User information
-
-### Log Database
-
-Stores application logs when enabled:
-
-- System events
-- Error logs
-- Audit trails
-- Performance metrics
-
-### Canvas Database
-
-Stores canvas-related data when enabled:
-
-- Drawing data
-- Canvas states
-- User preferences
-
-### Helium Database
-
-Stores Helium-specific data when enabled:
-
-- Integration data
-- Cross-system mappings
-- Helium states
+OIDC, logging, Canvas, and Helium features use whichever
+connection you configure for them; they do not require a
+special engine.
 
 ## Security Considerations
 
-1. **Authentication**:
-   - Use strong passwords
-   - Store credentials in environment variables
-   - Rotate credentials regularly
-
-2. **Network Security**:
-   - Use SSL/TLS connections
-   - Configure firewall rules
-   - Restrict network access
-
-3. **Access Control**:
-   - Use least privilege accounts
-   - Implement role-based access
-   - Regular permission review
+1. **Authentication**
+   - Store credentials in environment variables referenced as `${env.NAME}`.
+   - Never commit a literal `Pass`.
+   - Rotate credentials regularly; use least-privilege accounts.
+2. **Network**
+   - Restrict database ports to the Hydrogen host.
+   - Prefer TLS at the server or driver layer. Most engines do not
+     have a first-class `SSL` JSON key; see the per-engine guides.
+3. **Dump and logs**
+   - `Pass` is masked as `****` in the config dump.
+   - MSSQL also masks `PWD=` in the ODBC connect log. Do not add
+     your own log lines that print a populated connection string.
 
 ## Best Practices
 
-1. **Connection Management**:
-   - Set appropriate worker counts
-   - Configure timeouts
-   - Handle connection errors
-
-2. **Performance**:
-   - Optimize worker count
-   - Monitor query performance
-   - Use connection pooling
-
-3. **Maintenance**:
-   - Regular backups
-   - Monitor disk space
-   - Update statistics
+- Set `Engine` explicitly to a registry name; do not use
+  `yugabytedb` as the substituted `Engine` value
+  ([yugabytedb.md](/docs/H/database/yugabytedb.md)).
+- Tune `Queues` rather than looking for a `Workers` key.
+- Set `TransactionTimeout` and watchdog bounds for the slowest
+  legitimate query you expect, not the average.
+- Enable `AutoMigration` only when you intend Helium migrations to
+  run at startup.
+- Filter tests with `HYDROGEN_ENGINES` rather than editing configs
+  by hand ([DATABASES.md](/docs/H/DATABASES.md#testing-and-hydrogen_engines)).
 
 ## Troubleshooting
 
-### Common Issues
+| Symptom or log | What it usually means | What to do |
+| --- | --- | --- |
+| `No-Go: Invalid database type` | `Engine`/`Type` empty or too long, often an unresolved `${env.NAME}`. | Define the variable *name* referenced in JSON before launch. |
+| `Database engine not available` | The string is not in `database_get_engine_interface()` (including literal `yugabytedb`). | Use a registry name. See the engine guide. |
+| `No-Go: Missing required fields …` | Host/Port/Database/User/Pass missing for a non-SQLite engine. | Fill the keys. SQLite only needs an existing `Database` file. |
+| `No-Go: SQLite database file "…" not found` | Path does not exist at validation. | Create or copy the file first. |
+| `Failed to load libpq / libmysqlclient / libmariadb / libsqlite3 / libdb2 / libodbc library` (or `libfbclient not available`) | The client `.so` is not on the loader path. | Install the client library for that engine. |
+| Watchdog `ALERT` naming a missing cancel function | `dlsym` did not find the engine's cancel symbol. | The watchdog cannot cancel in-flight queries on that engine until the symbol loads. |
 
-1. **Connection Problems**:
-   - Check credentials
-   - Verify network access
-   - Test database status
-
-2. **Performance Issues**:
-   - Review worker settings
-   - Check query performance
-   - Monitor system resources
-
-3. **Configuration Problems**:
-   - Verify environment variables
-   - Check connection strings
-   - Review worker settings
-
-### Diagnostic Steps
-
-Test database connection:
+Client-side checks (use your own substituted values; these names
+match [SECRETS.md](/docs/H/SECRETS.md)):
 
 ```bash
-psql -h $ACURANZO_DB_HOST -U $ACURANZO_DB_USER -d $ACURANZO_DATABASE
+psql -h "$ACURANZO_DB_HOST" -p "$ACURANZO_DB_PORT" -U "$ACURANZO_DB_USER" -d "$ACURANZO_DB_NAME"
 ```
 
-Check connection status:
-
-```bash
-curl http://localhost:5000/api/system/db/status
-```
+Hydrogen's unauthenticated liveness endpoint is
+`/api/system/health`; readiness is `/api/system/readiness`.
+There is no `/api/system/db/status` route.
 
 ## Related Documentation
 
+- [Databases index](/docs/H/DATABASES.md)
+- [Per-engine guides](/docs/H/database/README.md)
+- [Database subsystem](/docs/H/core/subsystems/database/database.md)
+- [PARAMETER_BINDING.md](/docs/H/database/PARAMETER_BINDING.md)
+- [PARAMETER_TYPES.md](/docs/H/database/PARAMETER_TYPES.md)
+- [SECRETS.md](/docs/H/SECRETS.md)
 - [OIDC Configuration](/docs/H/core/reference/oidc_configuration.md)
 - [Logging Configuration](/docs/H/core/reference/logging_configuration.md)
-- [System Architecture](/docs/H/core/reference/system_architecture.md)
+- [FAQ](/docs/H/core/reference/faq.md) · [Troubleshooting](/docs/H/core/reference/troubleshooting.md)

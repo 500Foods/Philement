@@ -1,17 +1,22 @@
-# Notify Subsystem
+# Notify
 
-## What is the Notify Subsystem?
+## What actually ships
 
-The Notify subsystem is the notification manager that handles alerts and messages, keeping users and administrators informed about important events and system status changes. It acts as a centralized notification service that receives alerts from various system components and delivers them through configured notification channels.
+The Notify JSON section and launch/landing hooks are a **configuration scaffold**. They do **not** start an outbound SMTP client, a notify queue, or a template cache.
 
-## Why is it Important?
+[`launch_notify.c`](/elements/001-hydrogen/hydrogen/src/launch/launch_notify.c) states this is intentional and permanent: outbound mail is **Mail Relay** (`H.mail`, REST, events, log fan-out). Enabling `Notify` only validates and registers stored SMTP settings (and only accepts `Notifier` value `"SMTP"`). Those settings are logged at launch; they are not used to send messages.
 
-The Notify subsystem serves as the primary alert and notification system in Hydrogen, making it possible to:
+Lua `H.notify` is a compatibility surface. New work should use Mail Relay.
 
-- **Send system alerts** - Notify administrators about critical events, errors, or maintenance needs
-- **Deliver status notifications** - Keep users informed about system health, performance metrics, and operational status
-- **Handle automated alerts** - Send notifications based on predefined triggers and thresholds
-- **Enable proactive monitoring** - Support real-time awareness of system conditions and potential issues
-- **Provide configurable delivery** - Support multiple notification methods and delivery preferences
+Earlier text on this page described Notify as a full notification manager that delivers alerts through configured channels. That overstated what the code does.
 
-This subsystem transforms Hydrogen into a communicative and responsive platform that can proactively inform stakeholders about system status, enabling timely responses to important events and maintaining operational awareness.
+For configuration keys and defaults, see [Notifications](/docs/H/core/reference/notifications.md). For real email, see [MAIL_GUIDE.md](/docs/H/MAIL_GUIDE.md) and the [Mail Relay README](/docs/H/core/subsystems/mailrelay/README.md).
+
+`Logging.Notify` is a separate log destination (disabled by default), not this scaffold. See [Logging configuration](/docs/H/core/reference/logging_configuration.md).
+
+## Related documentation
+
+- [Notifications](/docs/H/core/reference/notifications.md)
+- [MAIL_GUIDE.md](/docs/H/MAIL_GUIDE.md)
+- [Mail Relay](/docs/H/core/subsystems/mailrelay/README.md)
+- [Subsystem index](/docs/H/core/subsystems/README.md)

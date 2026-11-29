@@ -12,6 +12,7 @@
 # run_cloc_with_stats()
 
 # CHANGELOG
+# 7.6.0 - 2026-11-28 - Exclude vendored payloads/lua (pdfkit, zint, luatz) from Code counts
 # 7.5.0 - 2026-08-22 - C/C % always X.Y % (0.0 % when a non-zero ratio rounds to zero)
 # 7.4.0 - 2026-08-22 - Main CLOC table Files/Blank/Comment/Code/Lines use tables num datatype (thousands separators)
 # 6.5.1 - 2026-07-15 - Updated coverage target thresholds in extended statistics table to 60/75/85
@@ -66,7 +67,7 @@ export CLOC_GUARD="true"
 
 # Library metadata
 CLOC_NAME="CLOC Library"
-CLOC_VERSION="7.5.0"
+CLOC_VERSION="7.6.0"
 # shellcheck disable=SC2310,SC2153,SC2154 # TEST_NUMBER and TEST_COUNTER defined by caller
 print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "${CLOC_NAME} ${CLOC_VERSION}" "info" 2> /dev/null || true
 
@@ -219,6 +220,14 @@ run_cloc_analysis() {
     if ! generate_cloc_exclude_list "${base_dir}" "${lint_ignore_file}" "${exclude_list}"; then
         echo "Failed to generate exclude list" >&2
         return 1
+    fi
+
+    # Exclude vendored third-party Lua shipped in the payload (pdfkit, zint,
+    # luatz — see payloads/lua/SOURCES). .lintignore uses **payloads/lua/**,
+    # but cloc --exclude-list-file matches exact paths only and does not
+    # expand globs, so those libraries were previously counted as Code.
+    if [[ -d "${base_dir}/payloads/lua" ]]; then
+        printf "%s\n" "payloads/lua" >> "${exclude_list}"
     fi
     
     # Run cloc twice with JSON output

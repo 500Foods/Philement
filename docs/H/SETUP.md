@@ -26,19 +26,19 @@ These tools are required when building or developing with the Hydrogen codebase:
 - [cmake](https://cmake.org/) - Build system
 - [ninja](https://ninja-build.org/) - Faster build system
 - [unity](https://www.throwtheswitch.org/unity) - Unit test framework for C
-- [swagge-cli](https://github.com/APIDevTools/swagger-cli) - Validate generated swagger.json
+- [swagger-cli](https://github.com/APIDevTools/swagger-cli) - Validate generated swagger.json
 
 ## Build-time Related Projects
 
 A handful of other projects are directly included in the tests/lib folder of this project.
 
-- [GitHub Sitmemap](https://github.com/500Foods/Scripts/github-sitemap) - Cross-reference all the markdown in a repository [lib/github-sitemap.sh](/elements/001-hydrogen/hydrogen/tests/lib/github-sitemap.sh)) ([Docs](/docs/H/tests/github-sitemap.md))
+- [GitHub Sitemap](https://github.com/500Foods/Scripts/github-sitemap) - Cross-reference all the markdown in a repository [lib/github-sitemap.sh](/elements/001-hydrogen/hydrogen/tests/lib/github-sitemap.sh) ([Docs](/docs/H/tests/github-sitemap.md))
 
 ## Example Ubuntu Build Environment
 
 ```bash
 sudo apt update
-sudo apt install -y build-essential wget curl jq nodejs npm cloc ninja-build upx-ucl brotli
+sudo apt install -y build-essential wget curl jq nodejs npm cloc cmake ninja-build upx-ucl brotli
 sudo apt install -y libjansson-dev libmicrohttpd-dev libssl-dev libwebsockets-dev libbrotli-dev libcurl-openssl-dev libmagickwand-dev zlib1g-dev
 sudo apt install -y valgrind cppcheck libxml2-utils
 npm install -g markdownlint jsonlint stylelint htmlhint swagger-cli
@@ -46,11 +46,18 @@ npm install -g markdownlint jsonlint stylelint htmlhint swagger-cli
 
 NOTE: Latest NodeJS should be used (eg. Node 24)
 
-With that all installed, perform the following steps.
+With that all installed, set the project roots and work from the Hydrogen directory:
 
-- Generate PAYLOAD_LOCK and PAYLOAD_KEY (see [SECRETS.md](/docs/H/SECRETS.md) for setup instructions)
-- Run `swagger_generate.sh` and `payroll_generate.sh` in the payloads directory
-- Run `tests_00_all.sh` in the `tests` folder to build and test the entire project
+```bash
+export PHILEMENT_ROOT="/path/to/Philement"
+export HYDROGEN_ROOT="$PHILEMENT_ROOT/elements/001-hydrogen/hydrogen"
+export HELIUM_ROOT="$PHILEMENT_ROOT/elements/002-helium"
+cd "$HYDROGEN_ROOT"
+```
+
+- For the embedded payload (Swagger, Lua, migrations), generate `PAYLOAD_LOCK` and `PAYLOAD_KEY` as described in [SECRETS.md](/docs/H/SECRETS.md), then run `payloads/swagger-generate.sh` and `payloads/payload-generate.sh` from the Hydrogen root.
+- Run `extras/make-trial.sh` for a trial C build (alias `mkt` when present). `extras/make-trial.sh QUICK` (alias `mkq`) skips clean and CMake reconfigure when `build/` is already configured.
+- Run `tests/test_00_all.sh` from the Hydrogen root to build and run the full test suite (alias `mkb` on Andrew's machine). See the [Quick Start](/docs/H/core/guides/quick-start.md) and [tests/README.md](/elements/001-hydrogen/hydrogen/tests/README.md).
 
 ## Example macOS Build Environment
 

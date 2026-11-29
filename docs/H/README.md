@@ -2,16 +2,23 @@
 
 ## Overview
 
-Hydrogen is a high-performance, multithreaded server.
+Hydrogen is a high-performance, multithreaded C server. It is meant to be a compact local appliance host, not a cloud account or a sidecar for every concern. 3D printing is one intended use; the same process is usable for other scriptable appliances.
 
-- Web Server: Delivers static content and exposes a comprehensive REST API
-- WebSocket Server: Enables real-time bidirectional communication with guaranteed message delivery
-- mDNS Client/Server: Handles service discovery and auto-configuration
-- Queue System: Provides thread-safe data management across all components
-- Print Server: Offers complete 3D printer control and monitoring capabilities
-- OIDC Provider: Implements OpenID Connect protocol for secure authentication and authorization
+It already includes:
 
-Its modular architecture and emphasis on performance make it an ideal elemental core for both Philement projects and broader applications.
+- Web server and a REST API
+- WebSocket server for real-time messaging
+- In-process Lua scripting against a sandboxed host API
+- MCP (Model Context Protocol) endpoint
+- NATS client for cross-instance cache invalidation, WebSocket relay, and presence
+- Multi-engine database client — eight engines: PostgreSQL, YugabyteDB, MySQL, MariaDB, SQLite, DB2, Firebird, and Microsoft SQL Server. MySQL is not MariaDB. PostgreSQL is not YugabyteDB
+- mDNS client and server
+- Thread-safe JSON queues
+- Print queue, mail relay, and an OIDC provider
+
+Extensibility is mostly Lua or data in the database layer. Changing the C host is a normal, tested patch when a primitive is actually missing.
+
+Its modular architecture and emphasis on performance make it an elemental core for Philement and for broader applications.
 
 ## Intended Audience & Requirements
 
@@ -30,6 +37,13 @@ Hydrogen is currently designed for technical users who:
 
 ### Getting Started
 
+- [**Getting Started**](/docs/H/GETTING_STARTED.md) - What Hydrogen is, and how to build, run, and test
+- [**Quick Start Guide**](/docs/H/core/guides/quick-start.md) - Clone, build with CMake, run, and curl `/api/system/health`
+- [**Build Environment**](/docs/H/SETUP.md) - Build and runtime requirements, environment setup
+- [**Secrets Management**](/docs/H/SECRETS.md) - Environment variables and security configuration
+- [**Testing Suite**](/elements/001-hydrogen/hydrogen/tests/README.md) - Unity unit tests and blackbox tests
+- [**Project Structure**](/docs/H/STRUCTURE.md) - Complete file organization and architecture overview
+- [**Contributing**](/CONTRIBUTING.md) - How to contribute, for people and agents
 - [**Curiosities**](/docs/H/CURIOSITIES.md) - Conventions and Curiosities worth noting before proceeding
 - [**Lua Guide**](/docs/H/LUA_GUIDE.md) - Intro to Lua and writing Hydrogen host-API scripts
 - [**Lua Features**](/docs/H/LUA_FEATURES.md) - Pure Lua language features and standard library recipes
@@ -37,17 +51,19 @@ Hydrogen is currently designed for technical users who:
 - [**Examples**](/docs/H/EXAMPLES.md) - Practical end-to-end examples for common Hydrogen tasks
 - [**SchemaTool**](/docs/H/tools/SCHEMATOOL.md) - Migration drift auditor (Lua migrations vs live `queries`)
 - [**SchemaHelper**](/docs/H/tools/SCHEMAHELPER.md) - Interactive SchemaTool front-end (review queue + packets); plan (complete 2026-10-07): [`SCHEMA_V2_PLAN_COMPLETE.md`](/docs/H/plans/complete/SCHEMA_V2_PLAN_COMPLETE.md); v2 archive: [`SCHEMAHELPER_V2_COMPLETE.md`](/docs/H/plans/complete/SCHEMAHELPER_V2_COMPLETE.md)
-- [**Databases**](/docs/H/DATABASES.md) - Considerations around using PostgreSQL, MySQL/MariaDB, SQLite, and DB2
-- [**AI Instructions**](/docs/H/INSTRUCTIONS.md) - Development guide optimized for AI assistance
-- [**Phased plans**](/docs/PLANNING.md) - One phase per conversation, and the close-out written before a phase is marked complete
-- [**AI Prompts**](/docs/H/PROMPTS.md) - Development guide optimized for AI assistance
-- [**Project Structure**](/docs/H/STRUCTURE.md) - Complete file organization and architecture overview
-- [**Build Environment**](/docs/H/SETUP.md) - Build and runtime requirements, environment setup
+- [**Databases**](/docs/H/DATABASES.md) - Eight engines: PostgreSQL, YugabyteDB, MySQL, MariaDB, SQLite, DB2, Firebird, and MSSQL (MySQL ≠ MariaDB; PostgreSQL ≠ YugabyteDB)
 - [**Deployment Guide**](/docs/H/DEPLOYMENT.md) - Standalone VPS and Kubernetes/DOKS deployment, health checks, with and without databases
-- [**Secrets Management**](/docs/H/SECRETS.md) - Environment variables and security configuration
 - [**Release Notes**](/RELEASES.md) - Detailed version history and changes
 - [**Markdown Site Map**](/docs/H/SITEMAP.md) - Index to all Markdown files in this repository
 - [**Project TODO**](/docs/H/TODO.md) - Prioritized incomplete plans (actionable backlog)
+- [**Phased plans**](/docs/PLANNING.md) - One phase per conversation, and the close-out written before a phase is marked complete
+
+### For Agents
+
+- [**Repo agent guide**](/AGENTS.md) - Philement layout, commands, and conventions
+- [**Hydrogen agent guide**](/elements/001-hydrogen/AGENTS.md) - Hydrogen session map and convention card
+- [**AI Instructions**](/docs/H/INSTRUCTIONS.md) - Development contract (wins if guides disagree)
+- [**AI Prompts**](/docs/H/PROMPTS.md) - Development prompts
 
 ### Generated Content
 
@@ -70,12 +86,11 @@ Hydrogen is currently designed for technical users who:
 - [**Lua Features**](/docs/H/LUA_FEATURES.md) - Pure Lua language features (strings, tables, numbers, dates)
 - [**Mail Guide**](/docs/H/MAIL_GUIDE.md) - Mail Relay pipeline, rewrites, events, and Lua `H.mail`
 - [**Developer Onboarding**](/docs/H/core/developer_onboarding.md) - Visual architecture overview and code navigation
-- [**Quick Start Guide**](/docs/H/core/guides/quick-start.md) - Get up and running quickly
 - [**AI Integration**](/docs/H/core/ai_integration.md) - AI capabilities and implementations
 
 ### Modules (aka plugins or extensions)
 
-- [**GAIUS**](/docs/H/modules/GAIUS.md) - Support for the [GAIUS](https://www.gaiusmodel.cmo) project.
+- [**GAIUS**](/docs/H/modules/GAIUS.md) - Support for the [GAIUS](https://www.gaiusmodel.com) project.
 
 ### Technical References
 

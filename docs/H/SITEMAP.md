@@ -2,6 +2,12 @@
 
 This file serves as a sitemap for all Markdown (.md) files in the repository, organized by folder.
 
+## Folder: /
+
+- [README.md](/README.md): Philement monorepo overview
+- [AGENTS.md](/AGENTS.md): Repo guide for automated agents
+- [CONTRIBUTING.md](/CONTRIBUTING.md): How to contribute (humans and agents)
+
 ## Folder: /docs/
 
 - [README.md](/docs/README.md): Master index across elements
@@ -22,6 +28,7 @@ This file serves as a sitemap for all Markdown (.md) files in the repository, or
 - [EXAMPLES.md](/docs/H/EXAMPLES.md): Practical end-to-end examples for common Hydrogen tasks
 - [DEPLOYMENT.md](/docs/H/DEPLOYMENT.md): Standalone VPS and Kubernetes/DOKS deployment strategies, health checks, with and without databases
 - [SECRETS.md](/docs/H/SECRETS.md): Outlines how secrets are managed in the project
+- [GETTING_STARTED.md](/docs/H/GETTING_STARTED.md): What Hydrogen is, and how to build, run, and test
 - [SETUP.md](/docs/H/SETUP.md): Describes how to setup the dev environment
 - [SITEMAP.md](/docs/H/SITEMAP.md): An index to all the Markdown files in the proejct
 - [STRUCTURE.md](/docs/H/STRUCTURE.md): An index to all of the files in the project
@@ -34,6 +41,15 @@ This file serves as a sitemap for all Markdown (.md) files in the repository, or
 
 - [PARAMETER_TYPES.md](/docs/H/database/PARAMETER_TYPES.md): Typed JSON query parameter types
 - [PARAMETER_BINDING.md](/docs/H/database/PARAMETER_BINDING.md): Per-engine parameter binding
+- [README.md](/docs/H/database/README.md): Index of per-engine database guides
+- [postgresql.md](/docs/H/database/postgresql.md): PostgreSQL engine guide (libpq)
+- [sqlite.md](/docs/H/database/sqlite.md): SQLite engine guide
+- [mysql.md](/docs/H/database/mysql.md): MySQL engine guide (distinct from MariaDB)
+- [db2.md](/docs/H/database/db2.md): IBM DB2 (LUW) engine guide
+- [mariadb.md](/docs/H/database/mariadb.md): MariaDB engine guide (distinct from MySQL)
+- [firebird.md](/docs/H/database/firebird.md): Firebird engine guide
+- [yugabytedb.md](/docs/H/database/yugabytedb.md): YugabyteDB engine guide (libpq/registry relationship)
+- [mssql.md](/docs/H/database/mssql.md): Microsoft SQL Server engine guide
 
 ## Folder: /elements/001-hydrogen/hydrogen/cmake
 
@@ -360,7 +376,7 @@ Completed plans (historical). See also [/docs/H/TODO.md](/docs/H/TODO.md) for ac
 - [test_38_yugabytedb_migrations.md](/docs/H/tests/test_38_yugabytedb_migrations.md): YugabyteDB migration performance test
 - [test_39_mssql_migrations.md](/docs/H/tests/test_39_mssql_migrations.md): MSSQL migration performance test
 - [test_40_auth.md](/docs/H/tests/test_40_auth.md): Authentication endpoints testing (JWT tokens across multiple database engines)
-- [test_41_exercise.md](/docs/H/tests/test_41_exercise.md): Memory exercise ASAN (500 concurrent auths, 6 DBs + LSAN; YugabyteDB disabled)
+- [test_41_exercise_asan.md](/docs/H/tests/test_41_exercise_asan.md): Memory exercise ASAN (500 concurrent auths, 6 DBs + LSAN; YugabyteDB disabled)
 - [test_44_exercise_native.md](/docs/H/tests/test_44_exercise_native.md): Memory exercise native RSS (5000 concurrent auths, 6 DBs; suite-parallel with test 41)
 - [test_42_oidc_rp.md](/docs/H/tests/test_42_oidc_rp.md): OIDC Relying Party - end-to-end authentication flow testing
 - [test_45_oidc_idp.md](/docs/H/tests/test_45_oidc_idp.md): OIDC Identity Provider - discovery, authorize/login, PKCE token, userinfo, refresh

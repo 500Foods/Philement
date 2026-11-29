@@ -45,9 +45,9 @@ void extract_websocket_metrics_prometheus(WebSocketMetrics *metrics) {
 }
 
 // Handle GET /api/system/prometheus requests
-// Initially returns system information in JSON format (same as /api/system/info)
-// Will be updated in future to return Prometheus-compatible format
-// Success: 200 OK with JSON response
+// Returns system metrics as Prometheus text (Content-Type: text/plain; charset=utf-8)
+// This is not JSON and is not the same payload as /api/system/info.
+// Success: 200 OK with Prometheus text
 // Error: 500 Internal Server Error with error details
 // Includes CORS headers for cross-origin access
 enum MHD_Result handle_system_prometheus_request(struct MHD_Connection *connection)

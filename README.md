@@ -17,13 +17,15 @@ As far as progress reporting goes, well, there are likely 500 steps or more to b
 
 Agents working in this repo: start at [AGENTS.md](/AGENTS.md).
 
+People new to Hydrogen: start at [Getting Started](/docs/H/GETTING_STARTED.md) or the [Quick Start](/docs/H/core/guides/quick-start.md). Contributors: [CONTRIBUTING.md](/CONTRIBUTING.md).
+
 ## Elements
 
 This project has a number of, well, elements. Each is named after an element in the periodic table. Like elements in the real world, some of these will be hugely important while others may be relatively insignificant. Some will require thousands and thousands of developer hours, and others not so much. And the effort applied to each will likely be equally unbalanced as the focus shifts among the different pieces needed to get this up and running. The main [Philement Documentation](/docs/README.md) index is also available, covering elements that are a little further along.
 
 | Element | Status | Description |
 | :-------: | :------: | :------------ |
-| [hydrogen](/docs/H/README.md) | 🏆 | A websocket-equipped service, like Klipper+Moonraker combined |
+| [hydrogen](/docs/H/README.md) | 🏆 | A multithreaded C appliance host (web, WebSocket, Lua, databases, MCP). Print and Klipper-class workloads are one use. |
 | [helium](/docs/He/README.md) | 🔨 | Everything database-related |
 | [lithium](/docs/Li/README.md) | 🔨 | Web-based UI for desktops and larger systems |
 | [beryllium](/elements/004-beryllium/README.md) | 🏆 | Deals with everything gcode-related |

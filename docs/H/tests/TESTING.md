@@ -95,10 +95,10 @@ Test 01 builds the targets. Test 10 runs the Unity executables, which call proje
 ### API
 
 - **[test_40_auth.sh](/docs/H/tests/test_40_auth.md)**: Authentication endpoints testing (JWT tokens across multiple database engines)
-- **[test_41_exercise_asan.sh](/docs/H/tests/test_41_exercise.md)**: Memory exercise under ASAN/LSAN (500 concurrent auths, 7 enabled databases; YugabyteDB disabled; WebServer port 5410)
+- **[test_41_exercise_asan.sh](/docs/H/tests/test_41_exercise_asan.md)**: Memory exercise under ASAN/LSAN (500 concurrent auths, 6 enabled databases; YugabyteDB disabled; WebServer port 5410)
 - **[test_42_oidc_rp.sh](/docs/H/tests/test_42_oidc_rp.md)**: OIDC Relying Party - complete authentication flow testing
 - **[test_43_scripting.sh](/docs/H/tests/test_43_scripting.md)**: Scripting subsystem end-to-end testing (WebServer ports 1543x)
-- **[test_44_exercise_native.sh](/docs/H/tests/test_44_exercise_native.md)**: Native RSS exercise (5000 concurrent auths, 7 enabled databases; YugabyteDB disabled; WebServer port 5444; suite-parallel with test 41)
+- **[test_44_exercise_native.sh](/docs/H/tests/test_44_exercise_native.md)**: Native RSS exercise (5000 concurrent auths, 6 enabled databases; YugabyteDB disabled; WebServer port 5444; suite-parallel with test 41)
 - **[test_45_oidc_idp.sh](/docs/H/tests/test_45_oidc_idp.md)**: OIDC Identity Provider across eight engines (WebServer ports 5450–5458): discovery, JWKS, authorize/login, PKCE token, userinfo, refresh
 - **[test_46_conduit_script.sh](/docs/H/tests/test_46_conduit_script.md)**: Conduit script invoke (`POST/GET /api/conduit/script`, JWT + Api.Echo, WebServer ports 1546x)
 - **[test_47_mcp.sh](/docs/H/tests/test_47_mcp.md)**: MCP Streamable HTTP (JWT initialize/tools/call, WebServer 1547x, MCP 1548x)

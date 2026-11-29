@@ -1,5 +1,7 @@
 # Test 41: Memory Exercise ASAN
 
+The canonical page for this test (matching the script name `test_41_exercise_asan.sh`) is [test_41_exercise_asan.md](/docs/H/tests/test_41_exercise_asan.md). The sections below are the same material, kept so existing links continue to work.
+
 ## Overview
 
 [`test_41_exercise_asan.sh`](/elements/001-hydrogen/hydrogen/tests/test_41_exercise_asan.sh) runs multi-engine authentication under **AddressSanitizer / LeakSanitizer**. A single `hydrogen_debug` instance is started with six database engines (YugabyteDB disabled), then 500 concurrent auth requests exercise DB-heavy login paths. After shutdown, the server log is scanned for LSAN direct/indirect leaks.

@@ -103,18 +103,31 @@ Each database gets exactly one **Lead DQM** that:
 
 ### Multi-Engine Support
 
-**Supported Engines:**
+Hydrogen supports **eight** engines. MySQL and MariaDB are distinct.
+PostgreSQL and YugabyteDB are distinct in tests and SchemaTool;
+they share the libpq implementation. Operator guides:
 
-- **PostgreSQL** - Full implementation with advanced features ✅
-- **SQLite** - File-based databases with WAL mode ✅
-- **MySQL/MariaDB** - Auto-reconnect and connection pooling ✅
-- **IBM DB2** - iSeries support with deadlock detection ✅
+- [PostgreSQL](/docs/H/database/postgresql.md) (`postgresql` / `postgres`)
+- [SQLite](/docs/H/database/sqlite.md) (`sqlite`)
+- [MySQL](/docs/H/database/mysql.md) (`mysql`)
+- [MariaDB](/docs/H/database/mariadb.md) (`mariadb`)
+- [IBM DB2 (LUW)](/docs/H/database/db2.md) (`db2`)
+- [Firebird](/docs/H/database/firebird.md) (`firebird`)
+- [YugabyteDB](/docs/H/database/yugabytedb.md) (`yugabytedb` in tests; C registry requires `postgresql` or `postgres`)
+- [Microsoft SQL Server](/docs/H/database/mssql.md) (`mssql`)
 
-**Connection String Examples:**
+See the [Databases index](/docs/H/DATABASES.md) for shared keys,
+`HYDROGEN_ENGINES`, and design constraints, and
+[database/README.md](/docs/H/database/README.md) for the folder index.
 
-- PostgreSQL: `postgresql://user:pass@host:5432/database`
-- SQLite: `/path/to/database.db` or `:memory:`
-- MySQL: `mysql://user:pass@host:3306/database`
+Connection-string *shapes* (never commit populated URIs):
+
+- PostgreSQL / YugabyteDB (libpq): `postgresql://user:password@host:port/database`
+- MySQL: `mysql://user:password@host:port/database`
+- MariaDB: `mariadb://user:password@host:port/database`
+- SQLite: a filesystem path in `Database` (launch requires the file to exist)
+- Firebird: attach string `host/port:/path/to/db.fdb`
+- MSSQL: ODBC `DRIVER=…;SERVER=host,port;DATABASE=…;UID=…;PWD=…;`
 
 ### Thread Safety & Performance
 
@@ -262,6 +275,14 @@ The fixture QueryRefs and the blackbox contract are in [Test 64](/docs/H/tests/t
 - **[Lead DQM Guide](/docs/H/core/reference/lead_dqm.md)** - Developer guide for Lead DQM implementation and operation
 - **[Database Architecture](/docs/H/core/reference/database_architecture.md)** - System architecture overview
 - **[Database Configuration](/docs/H/core/reference/database_configuration.md)** - Configuration reference
+
+### Per-engine guides
+
+- [Databases index](/docs/H/DATABASES.md)
+- [database/README.md](/docs/H/database/README.md)
+- [PostgreSQL](/docs/H/database/postgresql.md) · [SQLite](/docs/H/database/sqlite.md) · [MySQL](/docs/H/database/mysql.md) · [MariaDB](/docs/H/database/mariadb.md)
+- [DB2](/docs/H/database/db2.md) · [Firebird](/docs/H/database/firebird.md) · [YugabyteDB](/docs/H/database/yugabytedb.md) · [SQL Server](/docs/H/database/mssql.md)
+- [PARAMETER_BINDING.md](/docs/H/database/PARAMETER_BINDING.md) · [PARAMETER_TYPES.md](/docs/H/database/PARAMETER_TYPES.md)
 
 ### Testing Documentation
 

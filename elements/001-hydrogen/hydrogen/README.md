@@ -1,5 +1,11 @@
 # Hydrogen
 
+Hydrogen is a multithreaded C appliance host in the Philement monorepo. It can serve HTTP and WebSockets, run Lua, talk to eight database engines, and expose MCP, OIDC, mail, print, and NATS — without requiring a 3D printer to build or run it.
+
+The source tree is this directory. Documentation lives in [`/docs/H/`](/docs/H/). Start with [Getting Started](/docs/H/GETTING_STARTED.md) and the [Quick Start](/docs/H/core/guides/quick-start.md): clone [500Foods/Philement](https://github.com/500Foods/Philement), export `HYDROGEN_ROOT` and `HELIUM_ROOT`, build with `extras/make-trial.sh`, run `./hydrogen` with a JSON config, and curl `/api/system/health`.
+
+There is no `Makefile` here. CMake is driven by `extras/make-trial.sh` (alias `mkt`) and `extras/make-all.sh` (alias `mka`). Unity tests: `extras/run-unity-test.sh <name>` (alias `mku`). Full suite: `tests/test_00_all.sh` (alias `mkb` on Andrew's machine). Aliases live in `~/.zshrc`, not in this repo. [CONTRIBUTING.md](/CONTRIBUTING.md) and [AGENTS.md](/AGENTS.md) describe conventions (no `static` in `src/`, engines stay distinct, when to bump VERSION).
+
 The main TOC for the Hydrogen project can be found in [**/docs/H/README.md**](/docs/H/README.md). But since you're here, these might be of interest to you.
 
 - [**Agent guide**](/elements/001-hydrogen/AGENTS.md) - What to read before editing Hydrogen
