@@ -12,6 +12,8 @@
 # run_all_tests_parallel() 
 
 # CHANGELOG
+# 8.5.0 - 2026-11-28 - Results table render is checked: a tables failure (e.g. 139 = segfault) prints a visible
+#                     warning with the exit code and layout/data paths; the rest of test 00 still runs
 # 8.4.0 - 2026-11-09 - Added --range=START-END,N to run tests by number (e.g. --range=30-34,39)
 # 8.3.1 - 2026-09-06 - Fixed TEST/PASS/FAIL pairing: command availability results now emit as INFO
 #                     messages under the subtest, with a single final print_result (PASS or FAIL)
@@ -70,7 +72,7 @@ TEST_NAME="Test Suite Orchestration"
 TEST_ABBR="ORC"
 TEST_NUMBER="00"
 TEST_COUNTER=0
-TEST_VERSION="8.4.0"
+TEST_VERSION="8.5.0"
 export TEST_NAME TEST_ABBR TEST_NUMBER TEST_VERSION
  
 # shellcheck disable=SC1091 # Resolve path statically
@@ -837,8 +839,14 @@ echo "${data_json_content}" > "${data_json}"
 
 # Save test results table output to file and display to console using tee
 results_table_file="${RESULTS_DIR}/results_table.txt"
-# shellcheck disable=SC2154 # TABLES defined externally in framework.sh
-"${TABLES}" "${layout_json}" "${data_json}" 2>/dev/null | tee "${results_table_file}" || true
+# run_tables_checked() (log_output.sh) warns loudly if tables fails; never abort the rest of test 00
+tables_rc=0
+# shellcheck disable=SC2310 # failure is reported by run_tables_checked and handled below
+run_tables_checked "${layout_json}" "${data_json}" | tee "${results_table_file}" || tables_rc=$?
+if [[ "${tables_rc}" -ne 0 ]]; then
+    echo -e "\033[0;31m⚠️  WARNING: Test 00 results table was not rendered (tables exit code ${tables_rc}); continuing with coverage, cloc and metrics\033[0m"
+    echo -e "\033[0;31m    Re-render with: ${TABLES} ${layout_json} ${data_json}\033[0m"
+fi
 
 # Compare Results vs Coverage table percentages; advise DISCREPANCY updates if they differ
 reconcile_coverage_percentages "${results_table_file}" "${coverage_table_file}"

@@ -21,8 +21,12 @@
 # print_marker()
 # print_box()
 # print_test_completion()
+# run_tables_checked()
 
 # CHANGELOG
+# 4.8.0 - 2026-11-28 - Added run_tables_checked(): tables failures (e.g. 139 = segfault) now print a visible
+#                     warning with the exit code and layout/data paths instead of failing silently;
+#                     used for the suite header, test header and test completion tables
 # 4.7.3 - 2026-11-02 - Icons use the literal ▇▇ glyph, not \U2587, so a C/POSIX locale no longer prints \u2587
 # 4.7.2 - 2026-09-04 - Keep TEST/PASS/FAIL in OUTPUT_COLLECTION until completion
 #                     (do not dump on each print_subtest); still close an unpaired
@@ -87,7 +91,7 @@ export LOG_OUTPUT_GUARD="true"
 
 # Library metadata
 LOG_OUTPUT_NAME="Log Output Library"
-LOG_OUTPUT_VERSION="4.7.3"
+LOG_OUTPUT_VERSION="4.8.0"
 export LOG_OUTPUT_NAME LOG_OUTPUT_VERSION
 
 # Global variables for test/subtest numbering
@@ -193,6 +197,29 @@ clear_collected_output() {
     fi
 }
 
+# Render a table with the tables executable. stdout is passed through; stderr of tables is
+# discarded, but a non-zero exit (139 = segfault, 134 = abort, ...) prints a visible warning
+# on stderr naming the layout/data files so the table can be re-rendered by hand.
+# Returns tables' exit code, so callers keep their existing behaviour.
+run_tables_checked() {
+    local layout_file="$1"
+    local data_file="$2"
+    local tables_rc=0
+    # shellcheck disable=SC2154 # TABLES defined externally in framework.sh
+    "${TABLES}" "${layout_file}" "${data_file}" 2>/dev/null || tables_rc=$?
+    if [[ "${tables_rc}" -ne 0 ]]; then
+        local reason="exit code ${tables_rc}"
+        if [[ "${tables_rc}" -gt 128 ]]; then
+            reason="${reason}, killed by signal $(( tables_rc - 128 ))"
+            [[ "${tables_rc}" -eq 139 ]] && reason="${reason} (segmentation fault)"
+        fi
+        echo -e "\033[0;31m⚠️  WARNING: tables failed (${reason}); table output is missing or incomplete\033[0m" >&2
+        echo -e "\033[0;31m    layout: ${layout_file}\033[0m" >&2
+        echo -e "\033[0;31m    data:   ${data_file}\033[0m" >&2
+    fi
+    return "${tables_rc}"
+}
+
 # Function to print beautiful test suite runner header using tables.sh with blue theme
 print_test_suite_header() {
     local test_name="$1"
@@ -261,8 +288,7 @@ EOF
 EOF
     
     # Use tables executable to render the header
-    # shellcheck disable=SC2154 # TABLES defined in framework.sh
-    "${TABLES}" "${layout_json}" "${data_json}" 2>/dev/null
+    run_tables_checked "${layout_json}" "${data_json}"
    
 }
 
@@ -331,8 +357,7 @@ EOF
 EOF
     
     # Use tables executable to render the header
-    # shellcheck disable=SC2154 # TABLES Defined externally in framework.sh
-    "${TABLES}" "${TAB_LAYOUT_HEADER}" "${TAB_DATA_HEADER}" 2>/dev/null
+    run_tables_checked "${TAB_LAYOUT_HEADER}" "${TAB_DATA_HEADER}"
 }
 
 # Function to print subtest headers
@@ -724,8 +749,7 @@ EOF
 EOF
     
     # Use tables executable to render the completion table
-    # shellcheck disable=SC2154 # TABLES defined externally in framework.sh    
-    "${TABLES}" "${TAB_LAYOUT_FOOTER}" "${TAB_DATA_FOOTER}" 2>/dev/null
+    run_tables_checked "${TAB_LAYOUT_FOOTER}" "${TAB_DATA_FOOTER}"
     
     # Let's end up here so the next script doesn't have a fit
     popd >/dev/null 2>&1 || return

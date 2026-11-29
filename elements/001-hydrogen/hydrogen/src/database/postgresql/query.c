@@ -470,7 +470,10 @@ bool postgresql_execute_query(DatabaseHandle* connection, QueryRequest* request,
                 if (current_len + needed_size > json_size) {
                     json_size = (current_len + needed_size) * 2;
                     char* new_json = realloc(db_result->data_json, json_size);
-                    if (!new_json) continue; // Skip column on allocation failure
+                    if (!new_json) {
+                        free(formatted_value);
+                        continue; // Skip column on allocation failure
+                    }
                     db_result->data_json = new_json;
                 }
                 
@@ -816,7 +819,10 @@ bool postgresql_execute_prepared(DatabaseHandle* connection, const PreparedState
                 if (current_len + needed_size > json_size) {
                     json_size = (current_len + needed_size) * 2;
                     char* new_json = realloc(db_result->data_json, json_size);
-                    if (!new_json) continue; // Skip column on allocation failure
+                    if (!new_json) {
+                        free(formatted_value);
+                        continue; // Skip column on allocation failure
+                    }
                     db_result->data_json = new_json;
                 }
 
@@ -873,6 +879,9 @@ bool postgresql_execute_prepared(DatabaseHandle* connection, const PreparedState
                     sprintf(append_pos, "\"%s\":null", col_name);
                 }
                 json_len += strlen(append_pos);
+
+                // Clean up formatted value if it was allocated
+                free(formatted_value);
             }
             database_json_buffer_append(&db_result->data_json, &json_len, &json_size, "}", 1);
 
