@@ -287,19 +287,27 @@
     /* Zoom level - controlled via JavaScript */
     --zoom: 1;
     --zoom-inv: 1;
+    /* Regional scales. The toolbar zoom multiplies on top via #main-layout. */
+    --li-zoom-menu: 1;
+    --li-zoom-main-toolbars: 1;
+    --li-zoom-secondary-toolbars: 1;
+    --li-zoom-table-content: 1;
+    --li-zoom-table-navigators: 1;
     --fa-secondary-opacity: 0.15;
 
-    /* Table width presets */
-    --table-width-narrow: 160px;
-    --table-width-compact: 314px;
-    --table-width-normal: 468px;
-    --table-width-wide: 622px;
+    /* Table width presets. Narrow is one navigator group, then one group per step.
+       The navigator zoom scales those widths so the same mode still wraps at the same count.
+       Keep the bases in step with src/tables/settings/table-widths.js. */
+    --table-width-narrow: calc(160px * var(--li-zoom-table-navigators, 1));
+    --table-width-compact: calc(314px * var(--li-zoom-table-navigators, 1));
+    --table-width-normal: calc(468px * var(--li-zoom-table-navigators, 1));
+    --table-width-wide: calc(622px * var(--li-zoom-table-navigators, 1));
 
     /* Popup width presets (4px wider for border) */
-    --table-popup-width-narrow: 164px;
-    --table-popup-width-compact: 318px;
-    --table-popup-width-normal: 472px;
-    --table-popup-width-wide: 626px;
+    --table-popup-width-narrow: calc(164px * var(--li-zoom-table-navigators, 1));
+    --table-popup-width-compact: calc(318px * var(--li-zoom-table-navigators, 1));
+    --table-popup-width-normal: calc(472px * var(--li-zoom-table-navigators, 1));
+    --table-popup-width-wide: calc(626px * var(--li-zoom-table-navigators, 1));
   }
 
   /* ---- Font Face Declarations ---- */
@@ -497,6 +505,29 @@
 
   .lithium-cm-editable .cm-activeLineGutter {
     background: color-mix(in srgb, var(--edit-gutter-editable, var(--accent-editable, #800000)) 80%, white 20%) !important;
+  }
+
+  /* Regional zoom. The variables are written from this browser's localStorage.
+     Main Menu zoom is the menu list. The sidebar header, radar, and footer
+     icon group stay on the layout zoom. */
+  #sidebar-menu {
+    zoom: var(--li-zoom-menu);
+  }
+
+  .manager-slot-header {
+    zoom: var(--li-zoom-main-toolbars);
+  }
+
+  .lithium-toolbar {
+    zoom: var(--li-zoom-secondary-toolbars);
+  }
+
+  .tabulator {
+    zoom: var(--li-zoom-table-content);
+  }
+
+  .lithium-navigator-container {
+    zoom: var(--li-zoom-table-navigators);
   }
 
   /* Reduced motion preference */

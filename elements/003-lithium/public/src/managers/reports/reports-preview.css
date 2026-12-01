@@ -11,4 +11,10 @@
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius-sm);
   box-shadow: var(--shadow-md);
+  zoom: var(--li-zoom-report-html, 1);
+}
+
+/* Ctrl+wheel is heard by the page. The iframe would swallow it. */
+.reports-preview-zooming .reports-preview-frame {
+  pointer-events: none;
 }

@@ -30,11 +30,11 @@
 #profile-left-panel {
   display: flex;
   flex-direction: column;
-  width: 160px;
+  width: var(--table-width-narrow);
   background: var(--bg-secondary);
   overflow: hidden;
   padding-bottom: 0;
-  min-width: 160px;
+  min-width: var(--table-width-narrow);
 }
 
 #profile-left-panel.collapsed {

@@ -20,12 +20,14 @@ import './styles/tooltip.css';
 import './managers/profile-manager/pages/photo/camera-popout.css';
 
 import { LithiumApp } from './app/lithium-app.js';
+import { initRegionZoom } from './core/region-zoom.js';
 import { log, Subsystems, Status, getRawLog, getDisplayLog, getRecentLogs, getCounter, getSessionId, setConsoleLogging, flush, getArchivedSessions, removeArchivedSession } from './core/log.js';
 import { tip, untip, initTooltips } from './core/tooltip-api.js';
 
 let app = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
+  initRegionZoom();
   app = new LithiumApp();
   window.lithiumApp = app;
 

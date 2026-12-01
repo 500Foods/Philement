@@ -3,11 +3,14 @@
  * Loads the fixture until a report returns pdf_base64.
  * /Rotate is which side is up. Quarter-turns and flips sit on top.
  * Fit page is its own scale. Numeric 100% is 96 CSS pixels per inch.
+ * That numeric scale is the PDF preview zoom level. The toolbar
+ * and the profile slider write the same number.
  */
 
 import './reports-pdf.css';
 
 import { log, Subsystems, Status } from '../../core/log.js';
+import { getRegionZoom, setRegionLevel, subscribeRegionZoom } from '../../core/region-zoom.js';
 import { promptDialog } from '../../shared/confirm.js';
 import { toast } from '../../shared/toast.js';
 import { wheelViewScaleDirection, wheelZoomHeld } from './scale.js';
@@ -83,6 +86,13 @@ export class ReportPdfPage {
     this.printUrl = '';
     this.blobUrls = [];
     this.settings = loadPdfSettings(window.lithiumSettings);
+    const stored = getRegionZoom().reportPdf;
+    if (stored > 0) {
+      this.settings.mode = 'scale';
+      this.settings.scale = stored;
+    }
+    this._zoomEcho = false;
+    this._unsubscribeZoom = subscribeRegionZoom((state) => this._applyRegionScale(state));
     this.abort = new AbortController();
     const root = manager.container;
     this.toolbar = root.querySelector('#reports-pdf-toolbar');
@@ -114,6 +124,8 @@ export class ReportPdfPage {
 
   destroy() {
     this.closed = true;
+    this._unsubscribeZoom?.();
+    this._unsubscribeZoom = null;
     this.generation += 1;
     this.abort.abort();
     if (this.resize) this.resize.disconnect();
@@ -332,6 +344,27 @@ export class ReportPdfPage {
     });
   }
 
+  _applyRegionScale(state) {
+    if (this._zoomEcho || this.closed) return;
+    const scale = state.reportPdf;
+    if (!(scale > 0)) return;
+    if (this.settings.mode === 'scale' && Math.abs(this.settings.scale - scale) < 0.001) return;
+    this.settings.mode = 'scale';
+    this.settings.scale = scale;
+    this._relayout();
+    if (this.shells.length) this._goTo(this.page);
+  }
+
+  _rememberRegionScale() {
+    if (!(this.displayedScale > 0)) return;
+    const rounded = Math.round(this.displayedScale * 100) / 100;
+    if (!(rounded > 0)) return;
+    if (Math.abs(getRegionZoom().reportPdf - rounded) < 0.001) return;
+    this._zoomEcho = true;
+    setRegionLevel('reportPdf', rounded);
+    this._zoomEcho = false;
+  }
+
   _currentScale() {
     if (this.settings.mode === 'scale') return this.settings.scale;
     const shell = this.shells[this.page - 1];
@@ -458,6 +491,7 @@ export class ReportPdfPage {
       }
     });
     this._syncChrome();
+    this._rememberRegionScale();
   }
 
   _shellKey(box) {
@@ -685,8 +719,9 @@ export class ReportPdfPage {
 
   _onWheel(event) {
     if (!wheelZoomHeld(event) || !this.stack?.contains(event.target)) return;
-    const direction = wheelViewScaleDirection(event.deltaY);
+    let direction = wheelViewScaleDirection(event.deltaY);
     if (!direction) return;
+    if (getRegionZoom().wheel === 'toward') direction = -direction;
     event.preventDefault();
     this._zoom(direction);
   }

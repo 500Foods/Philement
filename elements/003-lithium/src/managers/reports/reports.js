@@ -10,11 +10,11 @@
  * edge grows that band's left ruler and inverts the span that
  * moved, then commits through the model and pushes history. The
  * corner cycles the ruler through inches, centimetres, and points
- * and leaves the file unit alone. The view scale fits the sheet
- * to the canvas width, or sits at 100%, which is 96 CSS pixels
- * per inch. Zoom steps by five percent. The wheel does that
- * same step while Ctrl or Cmd is held and the pointer is over
- * the page. A bare wheel still scrolls. The scale is
+ * and leaves the file unit alone. The view scale is the Reporting
+ * zoom level for this browser. 100% is 96 CSS pixels per inch.
+ * Fit width, the zoom buttons, and Ctrl or Cmd plus the wheel over
+ * the page change that level. Scroll up zooms in unless Zoom Levels
+ * reverses the wheel. A bare wheel still scrolls. The scale is
  * not stored on the definition. The left pane lists reports
  * through QueryRef 165 and searches through 166. Opening a
  * row loads QueryRef 167. Save appends a revision through
@@ -42,16 +42,12 @@ import { ManagerEditHelper } from '../../core/manager-edit-helper.js';
 import { registerShortcut, unregisterShortcut } from '../../core/manager-ui.js';
 import { confirmDialog } from '../../shared/confirm.js';
 import { toast } from '../../shared/toast.js';
-import { pageFrame, paintReportPage } from './canvas.js';
+import { paintReportPage } from './canvas.js';
 import { watchBandGrids } from './grid.js';
 import { defaultBandId, itemBox, markReportSelection } from './items.js';
 import { addItem, cloneItem, deleteItem } from './model/document.js';
-import { bindReportCursor, nextRulerUnit, RULER_SIZE, rulerUnit } from './rulers.js';
+import { bindReportCursor, nextRulerUnit, rulerUnit } from './rulers.js';
 import { rulerSides } from './report-properties.js';
-import {
-  fitWidthScale, formatViewScale, readViewScale, stepViewScale, viewScaleLabel,
-  wheelViewScaleDirection, wheelZoomHeld,
-} from './scale.js';
 import { createHistory } from './model/history.js';
 import { definitionMeta, withDefinitionMeta } from './reports-meta.js';
 import { ReportJsonPage, reportJsonEdit, reportJsonText } from './reports-json.js';
@@ -65,6 +61,7 @@ import { reportLogMethods } from './reports-log.js';
 import { reportFontMethods } from './reports-font.js';
 import { reportPanelMethods } from './reports-panel.js';
 import { reportPointerMethods } from './reports-pointer.js';
+import { reportViewMethods } from './reports-view.js';
 import { bindRevisionControls, reportRevisionMethods, unbindRevisionControls } from './reports-revisions.js';
 import { mountReportList } from './reports-table.js';
 import {
@@ -401,111 +398,9 @@ export default class ReportsManager {
     this._gridWatch = watch;
   }
 
-  _paneWidth() {
-    const stage = this.elements.stage;
-    if (!stage) return 0;
-    const body = stage.querySelector('.reports-stage-body');
-    const style = body ? getComputedStyle(body) : null;
-    const pad = style
-      ? (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0)
-      : 0;
-    return Math.max(0, stage.clientWidth - pad);
-  }
-
-  _fitScale(doc) {
-    const frame = pageFrame(doc);
-    if (!frame || frame.omitted || frame.error || !(frame.contentWidthPx > 0)) return 1;
-    const sides = this._rulerSides(doc);
-    const bars = (sides.left ? RULER_SIZE : 0) + (sides.right ? RULER_SIZE : 0);
-    return fitWidthScale(this._paneWidth(), frame.contentWidthPx + bars);
-  }
-
   /** Ruler sides shown: the definition's Ruler section, gated by the toolbar toggle. */
   _rulerSides(doc) {
     return rulerSides(doc, this._rulersOn !== false);
-  }
-
-  _currentScale(doc) {
-    if (this._scale > 0) return this._scale;
-    if (!(this._paneWidth() > 0)) return 1;
-    this._scale = this._fitScale(doc);
-    return this._scale;
-  }
-
-  _setScale(scale, chosen) {
-    const text = formatViewScale(scale);
-    const next = Number(text);
-    if (!(next > 0)) return;
-    this._scale = next;
-    if (chosen) this._scaleChosen = true;
-    const canvas = this.elements.stage && this.elements.stage.querySelector('.reports-canvas');
-    if (canvas) canvas.style.setProperty('--reports-scale', text);
-    this._syncZoom();
-  }
-
-  _syncZoom() {
-    const canvas = this.elements.stage && this.elements.stage.querySelector('.reports-canvas');
-    const hasSheet = Boolean(canvas && canvas.querySelector('.reports-sheet'));
-    const scale = this._scale > 0 ? this._scale : readViewScale(canvas);
-    if (this.elements.zoomLabel) this.elements.zoomLabel.textContent = viewScaleLabel(scale);
-    if (this.elements.zoomOutBtn) {
-      this.elements.zoomOutBtn.disabled = !hasSheet || stepViewScale(scale, -1) === scale;
-    }
-    if (this.elements.zoomInBtn) {
-      this.elements.zoomInBtn.disabled = !hasSheet || stepViewScale(scale, 1) === scale;
-    }
-    if (this.elements.fitBtn) this.elements.fitBtn.disabled = !hasSheet;
-    if (this.elements.zoom100Btn) this.elements.zoom100Btn.disabled = !hasSheet;
-  }
-
-  _fitWidth() {
-    if (this._closed || !this.doc) return;
-    this._scaleChosen = false;
-    const scale = this._fitScale(this.doc);
-    this._setScale(scale);
-    log(Subsystems.MANAGER, Status.INFO, `[Reports] View scale ${viewScaleLabel(scale)}`);
-  }
-
-  _zoom100() {
-    if (this._closed || !this.doc) return;
-    this._setScale(1, true);
-    log(Subsystems.MANAGER, Status.INFO, '[Reports] View scale 100%');
-  }
-
-  _zoomBy(direction) {
-    if (this._closed || !this.doc) return;
-    const canvas = this.elements.stage && this.elements.stage.querySelector('.reports-canvas');
-    const current = this._scale > 0 ? this._scale : readViewScale(canvas);
-    const next = stepViewScale(current, direction);
-    if (next === current) return;
-    this._setScale(next, true);
-    log(Subsystems.MANAGER, Status.INFO, `[Reports] View scale ${viewScaleLabel(next)}`);
-  }
-
-  _wheelZoom(event) {
-    if (this._closed || !this.doc || !event.target || !event.target.closest) return;
-    if (!event.target.closest('#reports-page')) return;
-    if (!wheelZoomHeld(event)) return;
-    const direction = wheelViewScaleDirection(event.deltaY);
-    if (!direction) return;
-    event.preventDefault();
-    this._zoomBy(direction);
-  }
-
-  _dropPane() {
-    if (this._paneWatch) this._paneWatch.disconnect();
-    this._paneWatch = null;
-  }
-
-  _watchPane() {
-    this._dropPane();
-    if (this._closed || !this.elements.stage || typeof ResizeObserver !== 'function') return;
-    this._paneWatch = new ResizeObserver(() => {
-      if (this._closed || this._scaleChosen || !this.doc) return;
-      if (!(this._paneWidth() > 0)) return;
-      this._setScale(this._fitScale(this.doc));
-    });
-    this._paneWatch.observe(this.elements.stage);
   }
 
   async openPdf() {
@@ -1013,6 +908,7 @@ export default class ReportsManager {
 Object.assign(
   ReportsManager.prototype,
   reportPointerMethods,
+  reportViewMethods,
   reportLockMethods,
   reportDropMethods,
   reportFieldMethods,

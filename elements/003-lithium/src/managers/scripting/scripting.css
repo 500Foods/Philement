@@ -11,7 +11,7 @@
 .scripting-left-panel {
   display: flex;
   flex-direction: column;
-  min-width: 157px;
+  min-width: calc(157px * var(--li-zoom-table-navigators, 1));
   background: var(--bg-secondary, #1E1E2E);
   border-right: 1px solid var(--border-color, #313244);
 }

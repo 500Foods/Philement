@@ -22,6 +22,7 @@ import {
   saveReportFile,
 } from '../../src/managers/reports/reports-file.js';
 import ReportsManager from '../../src/managers/reports/reports.js';
+import { getRegionZoom, resetRegionZoomForTests, setRegionLevel, setRegionWheel } from '../../src/core/region-zoom.js';
 
 vi.mock('../../src/tables/lithium-table-main.js', () => ({
   LithiumTable: class {
@@ -166,6 +167,8 @@ describe('Report Manager shell', () => {
   let manager;
 
   beforeEach(() => {
+    resetRegionZoomForTests();
+    localStorage.removeItem('lithium_zoom_regions');
     localStorage.removeItem('lithium_reports_left_collapsed');
     localStorage.removeItem('lithium_reports_left_width');
     toast.dismissAll();
@@ -826,6 +829,7 @@ describe('Report Manager shell', () => {
     const fitted = formatViewScale(fitWidthScale(pane, 768 + 2 * RULER_SIZE));
     manager.elements.fitBtn.click();
     expect(viewScale()).toBe(fitted);
+    expect(getRegionZoom().reportEditor).toBe(Number(fitted));
     expect(fitted).toBe('1.21');
     expect(pageVar('--reports-content-width')).toBe('768px');
     const inch = [...manager.elements.stage.querySelectorAll('.reports-ruler-top line')]
@@ -848,7 +852,8 @@ describe('Report Manager shell', () => {
     expect(viewScale()).toBe('0.95');
 
     manager.newReport();
-    expect(viewScale()).toBe(fitted);
+    expect(viewScale()).toBe('0.95');
+    expect(getRegionZoom().reportEditor).toBe(0.95);
     manager.elements.zoomInBtn.click();
     manager.elements.exportBtn.click();
     expect(JSON.parse(saved[0].json)).toEqual(createBlank());
@@ -935,13 +940,35 @@ describe('Report Manager shell', () => {
     expect(down.defaultPrevented).toBe(true);
     expect(viewScale()).toBe('1.1');
 
+    setRegionLevel('reportEditor', 1.4);
+    expect(viewScale()).toBe('1.4');
+    expect(manager.elements.zoomLabel.textContent).toBe('140%');
+
     manager.cleanup();
     const after = wheel(-1, { ctrlKey: true });
     pageEl().dispatchEvent(after);
     expect(after.defaultPrevented).toBe(false);
-    expect(viewScale()).toBe('1.1');
+    expect(viewScale()).toBe('1.4');
     manager.elements.exportBtn.click();
     expect(saved).toEqual([]);
+  });
+
+  it('reverses the editor wheel when Zoom Levels says toward', async () => {
+    await open();
+    setRegionWheel('toward');
+    const up = wheel(-1, { ctrlKey: true });
+    pageEl().dispatchEvent(up);
+    expect(viewScale()).toBe('0.95');
+    expect(getRegionZoom().reportEditor).toBe(0.95);
+  });
+
+  it('lets Ctrl reach the HTML preview page', async () => {
+    await open();
+    const page = container.querySelector('#reports-page-html');
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Control', bubbles: true }));
+    expect(page.classList.contains('reports-preview-zooming')).toBe(true);
+    document.dispatchEvent(new window.KeyboardEvent('keyup', { key: 'Control', bubbles: true }));
+    expect(page.classList.contains('reports-preview-zooming')).toBe(false);
   });
 
   it('drags a band in layout pixels when the view is scaled', async () => {

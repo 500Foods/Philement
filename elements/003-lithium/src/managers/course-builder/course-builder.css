@@ -43,7 +43,7 @@
 }
 
 .builder-panels {
-  --panel-left-w: 622px;
+  --panel-left-w: var(--table-width-wide);
 
   flex: 1;
   min-height: 0;

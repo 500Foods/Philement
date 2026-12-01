@@ -6,6 +6,7 @@
 import { processIcons, setIcon } from '../../core/icons.js';
 import { setupHeaderButtons, setupFooterButtons, unregisterManagerShortcuts } from '../../core/manager-ui.js';
 import { initZoom } from '../../core/zoom-control.js';
+import { initRegionZoom } from '../../core/region-zoom.js';
 import { initTooltips } from '../../core/tooltip-api.js';
 import { log, Subsystems, Status } from '../../core/log.js';
 
@@ -167,6 +168,7 @@ export const slotMethods = {
 
     // Initialize zoom on first slot creation
     initZoom();
+    initRegionZoom();
 
     // Initialize Crimson shortcut (dynamic import for code-splitting)
     import('../../managers/crimson/crimson.js').then(({ initCrimsonShortcut }) => {

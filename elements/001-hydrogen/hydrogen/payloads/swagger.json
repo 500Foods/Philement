@@ -5792,23 +5792,10 @@
           "200": {
             "description": "Successful operation",
             "content": {
-              "application/json": {
+              "text/plain": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "hardware": {
-                      "type": "object"
-                    },
-                    "os": {
-                      "type": "object"
-                    },
-                    "runtime": {
-                      "type": "object"
-                    },
-                    "version": {
-                      "type": "object"
-                    }
-                  }
+                  "type": "string",
+                  "description": "Prometheus text exposition format"
                 }
               }
             }

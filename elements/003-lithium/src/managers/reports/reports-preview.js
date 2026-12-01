@@ -202,10 +202,24 @@ export const reportPreviewMethods = {
       this.runPreview();
     };
     this.elements.previewBtn.addEventListener('click', this._onPreviewRun);
+    this._onPreviewZoomKey = (event) => {
+      if (event.key !== 'Control') return;
+      const page = this.container?.querySelector('#reports-page-html');
+      page?.classList.toggle('reports-preview-zooming', event.type === 'keydown');
+    };
+    this._onPreviewZoomBlur = () => {
+      this.container?.querySelector('#reports-page-html')?.classList.remove('reports-preview-zooming');
+    };
+    document.addEventListener('keydown', this._onPreviewZoomKey);
+    document.addEventListener('keyup', this._onPreviewZoomKey);
+    window.addEventListener('blur', this._onPreviewZoomBlur);
   },
 
   _unbindPreview() {
     this.elements.previewBtn?.removeEventListener('click', this._onPreviewRun);
+    document.removeEventListener('keydown', this._onPreviewZoomKey);
+    document.removeEventListener('keyup', this._onPreviewZoomKey);
+    window.removeEventListener('blur', this._onPreviewZoomBlur);
   },
 
   _sizePreviewFrame(html) {

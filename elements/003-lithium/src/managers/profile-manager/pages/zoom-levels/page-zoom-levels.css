@@ -1,0 +1,34 @@
+.zoom-levels-note {
+  color: var(--text-muted);
+  margin: 0 0 var(--space-lg) 0;
+}
+
+.zoom-levels-group {
+  margin: var(--space-lg) 0 var(--space-sm) 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.zoom-levels-row {
+  display: grid;
+  grid-template-columns: 12rem minmax(8rem, 1fr) 4rem;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.zoom-levels-slider {
+  width: 100%;
+  accent-color: var(--accent-primary);
+}
+
+.zoom-levels-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.zoom-levels-wheel {
+  margin-top: var(--space-lg);
+}

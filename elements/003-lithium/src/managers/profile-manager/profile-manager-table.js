@@ -10,6 +10,7 @@ import { log, Subsystems, Status } from '../../core/log.js';
 import { processIcons } from '../../core/icons.js';
 import { normalizeIconHtml } from '../../core/icons.js';
 import { closeAllPopups } from '../../core/manager-ui.js';
+import { ZOOM_LEVELS_PAGE, ensureZoomLevelsSection } from '../../core/region-zoom.js';
 
 export class ProfileManagerTable {
   constructor(profileManager) {
@@ -220,7 +221,7 @@ export class ProfileManagerTable {
    * Transform sections from Lookup 60, merging with Main Menu data for manager entries
    */
   transformSections(sections) {
-    return sections.map((section, position) => {
+    return ensureZoomLevelsSection(sections.map((section, position) => {
       const index = section[3] ?? (position + 1);
       const isInternal = index < 0;
       const sectionIcon = normalizeIconHtml(section[1], '<fa fa-cube></fa>');
@@ -251,7 +252,7 @@ export class ProfileManagerTable {
         search: searchString,
         status_a1: 1,
       };
-    });
+    }));
   }
 
   /**
@@ -276,6 +277,7 @@ export class ProfileManagerTable {
       { key_idx: 15, section: 'Application', icon: '<fa fa-signs-post></fa>', label: 'Tours', index: -15, search: '', status_a1: 1 },
       { key_idx: 16, section: 'Application', icon: '<fa fa-graduation-cap></fa>', label: 'Training', index: -16, search: '', status_a1: 1 },
       { key_idx: 17, section: 'Security', icon: '<fa fa-receipt></fa>', label: 'Login History', index: -17, search: '', status_a1: 1 },
+      { key_idx: 18, ...ZOOM_LEVELS_PAGE, status_a1: 1 },
     ];
 
     // Add manager entries from menu data, using group names from Main Menu

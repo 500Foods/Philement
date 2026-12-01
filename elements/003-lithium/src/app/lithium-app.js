@@ -9,6 +9,7 @@ import { fetchLookups, init as initLookups } from '../shared/lookups.js';
 import { init as initIcons, preloadIconsFromConfig } from '../core/icons.js';
 import { initTooltips } from '../core/tooltip-api.js';
 import { log, logAuth, logGroup, logStartup, Subsystems, Status, getSessionId } from '../core/log.js';
+import { beginRegionZoomSession } from '../core/region-zoom.js';
 import { AuthManager } from './auth-manager.js';
 import { ManagerLoader } from './manager-loader.js';
 
@@ -278,6 +279,7 @@ export class LithiumApp {
     // Login success handler - proceed to main manager after successful login
     eventBus.on(Events.AUTH_LOGIN, async (event) => {
       const data = event.detail;
+      beginRegionZoomSession();
       logAuth(Status.INFO, `Login successful for user ${data.username}, proceeding to main manager`);
       // Set user info on auth manager
       this.auth.user = {

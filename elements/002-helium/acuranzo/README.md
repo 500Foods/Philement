@@ -476,4 +476,5 @@ The 500 Courses migrations now live in [`/elements/002-helium/courses/`](/elemen
 | [1516](/elements/002-helium/acuranzo/migrations/acuranzo_1516.lua) | scripts | 1.0.0 | 2026-11-09 | 4 | ✗ | Reports.Render.Paging (Reporting) |
 | [1517](/elements/002-helium/acuranzo/migrations/acuranzo_1517.lua) | scripts | 1.0.0 | 2026-11-09 | 4 | ✗ | Reports.Render.Html (Reporting) |
 | [1518](/elements/002-helium/acuranzo/migrations/acuranzo_1518.lua) | scripts | 1.0.0 | 2026-11-09 | 4 | ✗ | Reports.Render.Shapes (Reporting) |
-| **443** | | | | **2675** | **443** | |
+| [1519](/elements/002-helium/acuranzo/migrations/acuranzo_1519.lua) | lookups | 1.0.0 | 2026-11-30 | 4 | ✗ | Lookup 060 key 0 Profile Sections: Zoom Levels |
+| **444** | | | | **2679** | **444** | |

@@ -6,14 +6,17 @@
  * @module tables/persistence/panel-width
  */
 
+import { getRegionZoom } from '../../core/region-zoom.js';
+import { scaledTableWidth, tableWidthCss } from '../settings/table-widths.js';
+
 /**
- * Get the width in pixels for a named mode.
+ * Get the width in pixels for a named mode at the current navigator zoom.
+ * Narrow is one group, Compact two, and so on. Auto has no pixel width.
  * @param {string} mode - 'narrow', 'compact', 'normal', 'wide', or 'auto'
  * @returns {number|null} Width in pixels, or null for 'auto'
  */
 export function getWidthForMode(mode) {
-  const widths = { narrow: 160, compact: 314, normal: 468, wide: 622 };
-  return widths[mode] || null;
+  return scaledTableWidth(mode, getRegionZoom().tableNavigators);
 }
 
 /**
@@ -41,10 +44,11 @@ export function applyPanelWidth(table, mode) {
       table.panelStateManager.saveWidth(currentWidth);
     }
   } else {
-    // Named mode
+    // Named mode. The calc follows Table Navigators zoom, so the wrap count stays put.
+    const expression = tableWidthCss(mode);
     const widthPx = getWidthForMode(mode);
-    if (widthPx) {
-      table.panel.style.width = `${widthPx}px`;
+    if (expression && widthPx) {
+      table.panel.style.width = expression;
       if (table.panelStateManager) {
         table.panelStateManager.saveWidth(widthPx);
       }

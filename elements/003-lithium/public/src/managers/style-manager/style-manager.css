@@ -43,7 +43,7 @@
   display: flex;
   flex-direction: column;
   width: var(--panel-left-w, 280px);
-  min-width: 157px;
+  min-width: calc(157px * var(--li-zoom-table-navigators, 1));
   background-color: var(--bg-secondary);
   transition: width var(--transition-delay) ease, min-width var(--transition-delay) ease;
   flex-shrink: 0;
@@ -55,7 +55,7 @@
   display: flex;
   flex-direction: column;
   width: var(--panel-middle-w, 350px);
-  min-width: 157px;
+  min-width: calc(157px * var(--li-zoom-table-navigators, 1));
   background: var(--bg-secondary);
   transition: width var(--transition-delay) ease, min-width var(--transition-delay) ease;
   flex-shrink: 0;
@@ -775,7 +775,7 @@
 @media (width <= 1024px) {
   .style-manager-container [data-panel="left"]#style-left-panel {
     width: 200px;
-    min-width: 157px;
+    min-width: calc(157px * var(--li-zoom-table-navigators, 1));
   }
 }
 

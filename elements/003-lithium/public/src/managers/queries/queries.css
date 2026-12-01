@@ -41,11 +41,11 @@
 .queries-left-panel {
   display: flex;
   flex-direction: column;
-  min-width: 157px;
+  min-width: calc(157px * var(--li-zoom-table-navigators, 1));
   background-color: var(--bg-secondary);
   transition: width var(--transition-delay) ease, min-width var(--transition-delay) ease;
   flex-shrink: 0;
-  width: 622px; /* wide by default */
+  width: var(--table-width-wide); /* wide by default */
 }
 
 /* ── Table Containers (additional styling beyond lithium-table.css) ────── */

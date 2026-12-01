@@ -7,6 +7,8 @@
  */
 
 import { processIcons } from '../../core/icons.js';
+import { getRegionZoom } from '../../core/region-zoom.js';
+import { scaledTableWidth, TABLE_POPUP_WIDTH_BASE, tableWidthCss } from '../settings/table-widths.js';
 import { saveSetting, restoreSetting } from './cm-state.js';
 
 /**
@@ -184,11 +186,7 @@ export function close(cm) {
 export function setTableWidth(cm, mode) {
   if (!cm.popup) return;
 
-  // Get width from CSS variables
-  const widthVar = `--table-popup-width-${mode}`;
-  const computedStyle = getComputedStyle(document.documentElement);
-  const width = computedStyle.getPropertyValue(widthVar).trim();
-
+  const width = tableWidthCss(mode, TABLE_POPUP_WIDTH_BASE);
   if (mode === 'auto' || !width) {
     cm.popup.style.width = '';
     cm.popup.style.maxWidth = '95vw';
@@ -197,8 +195,9 @@ export function setTableWidth(cm, mode) {
     cm.popup.style.maxWidth = '95vw';
   }
 
-  // Save the width setting
-  saveSetting(cm, 'width', parseInt(cm.popup.style.width, 10) || 500);
+  const zoom = getRegionZoom().tableNavigators;
+  const px = scaledTableWidth(mode, zoom, TABLE_POPUP_WIDTH_BASE);
+  saveSetting(cm, 'width', px || parseInt(cm.popup.style.width, 10) || 500);
 
   // Redraw the table to fit new dimensions
   if (cm.columnTable?.table) {

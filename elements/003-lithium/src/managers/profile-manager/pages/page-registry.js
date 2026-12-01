@@ -28,6 +28,7 @@ import AnnotationsPage from './annotations/page-annotations.js';
 
 import TrainingPage from './training/page-training.js';
 import LoginHistoryPage from './login-history/page-login-history.js';
+import ZoomLevelsPage from './zoom-levels/page-zoom-levels.js';
 
 // Import placeholder and manager pages
 import PlaceholderPage from './page-placeholder.js';
@@ -55,6 +56,7 @@ const INTERNAL_PAGE_MAP = {
   '-14': AnnotationsPage,
   '-16': TrainingPage,
   '-17': LoginHistoryPage,
+  '-18': ZoomLevelsPage,
 };
 
 /**
@@ -283,6 +285,7 @@ export class SettingsPageRegistry {
       '-14': 'annotations',
       '-16': 'training',
       '-17': 'login-history',
+      '-18': 'zoom-levels',
     };
     return indexToNameMap[index] || null;
   }

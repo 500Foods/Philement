@@ -13,6 +13,13 @@
   height: auto !important;
 }
 
+/* Tabulator sizes this from getBoundingClientRect, which already includes
+   the table zoom, then writes that number back as a CSS height inside the
+   zoomed table. The header was growing by the zoom a second time. */
+.lithium-table-container .tabulator-header .tabulator-headers {
+  height: auto !important;
+}
+
 .lithium-table-container.lithium-filters-visible .tabulator-header .tabulator-col {
   min-height: 40px;
 }
@@ -115,7 +122,7 @@
   border: 1px solid var(--accent-alt-primary);
   background: var(--bg-secondary);
   position: relative;
-  min-width: 149px; /* Match nav block width */
+  min-width: calc(149px * var(--li-zoom-table-navigators, 1)); /* Match nav block width */
 }
 
 /* ── Navigator Control Bar ────────────────────────────────────────────────── */
@@ -308,6 +315,7 @@
 
 .lithium-nav-popup {
   position: fixed;
+  zoom: var(--li-zoom-table-navigators, 1);
   margin-bottom: 0;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);

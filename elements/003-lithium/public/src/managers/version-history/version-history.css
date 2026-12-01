@@ -19,7 +19,7 @@
 /* Override default panel widths for this manager */
 
   --panel-left-w: 350px;
-  --panel-left-min: 157px;
+  --panel-left-min: calc(157px * var(--li-zoom-table-navigators, 1));
   --panel-right-min: 300px;
 }
 

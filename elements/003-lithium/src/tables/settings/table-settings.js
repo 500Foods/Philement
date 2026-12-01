@@ -7,6 +7,7 @@
  */
 
 import { log, Subsystems, Status } from '../../core/log.js';
+import { tableWidthCss } from './table-widths.js';
 
 /**
  * Set table width mode
@@ -59,8 +60,8 @@ export function restoreTableWidth(table) {
 }
 
 /**
- * Apply width mode to panel
- * Uses CSS custom properties for width values
+ * Apply width mode to panel.
+ * Named modes use a calc that follows the Table Navigators zoom.
  * @param {Object} table - LithiumTable instance
  * @param {string} mode - Width mode
  */
@@ -73,25 +74,10 @@ function applyPanelWidth(table, mode) {
     return;
   }
 
-  // Get width from CSS variable
-  const widthVar = `--table-width-${mode}`;
-  const computedStyle = getComputedStyle(document.documentElement);
-  const width = computedStyle.getPropertyValue(widthVar).trim();
-
-  if (width) {
-    table.panel.style.width = width;
-    table.panel.style.flex = '0 0 auto';
-  } else {
-    // Fallback values if CSS vars not available
-    const fallbacks = {
-      narrow: '160px',
-      compact: '314px',
-      normal: '468px',
-      wide: '622px',
-    };
-    table.panel.style.width = fallbacks[mode] || fallbacks.compact;
-    table.panel.style.flex = '0 0 auto';
-  }
+  const width = tableWidthCss(mode);
+  if (!width) return;
+  table.panel.style.width = width;
+  table.panel.style.flex = '0 0 auto';
 }
 
 /**
