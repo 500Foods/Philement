@@ -25,6 +25,7 @@ import {
 } from './lithium-table.js';
 import { GroupIconAnimator } from './visual/group-icon-animator.js';
 import { wireTableEvents } from './events/table-events.js';
+import { installHeaderHandleFix } from './events/event-handlers.js';
 import { initColumnHeaderTooltips } from './visual/column-tooltips.js';
 import {
   getWidthForMode,
@@ -482,6 +483,7 @@ export class LithiumTableBase {
       columns: columns,
     });
 
+    installHeaderHandleFix(this.table);
     this.wireTableEvents();
 
     // Wait for tableBuilt event to ensure Tabulator is fully initialized

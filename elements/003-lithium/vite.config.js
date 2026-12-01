@@ -116,10 +116,12 @@ export default defineConfig(({ mode }) => {
       }
     },
 
-    // CSS options
-    css: {
-      // Enable CSS source maps
-      devSourcemap: true
-    }
+    // CSS source maps during dev. css.devSourcemap moved here in Vite 8.
+    dev: {
+      sourcemap: {
+        js: true,
+        css: true,
+      },
+    },
   };
 });

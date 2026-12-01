@@ -49,6 +49,18 @@ export async function handleRefresh(table) {
 }
 
 /**
+ * Length of the filter-row height animation, in milliseconds.
+ * The stylesheet owns the duration. A missing token keeps the old 330ms.
+ * @returns {number}
+ */
+function filterTransitionMs() {
+  const raw = getComputedStyle(document.documentElement)
+    .getPropertyValue('--transition-duration').trim();
+  const ms = parseInt(raw, 10);
+  return Number.isFinite(ms) && ms > 0 ? ms : 330;
+}
+
+/**
  * Handle filter button click - toggle header filters visibility.
  * @param {Object} table - LithiumTable instance
  */
@@ -62,8 +74,14 @@ export function handleFilter(table) {
 
   saveFiltersVisible(table, table.filtersVisible);
 
-  const transitionMs = parseInt(getComputedStyle(document.documentElement)
-    .getPropertyValue('--transition-duration').trim()) || 330;
+  if (table._filterCloseTimer) {
+    clearTimeout(table._filterCloseTimer);
+    table._filterCloseTimer = 0;
+  }
+  table._stopHeaderFit?.();
+  table._stopHeaderFit = null;
+
+  const transitionMs = filterTransitionMs();
 
   if (table.filtersVisible) {
     toggleHeaderFilters(table, true);
@@ -87,9 +105,15 @@ export function handleFilter(table) {
         table.container.classList.add('lithium-filters-visible');
       });
     });
+    table._stopHeaderFit = trackHeaderResizeHandles(table.container, transitionMs);
   } else {
     table.container.classList.remove('lithium-filters-visible');
-    setTimeout(() => {
+    // The filter height eases shut. The resize handle is not in that
+    // transition, so follow the column until the row has collapsed and
+    // the editor rebuild below has laid out.
+    table._stopHeaderFit = trackHeaderResizeHandles(table.container, transitionMs);
+    table._filterCloseTimer = setTimeout(() => {
+      table._filterCloseTimer = 0;
       toggleHeaderFilters(table, false);
       table.table?.clearHeaderFilter();
     }, transitionMs);
@@ -148,6 +172,91 @@ export function clearColumnInlineHeights(table) {
     col.style.removeProperty('height');
     col.style.removeProperty('min-height');
   });
+  fitHeaderResizeHandles(table.container);
+}
+
+/**
+ * Size each header resize handle to its column's layout height.
+ * Tabulator copies getBoundingClientRect into the handle, and that rect
+ * already includes the table zoom. The handle is in the header line, so
+ * the copied height becomes empty space under the title. offsetHeight is
+ * the layout height, before zoom. The headers element's own copied height
+ * is cleared first so it cannot hold the bar at the open size.
+ * @param {HTMLElement} root - Table element, or a node that contains it
+ */
+export function fitHeaderResizeHandles(root) {
+  if (!root?.querySelectorAll) return;
+  // Drop the height Tabulator wrote from getBoundingClientRect. That
+  // number already includes the table zoom, and it pins the bar open
+  // after the filter row has collapsed.
+  root.querySelectorAll('.tabulator-header .tabulator-headers').forEach((headers) => {
+    headers.style.removeProperty('height');
+  });
+  root.querySelectorAll('.tabulator-header .tabulator-col').forEach((col) => {
+    const handle = col.nextElementSibling;
+    if (!handle?.classList?.contains('tabulator-col-resize-handle')) return;
+    const height = col.offsetHeight;
+    if (height > 0) handle.style.height = `${height}px`;
+  });
+}
+
+/**
+ * Keep the header resize handles on the column height while the filter
+ * row animates. The handle sits in the header line, so the open height
+ * holds the bar up after the filter has started to collapse. Following
+ * continues briefly after the transition so the editor rebuild, which
+ * measures the zoomed rect, does not leave that gap until the next zoom.
+ * @param {HTMLElement} root - Table element, or a node that contains it
+ * @param {number} ms - Filter height transition, in milliseconds
+ * @returns {function(): void} Stop following
+ */
+export function trackHeaderResizeHandles(root, ms) {
+  if (!root?.querySelectorAll || typeof requestAnimationFrame !== 'function') {
+    return () => {};
+  }
+  let frame = 0;
+  let stopped = false;
+  const started = performance.now();
+  const limit = ms + 100;
+  const step = (now) => {
+    if (stopped) return;
+    fitHeaderResizeHandles(root);
+    if (now - started < limit) {
+      frame = requestAnimationFrame(step);
+    }
+  };
+  frame = requestAnimationFrame(step);
+  return () => {
+    stopped = true;
+    if (frame) window.cancelAnimationFrame(frame);
+  };
+}
+
+/**
+ * Keep the header resize handles at the column height after Tabulator
+ * measures them. One table is patched once.
+ * @param {object} tabulator - Tabulator instance
+ */
+export function installHeaderHandleFix(tabulator) {
+  const manager = tabulator?.columnManager;
+  if (!manager || manager._lithiumHeaderHandleFix || typeof manager.verticalAlignHeaders !== 'function') return;
+  manager._lithiumHeaderHandleFix = true;
+  const original = manager.verticalAlignHeaders.bind(manager);
+  let pendingFit = false;
+  manager.verticalAlignHeaders = function lithiumHeaderHandleFix() {
+    original();
+    fitHeaderResizeHandles(tabulator.element);
+    // The align writes the zoomed rect onto the handle before the fit
+    // above. A later pass in the same redraw can write it again. Fit
+    // once more after that pass, when the column's layout height is in.
+    if (pendingFit) return;
+    pendingFit = true;
+    requestAnimationFrame(() => {
+      pendingFit = false;
+      fitHeaderResizeHandles(tabulator.element);
+    });
+  };
+  fitHeaderResizeHandles(tabulator.element);
 }
 
 /**

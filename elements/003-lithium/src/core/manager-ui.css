@@ -1,0 +1,458 @@
+/**
+ * Manager UI Utilities Styles
+ *
+ * Styles for the common header/footer UI elements across all managers.
+ */
+
+/* ===== Header Title Button ===== */
+
+/* Title button should only be as wide as its content (icon + text) */
+.slot-title-btn {
+  flex: 0 0 auto !important;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0px;
+  overflow: visible;
+  font-size: var(--font-size-lg);
+}
+
+.slot-title-btn .slot-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  font-size: var(--icon-size-reg);
+}
+
+.slot-title-btn .slot-name {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-size-lg);
+  padding-right: 10px;
+}
+
+/* ===== Header Search Section ===== */
+
+/* Search section in header - accent-primary background with rounded input */
+.slot-header-search {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  background: var(--accent-primary);
+  z-index: 1;
+  flex: 1.5 !important;
+  min-width: 225px !important;
+  max-width: 450px; 
+}
+
+/* Flex helper for header placeholders */
+.slot-header-flex {
+  flex: 1;
+  min-width: 0;
+}
+
+.slot-header-search-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0px 2px;
+  border: none;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  font-size: var(--icon-size-reg);
+}
+
+.slot-header-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  padding: 0px var(--space-2) 0px var(--space-2);
+  border: none;                     
+  border-color: 0.5px solid var(--bg-primary);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--font-size-xs);
+  outline: none;
+  border-radius: var(--border-radius-sm);
+  transition: background-color 300ms ease, border-color 300ms ease;  
+}
+
+.slot-header-search-input:placeholder-shown {
+  border: 0.5px solid var(--accent-primary-muted);
+  background-color: var(--accent-primary);
+}
+
+.slot-header-search-input:placeholder-shown::placeholder {
+  color: var(--color-muted);
+}
+
+.slot-header-search-input:focus {
+  border-color: var(--bg-primary);
+  background-color: var(--bg-primary);
+}
+
+.slot-header-search-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0px 2px;
+  border: none;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  font-size: var(--icon-size-reg);
+}
+
+/* ===== Counter Styles ===== */
+
+.manager-ui-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  background: transparent;
+  border: none;
+  color: var(--text-primary, #e0e0ff);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  text-align: left;
+}
+
+.manager-ui-menu-item:hover {
+  background: var(--bg-hover, rgb(255 255 255 / 5%));
+}
+
+.manager-ui-menu-item:active {
+  background: var(--bg-active, rgb(255 255 255 / 10%));
+}
+                        
+.manager-ui-menu-item img,
+.manager-ui-menu-item i {
+  width: 25px;
+  height: 20px;
+  color: var(--text-secondary, #a0a0c0);
+  flex-shrink: 0;
+  filter: drop-shadow(0px 0px 1px white);
+}
+
+.manager-ui-menu-item svg {
+  width: 25px;
+  height: 20px;
+  color: var(--text-secondary, #a0a0c0);
+  flex-shrink: 0;                       
+}                                        
+
+/* ===== Counter Styles ===== */
+
+.btn-counter {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 18px;
+  height: 14px;
+  padding: 0 4px;
+  background: var(--accent-primary, #ff6b6b);
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.btn-counter:empty,
+.btn-counter[data-count="0"],
+.btn-counter[style*="display: none"] {
+  display: none !important;
+}
+
+/* ===== Button Specific Styles ===== */
+
+.manager-ui-btn {
+  position: relative;
+}
+
+/* ===== Manager Footer Icons (common layout) ===== */
+
+/* Placeholder button - fills space between left buttons and right fixed buttons */
+/* Used in: header, footer, toolbar */
+.slot-header-placeholder,
+.slot-footer-placeholder,
+.queries-toolbar-placeholder,
+.lookups-toolbar-placeholder {
+  flex: 1;
+  min-width: 16px;
+  border: none;
+  background: var(--accent-primary);
+  cursor: default;
+}
+
+/* Reports select dropdown */
+.manager-footer-reports-select {
+  padding: 4px 8px;
+  background: var(--accent-primary);
+  border: none;
+  color: var(--text-primary, #e0e0ff);
+  cursor: pointer;
+  min-width: 100px;
+  z-index: 1;
+}
+
+.manager-footer-reports-select:focus {
+  outline: none;
+}
+
+/* ===== Footer Save/Cancel Buttons ===== */
+
+/* Save button in the footer (appears when a record is being edited) */
+.manager-footer-save-btn {
+  background: var(--accent-disabled);
+  color: var(--text-disabled);
+  cursor: not-allowed;
+  transition: background var(--transition-duration, 350ms) ease,
+              color var(--transition-duration, 350ms) ease,
+              cursor 0s var(--transition-duration, 350ms);
+}
+
+/* When enabled (dirty record), show green theme */
+.manager-footer-save-btn:not(:disabled) {
+  background: var(--accent-success, #22c55e);
+  color: white;
+  cursor: pointer;
+}
+
+.manager-footer-save-btn:not(:disabled):hover {
+  background: var(--accent-success-hover, #4CAF50);
+}
+
+.manager-footer-save-btn:disabled {
+  background: var(--accent-disabled);
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+/* Cancel button in the footer (appears when a record is being edited) */
+.manager-footer-cancel-btn {
+  background: var(--accent-disabled);
+  color: var(--text-disabled);
+  cursor: not-allowed;
+  transition: background var(--transition-duration, 350ms) ease,
+              color var(--transition-duration, 350ms) ease,
+              cursor 0s var(--transition-duration, 350ms);
+}
+
+/* When enabled (dirty record), show red theme */
+.manager-footer-cancel-btn:not(:disabled) {
+  background: var(--accent-danger, #ef4444);
+  color: white;
+  cursor: pointer;
+}
+
+.manager-footer-cancel-btn:not(:disabled):hover {
+  background: var(--accent-danger-hover, #E53935);
+}
+
+.manager-footer-cancel-btn:disabled {
+  background: var(--accent-disabled);
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+/* Dummy button (spacer, same size as other footer buttons) */
+.manager-footer-dummy-btn {
+  min-width: 60px;
+  background: var(--accent-primary);
+  border: none;
+  cursor: default;
+  display: none;
+}
+
+/* ===== Font Popup (shared) ===== */
+
+.manager-font-popup {
+  /* Position is set dynamically via JS to use fixed positioning */
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  padding: 12px;
+  width: 280px;
+  min-width: 280px;
+  max-width: 280px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
+  z-index: 10001;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-8px) scale(0.5);
+  transform-origin: top right;
+  transition: opacity var(--transition-fast), visibility var(--transition-fast), transform var(--transition-fast);
+  box-sizing: border-box;
+}
+
+.manager-font-popup.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+
+.manager-font-popup-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.manager-font-popup-row:last-child {
+  margin-bottom: 0;
+}
+
+.manager-font-popup-label {
+  width: 60px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.manager-font-popup-select,
+.manager-font-popup-input {
+  flex: 1;
+  padding: 6px 8px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+}
+
+.manager-font-popup-select:focus,
+.manager-font-popup-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+}
+
+.manager-font-popup-styles {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+}
+
+.manager-font-popup-style-btn {
+  flex: 1;
+  padding: 6px 8px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  transition: all 0.2s ease;
+}
+
+.manager-font-popup-style-btn:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.manager-font-popup-style-btn.active {
+  background: var(--accent-primary);
+  color: white;
+  border-color: var(--accent-primary);
+}
+
+/* ===== Font Popup Preview ===== */
+
+.manager-font-popup-preview {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  overflow: hidden;
+}
+
+.manager-font-popup-preview-text {
+  display: block;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  color: var(--text-primary);
+  line-height: 1.5;
+  transition: font-size 0.15s ease, font-family 0.15s ease, font-weight 0.15s ease;
+}
+
+.manager-font-popup-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+
+.manager-font-popup-action-btn {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.manager-font-popup-save-btn {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: white;
+}
+
+.manager-font-popup-save-btn:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.manager-font-popup-cancel-btn {
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+}
+
+.manager-font-popup-cancel-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--accent-primary);
+}
+
+.manager-font-popup-reset-btn {
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+}
+
+.manager-font-popup-reset-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--accent-primary);
+}
+
+/* ===== Responsive Adjustments ===== */
+/* See popup.css for responsive popup styles */
+
+/* ===== Footer Export Popup (Shared) ===== */
+/* See popup.css for .manager-footer-export-popup styles */
+
+/* ===== Footer Popup Animation (rising up) ===== */
+
+.manager-footer-popup {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px) scale(0.5);
+  transform-origin: top right;
+  transition: opacity var(--transition-duration), visibility var(--transition-duration), transform var(--transition-duration);
+}
+
+.manager-footer-popup.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}

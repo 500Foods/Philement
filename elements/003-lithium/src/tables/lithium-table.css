@@ -11,17 +11,32 @@
 
 .lithium-table-container .tabulator-header .tabulator-col {
   height: auto !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  vertical-align: top;
 }
 
-/* Tabulator sizes this from getBoundingClientRect, which already includes
-   the table zoom, then writes that number back as a CSS height inside the
-   zoomed table. The header was growing by the zoom a second time. */
+/* Tabulator measures the header with getBoundingClientRect, which already
+   includes the table zoom, then writes that number back as a CSS height.
+   height:auto stops the second scale. The headers element is an inline-block,
+   so the header's own line box was leaving a gap under it that grew with
+   zoom. line-height:0 on the header removes that gap. The title keeps its
+   own line-height. A layered min-height beats an unlayered one, so the
+   22px and 48px floors are cleared in the vendor-fixes layer below. */
+.lithium-table-container .tabulator-header,
+.lithium-table-container .tabulator-header .tabulator-header-contents,
+.lithium-table-container .tabulator-header .tabulator-headers {
+  line-height: 0;
+}
+
 .lithium-table-container .tabulator-header .tabulator-headers {
   height: auto !important;
+  vertical-align: top;
 }
 
-.lithium-table-container.lithium-filters-visible .tabulator-header .tabulator-col {
-  min-height: 40px;
+.lithium-table-container .tabulator-header .tabulator-col .tabulator-col-content {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
 }
 
 @layer managers {
@@ -315,7 +330,6 @@
 
 .lithium-nav-popup {
   position: fixed;
-  zoom: var(--li-zoom-table-navigators, 1);
   margin-bottom: 0;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
@@ -327,8 +341,9 @@
   overflow: hidden;
   opacity: 0;
   visibility: hidden;
-  /* Footer-riseup style animation: expand from bottom-right (rises up and left) */
-  transform: scale(0.5);
+  /* Same rise-up as before, multiplied by the navigator zoom.
+     CSS zoom on this element hid the menu: it fights the transform. */
+  transform: scale(calc(0.5 * var(--li-zoom-table-navigators, 1)));
   transform-origin: bottom right;
   transition: opacity var(--transition-fast), visibility var(--transition-fast), transform var(--transition-fast);
 }
@@ -336,7 +351,7 @@
 .lithium-nav-popup.visible {
   opacity: 1;
   visibility: visible;
-  transform: scale(1);
+  transform: scale(var(--li-zoom-table-navigators, 1));
 }
 
 .lithium-nav-popup-item {
@@ -437,30 +452,20 @@
   color: var(--text-primary);
   font-weight: 500;
   height: auto !important;
-  min-height: 22px !important;
+  min-height: 0 !important;
   flex-shrink: 0;
-  transition: min-height var(--transition-std);
-}
-
-.lithium-table-container.lithium-filters-visible .tabulator-header {
-  min-height: 48px !important;
 }
 
 .lithium-table-container .tabulator-header .tabulator-col {
   background: var(--accent-alt-primary);
   border-right: var(--border-standard);
-  min-height: 23px;
+  min-height: 0;
   padding: 0px 0px 0px 6px;
-  transition: min-height var(--transition-std);
 }                              
                                                                            
 div.lithium-table-container > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) {
   padding: 0px;
   border-bottom: none;
-}
-
-.lithium-table-container.lithium-filters-visible .tabulator-header .tabulator-col {
-  min-height: 48px;
 }
 
 .lithium-table-container .tabulator-header .tabulator-col:last-child {
@@ -470,12 +475,7 @@ div.lithium-table-container > div:nth-child(1) > div:nth-child(1) > div:nth-chil
 .lithium-table-container .tabulator-header .tabulator-col-content {
   padding: 1px 0px 0px;
   height: auto;
-  min-height: 23px;
-  transition: min-height var(--transition-std);
-}
-
-.lithium-table-container.lithium-filters-visible .tabulator-header .tabulator-col-content {
-  min-height: 48px;
+  min-height: 0;
 }
 
 .lithium-table-container .tabulator-header .tabulator-col-title {
@@ -706,7 +706,7 @@ div.lithium-table-container > div:nth-child(1) > div:nth-child(1) > div:nth-chil
   transition: color var(--transition-fast);
   position: absolute;
   left: 0px;
-  top: 10px;
+  top: 0;
 }
 
 .lithium-col-chooser-btn i,
@@ -807,6 +807,7 @@ div.lithium-table-container > div:nth-child(1) > div:nth-child(1) > div:nth-chil
   height: 0;
   min-height: 0;
   max-height: 0;
+  margin-top: 0;
   overflow: hidden;
   opacity: 0;
   transition: height var(--transition-std), min-height var(--transition-std), max-height var(--transition-std), opacity var(--transition-fast);
@@ -816,6 +817,7 @@ div.lithium-table-container > div:nth-child(1) > div:nth-child(1) > div:nth-chil
   height: 28px;
   min-height: 28px;
   max-height: 28px;
+  margin-top: 0;
   opacity: 1;
   padding: 0px 2px 0px 0px;
   box-sizing: border-box;
@@ -829,6 +831,7 @@ div.lithium-table-container > div:nth-child(1) > div:nth-child(1) > div:nth-chil
   border-radius: var(--border-radius-sm);
   padding: 0px 6px;
   font-size: var(--font-size-xs);
+  line-height: 20px;
   width: 100%;
   height: 22px;
   box-sizing: border-box;

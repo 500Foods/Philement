@@ -3,11 +3,38 @@
 Read this file before changing Lithium. It is the session-start map so you do
 not re-derive architecture, IDs, APIs, or known defects. Coding rules live in
 [`/docs/Li/LITHIUM-INS.md`](/docs/Li/LITHIUM-INS.md) and **win** on style
-conflicts. Open implementation, as of 2026-10-30: the report writer.
-Read Resume in
-[`/docs/Li/plans/REPORTING_PLAN.md`](/docs/Li/plans/REPORTING_PLAN.md),
-then the milestone file it names. The Sitting section there is the
-operating model. Andrew starts each phase with `cdli && grok`.
+conflicts. The **Now** section below is the current work. Andrew starts a
+sitting with `cdli && grok` and names the area (profile, reporting, or a
+parked module).
+
+## Now (2026-11-30)
+
+This week is User Profile, then Reporting. Open only the row he names.
+The long status paragraphs later in this file stop at 2026-11-01. If
+one of them says Phase 11 has not started, or that the next Acuranzo
+file is 1436, ignore it. The phase table in the reporting plan is the
+reporting status.
+
+| He names | Open first |
+| --- | --- |
+| profile, user profile, zoom | [`/docs/Li/LITHIUM-MGR-USERPROFILE.md`](/docs/Li/LITHIUM-MGR-USERPROFILE.md), then `src/managers/profile-manager/`. Utility manager 3. |
+| reporting, report writer | [`/docs/Li/plans/REPORTING_PLAN.md`](/docs/Li/plans/REPORTING_PLAN.md). Read the phase table and Resume, then the milestone file that row names. Sitting rules are in that plan. |
+| course builder, course manager, scripting | the parked notes later in this file. Open CATCHUP only when he names that work. |
+
+Reporting is past halfway on phases 0–85. The designer, HTML preview,
+aggregates, shapes, and the text review through Phase 80 are complete.
+Still open: Preview PDF (31-UI), barcode payload and SVG (53 and 54),
+and justified alignment (81). PDF text, formulas, charts, and
+subreports are not started. Do not mark an in-progress phase complete.
+Do not start the next phase until he names it.
+
+Regional zoom is in `src/core/region-zoom.js`. Zoom levels are
+browser-only (`lithium_zoom_regions`). They do not go through
+`window.lithiumSettings`.
+
+Andrew confirms Lithium UI himself. Do not start the dev server or a
+browser against the app. Do not apply a migration. Do not deploy. Do
+not commit unless he asks.
 CATCHUP
 ([`/elements/003-lithium/CATCHUP.md`](/elements/003-lithium/CATCHUP.md))
 is parked. Its Phase 19 stays in progress until he names Course
@@ -96,7 +123,7 @@ CSS pixels. Andrew approved the file split on 2026-10-30. PDF is
 the default export. Phased work follows
 [`/docs/PLANNING.md`](/docs/PLANNING.md).
 
-**Last reviewed:** 2026-11-01. Open implementation is the report writer. Phases 1–7 are complete. Phase 8 is complete (2026-10-31). Andrew accepted the rulers, the corner cycle, and the unit name. The design surface is a band stack (2026-11-01). Each band is drawn once. The first band's top ruler sits above that band's descriptor and measures the content width from 0. Each band's left ruler starts at 0. Paper height and margin guides stay off the surface. Phase 9 is complete (2026-10-31). Andrew said the view scale works pretty well. Phase 10 is complete (2026-10-31). Andrew said it works pretty well. Phase 10-UI is complete (2026-10-31). Andrew said the changes are working. The shell has the report list, Report, Editor, JSON, and Revisions pages, and the three toolbars. The wheel zooms with Ctrl or Cmd. Phase 17 is complete (2026-10-31). Andrew reported QueryRefs 165–169 applied. Phase 18 is complete (2026-10-31). Andrew said the changes are working. The list calls 165, search calls 166, open calls 167, and save calls 168. Andrew reported Delete Report applied. The list calls QueryRef 170. Category is a reports row column. The Revisions page lists saved revisions through QueryRef 171, copies one onto a new report, and reverts through QueryRef 172. acuranzo_1433.lua stores the signed-in account on insert 168. acuranzo_1428.lua through acuranzo_1435.lua are applied on Andrew's 2026-10-31 check. The next Acuranzo file is 1436. The next caller-facing QueryRef is 173. Phase 11 has not started. Phase 18's body is in [`/docs/Li/plans/reporting/02-save.md`](/docs/Li/plans/reporting/02-save.md). Sitting rules are in [`/docs/Li/plans/REPORTING_PLAN.md`](/docs/Li/plans/REPORTING_PLAN.md).
+**Last reviewed:** 2026-11-30. Current work is the Now section at the top of this file. The paragraphs above it are the parked CATCHUP record. They are not the reporting status.
 
 CATCHUP pause record (2026-10-23): CATCHUP Phase 19 in progress. Andrew applied 4097–4114 and Acuranzo 1399–1401. The receipt went out on the Hydrogen restart with a subject and no body. The working-title ledger write is still unproven. `courses_4115.lua`, `courses_4116.lua`, and `courses_4117.lua` are written and not applied. Suggested is a stage choice and clears the receipt mark. The receipt body uses the suggestion name and course title. Next file **4118**, next ref **4523**, next Acuranzo file **1402**, Lookup 059 key **16** stays free. Do not mark Phase 19 complete. Do not start Phase 20. Phases 16–18 and 5a–5d and 6 stay deferred.
 
@@ -738,7 +765,8 @@ Start: [`docs/Li/LITHIUM-TOC.md`](/docs/Li/LITHIUM-TOC.md).
 | JWT / OIDC | `LITHIUM-JWT.md`, `LITHIUM-OIDC.md`, `LITHIUM-KEYCLOAK.md` |
 | Deploy | `LITHIUM-WEB.md` |
 | Catchup (parked) | [`/elements/003-lithium/CATCHUP.md`](/elements/003-lithium/CATCHUP.md). Open it when he names Course Builder, Course Manager, or Scripting |
-| Report writer (open implementation) | [`/docs/Li/plans/REPORTING_PLAN.md`](/docs/Li/plans/REPORTING_PLAN.md). Sitting rules are in that file. Phase bodies: [`/docs/Li/plans/reporting/`](/docs/Li/plans/reporting/). Phases 0–8 complete 2026-10-31. Phase 8 closed after Andrew accepted the rulers, the corner cycle, and the unit name. The design surface is a band stack (2026-11-01). Each band is drawn once. The first band's top ruler sits above that band's descriptor and measures the content width from 0. Each band's left ruler starts at 0. Paper height and margin guides stay off the surface. Phase 9 is complete (2026-10-31). Andrew said the view scale works pretty well. Phase 10 is complete (2026-10-31). Andrew said it works pretty well. Phase 10-UI is complete (2026-10-31). Andrew said the changes are working. The shell has the report list, Report, Editor, JSON, and Revisions pages, and the three toolbars. The wheel zooms with Ctrl or Cmd. Phase 17 is complete (2026-10-31). Andrew reported QueryRefs 165–169 applied. Phase 18 is complete (2026-10-31). Andrew said the changes are working. The list calls 165, search calls 166, open calls 167, and save calls 168. Andrew reported Delete Report applied. The list calls QueryRef 170. Category is a reports row column. The Revisions page lists saved revisions through QueryRef 171, copies one onto a new report, and reverts through QueryRef 172. acuranzo_1433.lua stores the signed-in account on insert 168. acuranzo_1428.lua through acuranzo_1435.lua are applied on Andrew's 2026-10-31 check. The next Acuranzo file is 1436. The next caller-facing QueryRef is 173. Phase 11 has not started. Phase 18's body is in `02-save.md`. Contract: [`/docs/Li/LITHIUM-RPT.md`](/docs/Li/LITHIUM-RPT.md) |
+| Report writer | [`/docs/Li/plans/REPORTING_PLAN.md`](/docs/Li/plans/REPORTING_PLAN.md). The phase table is the status. Sitting rules are in that file. Phase bodies: [`/docs/Li/plans/reporting/`](/docs/Li/plans/reporting/). Contract: [`/docs/Li/LITHIUM-RPT.md`](/docs/Li/LITHIUM-RPT.md). Open it when he names reporting. |
+| User Profile | [`/docs/Li/LITHIUM-MGR-USERPROFILE.md`](/docs/Li/LITHIUM-MGR-USERPROFILE.md). Code: `src/managers/profile-manager/`. Utility manager 3. |
 | Sprint (superseded) | `docs/Li/plans/LITHIUM_SPRINT.md` |
 | Hydrogen script API | `docs/H/api/conduit/script.md` |
 | Course Builder pipeline | `/mnt/extra/Projects/500-Courses-Reception/COURSEBUILDER.md` |
@@ -747,11 +775,11 @@ Start: [`docs/Li/LITHIUM-TOC.md`](/docs/Li/LITHIUM-TOC.md).
 
 ## Session checklist
 
-1. Read Resume in
-   [`/docs/Li/plans/REPORTING_PLAN.md`](/docs/Li/plans/REPORTING_PLAN.md)
-   and follow the Sitting section. Open the milestone file Resume
-   names. Open CATCHUP only when he names Course Builder, Course
-   Manager, Scripting, or another parked phase.
+1. Read the Now section at the top of this file. Open the doc for the
+   area he named. For reporting, read the phase table and Resume in
+   [`/docs/Li/plans/REPORTING_PLAN.md`](/docs/Li/plans/REPORTING_PLAN.md),
+   then that milestone file. Open CATCHUP only when he names Course
+   Builder, Course Manager, Scripting, or another parked phase.
 2. Re-read this file’s Known defects + ID map if touching managers or HTML.
 3. One phase at a time. Do not mark a gate green without the named command
    or check actually passing.
