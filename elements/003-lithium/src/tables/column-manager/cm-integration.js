@@ -18,6 +18,11 @@ import { LithiumColumnManager } from '../lithium-column-manager.js';
 export async function toggleColumnManager(table, e, column) {
   e.stopPropagation();
 
+  // Depth 2 is the Column Manager Manager. Its own selector does not open another.
+  if (table.container?.closest?.('.col-manager-popup.depth-2')) {
+    return;
+  }
+
   if (table.columnManager) {
     closeColumnManager(table);
     return;

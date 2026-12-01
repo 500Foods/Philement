@@ -1,26 +1,98 @@
-.zoom-levels-note {
-  color: var(--text-muted);
-  margin: 0 0 var(--space-lg) 0;
+/* Match the toolbar inset. The shared settings-page padding names --space-lg,
+   which this theme does not define, so the page was flush with the panel. */
+#settings-page--18 {
+  padding: var(--space-2) var(--space-3);
+  box-sizing: border-box;
 }
 
-.zoom-levels-group {
-  margin: var(--space-lg) 0 var(--space-sm) 0;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
+.zoom-levels-note {
   color: var(--text-muted);
+  margin: 0 0 var(--space-4) 0;
+}
+
+.zoom-levels-panel {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 var(--space-3) 0;
+  border: 1px solid var(--accent-alt-primary);
+  border-radius: var(--border-radius-md);
+  overflow: hidden;
+}
+
+.zoom-levels-caption {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent-alt-primary);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+.zoom-levels-panel-body {
+  padding: 0;
 }
 
 .zoom-levels-row {
   display: grid;
-  grid-template-columns: 12rem minmax(8rem, 1fr) 4rem;
+  grid-template-columns: 12rem 400px 4rem;
   align-items: center;
-  gap: var(--space-md);
-  margin-bottom: var(--space-md);
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.zoom-levels-row:nth-child(odd) {
+  background: var(--bg-row-odd);
+}
+
+.zoom-levels-row:nth-child(even) {
+  background: var(--bg-row-even);
 }
 
 .zoom-levels-slider {
-  width: 100%;
+  width: 400px;
+  min-width: 400px;
+  max-width: 400px;
+  height: 22px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
   accent-color: var(--accent-primary);
+}
+
+.zoom-levels-slider::-webkit-slider-runnable-track {
+  height: 16px;
+  background: var(--bg-tertiary);
+  border-radius: var(--border-radius-full);
+}
+
+.zoom-levels-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -3px;
+  background: var(--accent-primary);
+  border: none;
+  border-radius: var(--border-radius-full);
+  cursor: pointer;
+}
+
+.zoom-levels-slider::-moz-range-track {
+  height: 16px;
+  background: var(--bg-tertiary);
+  border: none;
+  border-radius: var(--border-radius-full);
+}
+
+.zoom-levels-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  background: var(--accent-primary);
+  border: none;
+  border-radius: var(--border-radius-full);
+  cursor: pointer;
 }
 
 .zoom-levels-value {
@@ -29,6 +101,34 @@
   color: var(--text-primary);
 }
 
+.zoom-levels-wheel-body {
+  padding: var(--space-4);
+}
+
+/* .form-select positions its arrow with --space-md, which is not defined,
+   so the icon falls back to the left edge. Place it on the right here. */
 .zoom-levels-wheel {
-  margin-top: var(--space-lg);
+  width: auto;
+  max-width: 100%;
+  padding: var(--space-3) var(--space-6) var(--space-3) var(--space-4);
+  background-position: right var(--space-3) center;
+}
+
+.zoom-levels-actions {
+  margin-top: var(--space-5);
+}
+
+.zoom-levels-reset {
+  padding: var(--space-2) var(--space-5);
+  background: var(--accent-primary);
+  color: white;
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--border-radius-md);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.zoom-levels-reset:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }

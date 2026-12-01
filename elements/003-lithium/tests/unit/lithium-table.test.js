@@ -549,6 +549,7 @@ describe('LithiumTable', () => {
 
       // Should use default's align: 'left'
       expect(result.hozAlign).toBe('left');
+      expect(result.headerHozAlign).toBe('left');
       // Formatter is wrapped (returns function), but the default is plaintext-based
       expect(typeof result.formatter).toBe('function');
     });
@@ -627,6 +628,24 @@ describe('LithiumTable', () => {
       const result = resolveColumn('query_ref', colDef, coltypes);
 
       expect(result.cssClass).toBe('li-col-integer');
+      expect(result.headerHozAlign).toBe('right');
+    });
+
+    it('centers the header with the cell and marks the column for tight padding', () => {
+      const result = resolveColumn('visible', {
+        title: 'Vis',
+        field: 'visible',
+        coltype: 'string',
+        hozAlign: 'center',
+        visible: true,
+        sort: false,
+        filter: false,
+        editable: true,
+      }, coltypes);
+
+      expect(result.hozAlign).toBe('center');
+      expect(result.headerHozAlign).toBe('center');
+      expect(result.cssClass).toContain('li-hoz-center');
     });
 
     it('should apply minWidth from coltype', () => {

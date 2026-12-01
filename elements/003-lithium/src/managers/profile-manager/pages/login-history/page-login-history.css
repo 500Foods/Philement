@@ -1,9 +1,57 @@
-/* login-history settings page styles */
+#settings-page--17 {
+  padding: var(--space-2) var(--space-3);
+  box-sizing: border-box;
+}
+
+/* fit-content so the card follows the table. A 100% width pins the card to the page and the splitter cannot move it. */
+.lh-panel {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 var(--space-3) 0;
+  border: 1px solid var(--accent-alt-primary);
+  border-radius: var(--border-radius-md);
+  overflow: hidden;
+}
+
+.lh-caption {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent-alt-primary);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+.lh-row {
+  display: grid;
+  grid-template-columns: 12rem auto;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.lh-row:nth-child(odd) {
+  background: var(--bg-row-odd);
+}
+
+.lh-row:nth-child(even) {
+  background: var(--bg-row-even);
+}
+
+.lh-label {
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+}
+
+.lh-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
 .login-history-table-container {
   min-height: 300px;
   max-height: 420px;
-  max-width: 1000px;
-  width: 100%;
   overflow: hidden;
 }
 
@@ -11,12 +59,7 @@
   height: 100% !important;
 }
 
-.login-history-navigator {
-  flex-shrink: 0;
-  max-width: 1010px;
-}
-
 .login-history-empty {
-  padding: 8px;
-  opacity: 0.7;
+  padding: var(--space-3) var(--space-4);
+  color: var(--text-muted);
 }

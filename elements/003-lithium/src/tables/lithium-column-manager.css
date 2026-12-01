@@ -162,69 +162,82 @@
   text-transform: uppercase;
   letter-spacing: 0.5px;
   white-space: nowrap;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* ── Mode Toggle (Manual/Auto) ──────────────────────────────────────────────── */
+/* ── Header tools (Use Defaults, Summaries) ────────────────────────────────── */
 
-.col-manager-mode-toggle {
+.col-manager-header-tools {
   display: flex;
   align-items: center;
-  gap: 1px;
-  background: rgb(30 58 95 / 30%);
-  border-radius: 4px;
-  overflow: hidden;
+  gap: 8px;
+  min-width: 0;
   margin: 0 8px;
 }
 
-.col-manager-mode-btn {
+.col-manager-defaults-btn {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 10px;
-  background: transparent;
+  padding: 4px 8px;
+  background: rgb(30 58 95 / 30%);
   border: none;
-  color: #6b8cb8;
+  border-radius: 4px;
+  color: #a0c4e8;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
   white-space: nowrap;
 }
 
-.col-manager-mode-btn:hover {
-  background: rgb(74 144 217 / 15%);
-  color: #a0c4e8;
-}
-
-.col-manager-mode-btn.active {
+.col-manager-defaults-btn:hover {
   background: rgb(74 144 217 / 30%);
-  color: #a0c4e8;
-  font-weight: 600;
 }
 
-.col-manager-mode-btn svg,
-.col-manager-mode-btn i {
+.col-manager-defaults-btn svg,
+.col-manager-defaults-btn i {
   font-size: 11px;
 }
 
-/* Depth-2 mode toggle colors */
-.col-manager-popup.depth-2 .col-manager-mode-toggle {
+.col-manager-summaries {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #7ba3c9;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.col-manager-summaries-select {
+  background: rgb(10 22 40 / 80%);
+  color: #a0c4e8;
+  border: 1px solid #1e3a5f;
+  border-radius: 4px;
+  font-size: 11px;
+  padding: 3px 4px;
+  cursor: pointer;
+}
+
+.col-manager-popup.depth-2 .col-manager-defaults-btn {
   background: rgb(95 30 30 / 30%);
-}
-
-.col-manager-popup.depth-2 .col-manager-mode-btn {
-  color: #b86b6b;
-}
-
-.col-manager-popup.depth-2 .col-manager-mode-btn:hover {
-  background: rgb(232 160 160 / 10%);
   color: #e8a0a0;
 }
 
-.col-manager-popup.depth-2 .col-manager-mode-btn.active {
+.col-manager-popup.depth-2 .col-manager-defaults-btn:hover {
   background: rgb(232 160 160 / 20%);
+}
+
+.col-manager-popup.depth-2 .col-manager-summaries {
+  color: #c97b7b;
+}
+
+.col-manager-popup.depth-2 .col-manager-summaries-select {
+  background: rgb(40 10 10 / 80%);
   color: #e8a0a0;
+  border-color: #5f1e1e;
 }
 
 /* ── Header Actions (save/cancel/close button group) ───────────────────────── */
@@ -655,6 +668,134 @@
   background: #2a5a8c;
 }
 
+/* Header columns share one height so the selector's right border
+   reaches the bottom of the header, same as the other columns. */
+.col-manager-popup .tabulator-header .tabulator-headers {
+  display: flex;
+  align-items: stretch;
+}
+
+.col-manager-popup .tabulator-header .tabulator-col {
+  flex: 0 0 auto;
+}
+
+.col-manager-popup .tabulator-header .tabulator-col[tabulator-field="_selector"] {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.col-manager-popup .tabulator-header .tabulator-col[tabulator-field="_selector"] .tabulator-col-content,
+.col-manager-popup .tabulator-header .tabulator-col[tabulator-field="_selector"] .tabulator-col-title-holder,
+.col-manager-popup .tabulator-header .tabulator-col[tabulator-field="_selector"] .tabulator-col-title {
+  height: 100%;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.col-manager-popup.depth-2 .tabulator-header .lithium-col-chooser-btn,
+.col-manager-popup.depth-2 [class$="-col-chooser-btn"] {
+  display: none !important;
+}
+
+/* Frozen columns add a bottom rule and a #888 edge. # is frozen after
+   Vis, so Tabulator paints that edge on the left of #. */
+.col-manager-popup .tabulator-header .tabulator-col.tabulator-frozen,
+.col-manager-popup .tabulator-row .tabulator-cell.tabulator-frozen {
+  border-bottom: none !important;
+}
+
+.col-manager-popup .tabulator-header .tabulator-frozen.tabulator-frozen-left,
+.col-manager-popup .tabulator-row .tabulator-cell.tabulator-frozen.tabulator-frozen-left {
+  border-right: 1px solid var(--bg-row-border) !important;
+}
+
+.col-manager-popup .tabulator-header .tabulator-frozen.tabulator-frozen-right,
+.col-manager-popup .tabulator-row .tabulator-cell.tabulator-frozen.tabulator-frozen-right {
+  border-left: none !important;
+}
+
+/* The shared cell padding leaves about 4px for a glyph in this 16px column. */
+.col-manager-popup .tabulator-cell[tabulator-field="drag_handle"] {
+  padding-left: 0;
+  padding-right: 0;
+  text-align: center;
+}
+
+.col-manager-popup .tabulator-cell[tabulator-field="drag_handle"] i,
+.col-manager-popup .tabulator-cell[tabulator-field="drag_handle"] svg {
+  display: inline-block;
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+  max-width: none;
+  line-height: 20px;
+  vertical-align: middle;
+}
+
+/* ── Resize handles (all four corners) ─────────────────────────────────────── */
+
+.col-manager-resize-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  z-index: 20;
+  opacity: 0.21;
+  flex: none;
+}
+
+.col-manager-resize-handle:hover,
+.col-manager-popup.resizing .col-manager-resize-handle {
+  opacity: 0.3;
+}
+
+.col-manager-resize-handle-br {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, #6b8cb8 50%);
+  border-bottom-right-radius: 8px;
+}
+
+.col-manager-resize-handle-bl {
+  left: 0;
+  bottom: 0;
+  cursor: nesw-resize;
+  background: linear-gradient(225deg, transparent 50%, #6b8cb8 50%);
+  border-bottom-left-radius: 8px;
+}
+
+.col-manager-resize-handle-tr {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+  background: linear-gradient(45deg, transparent 50%, #6b8cb8 50%);
+  border-top-right-radius: 8px;
+}
+
+.col-manager-resize-handle-tl {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+  background: linear-gradient(315deg, transparent 50%, #6b8cb8 50%);
+  border-top-left-radius: 8px;
+}
+
+.col-manager-popup.depth-2 .col-manager-resize-handle-br {
+  background: linear-gradient(135deg, transparent 50%, #b86b6b 50%);
+}
+
+.col-manager-popup.depth-2 .col-manager-resize-handle-bl {
+  background: linear-gradient(225deg, transparent 50%, #b86b6b 50%);
+}
+
+.col-manager-popup.depth-2 .col-manager-resize-handle-tr {
+  background: linear-gradient(45deg, transparent 50%, #b86b6b 50%);
+}
+
+.col-manager-popup.depth-2 .col-manager-resize-handle-tl {
+  background: linear-gradient(315deg, transparent 50%, #b86b6b 50%);
+}
+
 /* ── Responsive Adjustments ────────────────────────────────────────────────── */
 
 @media (width <= 768px) {
@@ -711,8 +852,35 @@
     border-top-color: #c0d4e8;
   }
   
-  .col-manager-resize-handle::before {
-    background: linear-gradient(135deg, transparent 50%, #a0b8d0 50%);
+  .col-manager-resize-handle-br {
+    background: linear-gradient(135deg, transparent 50%, #8aa4c0 50%);
+  }
+
+  .col-manager-resize-handle-bl {
+    background: linear-gradient(225deg, transparent 50%, #8aa4c0 50%);
+  }
+
+  .col-manager-resize-handle-tr {
+    background: linear-gradient(45deg, transparent 50%, #8aa4c0 50%);
+  }
+
+  .col-manager-resize-handle-tl {
+    background: linear-gradient(315deg, transparent 50%, #8aa4c0 50%);
+  }
+
+  .col-manager-defaults-btn {
+    background: rgb(100 130 160 / 15%);
+    color: #2a5a8a;
+  }
+
+  .col-manager-summaries {
+    color: #4a6a8a;
+  }
+
+  .col-manager-summaries-select {
+    background: #fff;
+    color: #2a4a6a;
+    border-color: #c0d4e8;
   }
   
   /* Table styles for light mode */
@@ -770,23 +938,7 @@
     color: #8aa8c8;
   }
   
-  .col-manager-mode-toggle {
-    background: rgb(100 130 160 / 15%);
-  }
-  
-  .col-manager-mode-btn {
-    color: #6b88a8;
-  }
-  
-  .col-manager-mode-btn:hover {
-    background: rgb(58 122 184 / 10%);
-    color: #2a5a8a;
-  }
-  
-  .col-manager-mode-btn.active {
-    background: rgb(58 122 184 / 20%);
-    color: #2a5a8a;
-  }
+
   
   .col-manager-table-container .lithium-table-container .tabulator-cell[data-tabulator-field="order"] {
     color: #6b88a8;

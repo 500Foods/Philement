@@ -17,16 +17,32 @@ export function updateButtonState(cm) {
   const rowDirty = isRowEditing && !!cm.columnTable?.isActuallyDirty?.();
   const popupDirty = !!cm.isDirty;
 
+  const canApply = (isRowEditing && rowDirty) || popupDirty;
   if (cm.saveBtn) {
-    cm.saveBtn.disabled = isRowEditing ? !rowDirty : !popupDirty;
+    cm.saveBtn.disabled = !canApply;
     cm.saveBtn.classList.toggle('disabled', cm.saveBtn.disabled);
-    cm.saveBtn.title = isRowEditing ? 'Save Row' : 'Apply All Changes';
+    setButtonTip(cm.saveBtn, 'Apply changes to the table');
   }
   if (cm.cancelBtn) {
     cm.cancelBtn.disabled = isRowEditing ? !rowDirty : !popupDirty;
     cm.cancelBtn.classList.toggle('disabled', cm.cancelBtn.disabled);
-    cm.cancelBtn.title = isRowEditing ? 'Cancel Row Changes' : 'Discard All Changes';
+    setButtonTip(
+      cm.cancelBtn,
+      isRowEditing ? 'Cancel row edit' : 'Discard changes'
+    );
   }
+}
+
+/**
+ * Keep the native title and the floating tooltip on the same words.
+ * @param {HTMLButtonElement|null} button
+ * @param {string} text
+ */
+function setButtonTip(button, text) {
+  if (!button) return;
+  button.title = text;
+  button.dataset.tooltip = text;
+  button.dataset.tooltipOriginal = text;
 }
 
 /**
@@ -60,6 +76,9 @@ export function clearDirty(cm) {
  * @returns {boolean} True if there are pending changes
  */
 export function hasPendingChanges(cm) {
+  if (cm?._pendingSummaryMode && cm._pendingSummaryMode !== cm._summaryBaseline) {
+    return true;
+  }
   const currentRows = normalizeColumnRows(getCurrentColumnTableData(cm));
   const baselineRows = normalizeColumnRows(cm.columnData || []);
   return JSON.stringify(currentRows) !== JSON.stringify(baselineRows);

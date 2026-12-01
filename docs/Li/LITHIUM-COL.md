@@ -2,16 +2,33 @@
 
 The Column Manager provides a user interface for managing table columns at runtime. It allows users to reorder columns, toggle visibility, and edit column properties without modifying the underlying table definition.
 
+## Status (2026-12-01)
+
+Andrew parked further Column Manager edits on this date. He said it is working much better. The sections below still describe the older popup in places. Where they disagree with this note, this note wins.
+
+- There is no Manual / Automatic switch. **Use Defaults** restores the snapshot taken after `_applyDefaultTemplate`, clears the active template name, and reloads the grid. It does not delete stored templates or the panel width. A saved `auto` ordering mode is not restored. `orderingMode` stays `manual`, so the drag handle and `movableRows` stay.
+- The header **Save** applies to the parent table and leaves the popup open. The octagon cancels and leaves it open. **X** applies and closes. **Esc** closes without applying.
+- **Summaries** is a dropdown: Table, Groups, Both, None. The choice is stored on `${parent.storageKey}_summary_mode` (the User Profile menu key is `profile_options_table_summary_mode`) and is painted on Save or X. Cancel, the octagon, and Esc do not paint the parent. `none` sets `columnCalcs` to `"table"` and then calls `removeCalcs()`, because Tabulator's `false` still shows group calculations. Do not store the string `"none"` in `columnCalcs`. A column still needs a Summary value of its own. Login History has none set.
+- The same `<fa fa-ellipsis-stroke-vertical>` that opens the Column Manager opens the Column Manager Manager from inside a `.col-manager-popup`. `processIcons` converts `<fa>` only. A raw `<i>` in a header does not paint, because the header `line-height` is 0. The Column Manager Manager is the end of the chain: its selector cell is an empty span, and `.depth-2 [class$="-col-chooser-btn"]` is `display: none`. Do not add a class named `col-manager-table-container`. The live classes are `lithium-table-container` and `lithium-navigator-container`.
+- Edits made in the Column Manager Manager (width, title, alignment, visible) persist under `lithium_column_manager_layout` (`src/tables/column-manager/cm-shared-layout.js`) and are pushed onto every open `.col-manager-popup`. Depth-1 storage stays `lithium_column_manager`. Depth-2 storage stays `lithium_column_manager_manager`. An explicit width also sets `minWidth` to that width. This layout is not the Default template, and Use Defaults does not clear it. `clearSharedColumnManagerLayout` exists and is not called. Do not publish the layout from depth 1, and do not paint it onto a business table such as Login History.
+- `hozAlign: 'center'` also sets `headerHozAlign`. The column gets `li-hoz-center`, and the header, cell, and editor lose their left and right padding so a narrow centered value still fits. Left and right columns keep their padding.
+- Corner handles are 14px. Idle opacity is 0.21. Hover and `.resizing` are 0.3. The depth-2 red corner gradients stay.
+- Frozen columns stick left only while they are contiguous from the start. Vis is not frozen, so a frozen Order column sticks right. The header cell attribute is `tabulator-field`. Row reorder still reads `data-tabulator-field`. Leave that until a reorder task asks for it.
+- `lithium-table.css` is over 1000 lines and is unlayered on purpose. Do not add Column Manager rules there. Popup rules belong in `lithium-column-manager.css`.
+
+The User Profile options table has its own trap that this popup caused: applying a Default template selects the first row on the next frame and was replacing the saved profile page with Account. That restore is documented in [/docs/Li/LITHIUM-MGR-USERPROFILE.md](/docs/Li/LITHIUM-MGR-USERPROFILE.md).
+
 ## Table of Contents
 
-1. [Overview](#overview)
-2. [Stage 3: User Customization](#stage-3-user-customization)
-3. [Architecture](#architecture)
-4. [Column Manager UI](#column-manager-ui)
-5. [Export/Import Workflow](#exportimport-workflow)
-6. [Coltypes Reference](#coltypes-reference)
-7. [Implementation Details](#implementation-details)
-8. [API Reference](#api-reference)
+1. [Status (2026-12-01)](#status-2026-12-01)
+2. [Overview](#overview)
+3. [Stage 3: User Customization](#stage-3-user-customization)
+4. [Architecture](#architecture)
+5. [Column Manager UI](#column-manager-ui)
+6. [Export/Import Workflow](#exportimport-workflow)
+7. [Coltypes Reference](#coltypes-reference)
+8. [Implementation Details](#implementation-details)
+9. [API Reference](#api-reference)
 
 ## Overview
 

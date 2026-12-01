@@ -188,10 +188,8 @@ describe('LithiumColumnManager', () => {
 
       const manualDef = manager.buildColumnManagerDefinition();
       expect(manualDef.columns.order.editable).toBe(false);
-
-      manager.orderingMode = 'auto';
-      const autoDef = manager.buildColumnManagerDefinition();
-      expect(autoDef.columns.order.editable).toBe(true);
+      expect(manualDef.columns.drag_handle).toBeDefined();
+      expect(manualDef.movableRows).toBe(true);
     });
   });
 
@@ -397,6 +395,69 @@ describe('LithiumColumnManager', () => {
 
       expect(manager.getColumnGroup('email')).toBe('General');
       expect(manager.getColumnGroup('description')).toBe('General');
+    });
+  });
+
+  describe('popup header', () => {
+    it('offers Use Defaults and Summaries, and the corners start a resize', () => {
+      const manager = new LithiumColumnManager({
+        parentContainer: mockParentContainer,
+        anchorElement: mockAnchorElement,
+        parentTable: {
+          ...mockParentTable,
+          table: {
+            ...mockParentTable.table,
+            options: { columnCalcs: 'group' },
+          },
+        },
+        managerId: 'header-manager',
+      });
+
+      manager.createPopup();
+      manager.wireEventHandlers();
+
+      const popup = manager.popup;
+      expect(popup.querySelector('.col-manager-defaults-btn')?.textContent).toContain('Use Defaults');
+      expect(popup.querySelector('.col-manager-mode-btn')).toBeNull();
+      expect(popup.querySelector('.col-manager-summaries-select').value).toBe('group');
+      expect(popup.querySelectorAll('.col-manager-resize-handle')).toHaveLength(4);
+
+      const topLeft = popup.querySelector('.col-manager-resize-handle-tl');
+      topLeft.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 4, clientY: 4 }));
+      expect(manager.isResizing).toBe(true);
+      expect(manager.resizeCorner).toBe('tl');
+      manager.handleResizeEnd();
+
+      document.removeEventListener('keydown', manager.handleKeyDown);
+      popup.remove();
+    });
+
+    it('applies column changes from Save and leaves the popup open', async () => {
+      const manager = new LithiumColumnManager({
+        parentContainer: mockParentContainer,
+        anchorElement: mockAnchorElement,
+        parentTable: mockParentTable,
+        managerId: 'save-manager',
+      });
+
+      manager.createPopup();
+      manager.wireEventHandlers();
+      manager.isDirty = true;
+      manager.updateButtonState();
+
+      const apply = vi.spyOn(manager, 'applyAllChangesToParent').mockResolvedValue();
+      const close = vi.spyOn(manager, 'close');
+
+      manager.saveBtn.click();
+      await Promise.resolve();
+
+      expect(manager.saveBtn.disabled).toBe(false);
+      expect(apply).toHaveBeenCalledTimes(1);
+      expect(close).not.toHaveBeenCalled();
+      expect(manager.popup.classList.contains('visible') || manager.popup.isConnected).toBe(true);
+
+      document.removeEventListener('keydown', manager.handleKeyDown);
+      manager.popup.remove();
     });
   });
 

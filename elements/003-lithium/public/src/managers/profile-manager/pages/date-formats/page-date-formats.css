@@ -473,8 +473,6 @@
 .df-token-table-container {
   min-height: 300px;
   max-height: 300px;
-  max-width: 900px;
-  width: 100%;
   overflow: hidden;
 }
 
@@ -484,7 +482,6 @@
 
 .df-token-navigator {
   flex-shrink: 0;
-  max-width: 910px;
 }
 
 /* Flatpickr positioning fix within settings pages */

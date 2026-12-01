@@ -152,7 +152,7 @@ export function getSelectedRowData(table) {
  * @param {string|number} targetId - Row ID to select
  */
 export function autoSelectRow(table, targetId) {
-  if (!table.table) return;
+  if (!table.table || table._ignoreAutoSelect) return;
   const rows = table.table.getRows('active');
   // If no rows yet and we have a target to find, wait for rows to render
   if (rows.length === 0 && targetId == null) return;

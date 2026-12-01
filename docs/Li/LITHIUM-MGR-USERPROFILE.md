@@ -2,6 +2,76 @@
 
 This document describes the User Profile Manager — a utility manager for managing user preferences, profile settings, and account information. The manager uses a LithiumTable on the left to navigate settings sections, with a tabbed interface on the right.
 
+## Sitting notes (2026-12-01)
+
+Read this before the next User Profile batch. Andrew parked the Column Manager the same day: it is working much better, and further edits wait until he names them. The behaviors that the older column doc gets wrong are in [/docs/Li/LITHIUM-COL.md](/docs/Li/LITHIUM-COL.md). He confirms Lithium UI himself. Do not start the dev server or a browser. Do not apply a migration, deploy, or commit unless he asks.
+
+Andrew confirmed both on 2026-12-01. After a reload, User Profile opens on the page that was open before, and the Login History and Date Formats token tables show the extra left padding.
+
+### What the next sitting must not redo
+
+- The open page is `lithium_profile_selected_section` (the negative page index, as text). `handleOptionSelected` writes it. `_restoreSelectedSection` in `profile-manager-table.js` reads it on the frame after the options table loads, opens that group, selects the row, and calls `showPage`. No saved value opens Account (`-1`).
+- `loadStaticData` is called with `autoSelect: false` on purpose. Turning that back on selects through `getRows('active')` after `collapseAll`, so a row inside a collapsed group is missed and the first visible row wins.
+- A saved Default template still calls `autoSelectRow(null)` from `applyResolvedColumnDefinitions` on the next frame. `null` means the first row, which is Account, and `handleOptionSelected` then stores `-1` over the page the user had open. The options table sets `_ignoreAutoSelect` until restore finishes. `autoSelectRow` in `src/tables/data/data-loading.js` returns immediately while that flag is set. Lookups call `autoSelectRow(null)` and expect the first row, so do not change that meaning. Put the flag only on a table that selects its own rows.
+- `resolveSectionRestore` in `profile-section-restore.js` uses the rows just loaded when `table.getData()` omits the saved index. An empty table waits. It does not open Account over a saved index that has not been shown yet. Tests: `tests/unit/managers/profile-section-restore.test.js` and `tests/unit/tables/auto-select-row.test.js`.
+- Last-manager restore (`lithium_last_manager` in `main-sidebar.js`, value `utility:user-profile`) already reopens User Profile. Leave it alone. Public and global logout call `localStorage.clear()` and wipe both keys. Do not special-case the section key.
+- Do not select a profile row by passing the page index to Tabulator `selectRow`. The table's `options.index` is `"id"`. `findSectionRow` returns the row component. Select that.
+- Groups on the options table start collapsed. That is intentional.
+
+### Embedded tables (Login History and Date Formats tokens)
+
+Only two pages use this shell: `#login-history-stack` and `#df-token-stack`. Markup is `embedded-table-row` > `embedded-table-stack` > `.lithium-table-container` + `.lithium-navigator-container`, with a `.lithium-splitter` beside the stack. `attachEmbeddedTableResize` in `pages/embedded-table-resize.js` makes the stack the splitter's left panel, so one width covers the table and the navigator.
+
+The navigator's buttons were already inset (`padding: 0 var(--space-2) var(--space-2) var(--space-3)` in `lithium-table.css`). The table border was flush with the caption. The stack rule that zeroes the table's side margin lives in `@layer managers`, and unlayered `.lithium-table-container` wins over that layer, so a layered padding change does not show. `.lh-panel` is `width: fit-content` with `overflow: hidden`. A margin outside the table can be clipped. Padding inside the stack cannot. `width: 100%` on `.lh-panel` pins the card to the page and the splitter cannot move it.
+
+The inset that holds is the unlayered block at the end of `profile-manager.css`: the stack is `padding-left: var(--space-3)` and `padding-right: var(--space-2)`, the table's side margin inside the stack is 0, and the navigator's own left and right padding inside the stack is 0 so the buttons are not inset twice. The table border lines up with the navigator buttons. Do not add this to `lithium-table.css`. That file is already over 1000 lines, and the rule would hit every table.
+
+The 8px left padding on a level-0 group row (`vendor-fixes-tabulator.css`) is the gap between the group label and the table edge. It is not this card inset.
+
+Spacing tokens in `src/styles/base.css` are `--space-1` through `--space-8` (2, 4, 6, 8, 16, 24, 32, 48px). `--space-md` and `--space-lg` are not defined. `.df-token-section` and `.form-select` use `--space-md`, so that padding is ignored. Use a numbered token.
+
+A drag stores pixels on `${storageKey}_width_dragged`. The next open keeps them. A named Width choice clears the drag. Default mode is wide.
+
+### Authentication (-6)
+
+Written 2026-12-01. Andrew confirmed the same day that he could change his password. He did not test the page exhaustively. He runs `mkt`, then `mkp`, then `mku` on `password_test_password_change_reject`, `password_test_oidc_account_password_url`, `auth_service_jwt_test_jwt_renewal_issued_at`, and `database_operations_test_conduit_client_query_allowed`.
+
+The page is two cards under `#settings-page--6`: This session, and Lithium password. `canSave()` stays false, so the profile footer does not write the password into settings. The page does not call `setDirty`. Login History (-17) stays as it is. Tokens (-7) is the section below.
+
+Signed in is the original JWT `iat`, drawn with `formatLoginTime` (24-hour America/Vancouver, `PCT`). Renewal keeps that `iat`. `nbf` and `exp` still move forward (`jwt_renewal_issued_at`). Method is Password when the JWT has no `idp_provider`. Otherwise the label is the provider label from `GET /api/auth/oidc/account`, and the provider id when that label is missing. The provider row stays hidden unless this session has `idp_provider` and the response URL is `http` or `https`. The link opens `{issuer}/account/account-security/signing-in` in a new tab. The issuer is the Hydrogen OIDC RP provider. `lithium.json` has no account URL. `#settings-page--6 .auth-row[hidden] { display: none }` is required because the row is `display: grid`.
+
+Change password posts `{ current_password, new_password }` to `POST /api/auth/password`. The browser does not hash and does not send a hash. The button stays disabled until the current password is present, the new one is 8 to 128 characters, confirm matches, and the new one differs. Show and Hide flip `input.type`. Success clears the fields, toasts, and leaves this session signed in. Other sessions stay valid. A wrong current password is HTTP 400 `current_password`. HTTP 401 is only a bad or missing JWT, because `json-request.js` treats 401 as `Events.AUTH_EXPIRED`.
+
+The account id and database come from the JWT. QueryRef 12 checks the current password and `status_a16`. QueryRef 52 stores the new hash and is refused from Conduit (`conduit_client_query_allowed`). Registration and this endpoint call 52 through `execute_auth_query`. An account whose `password_hash` is null fails the same way as a wrong password. Putting a password on the account when Keycloak creates it is later work. This page does not set a first password. A password change leaves access tokens in place.
+
+### Tokens (-7)
+
+Written 2026-12-01. Andrew has not confirmed this page. The migrations are not applied. New C files are picked up on reconfigure, so this needs `mka` (the payload), then `mkt`, then `mkp`, then `mku` on `tokens_rules_test_access_token_rules` and `database_operations_test_conduit_client_query_allowed`. A one-off compile of the touched C files, and that rules test, passed outside the trial build. That does not replace his `mkt`.
+
+The page replaces the one-token stub. It lists active tokens and issues a new one. `canSave()` stays false, so the profile footer does not write the secret into settings. The page does not call `setDirty`. Button ids do not contain `save`. Login History stays as it is.
+
+A token is a named secret, `pat_<database>_<43-character body>`, shown once. The list keeps the first 5 characters of that body as the hint. The hash stored is of the whole secret. Lifetimes are 1 day (`1d`), 30 days (`30d`), and 1 year (`1y`). The name is unique per account, 1 to 64 characters, letters, digits, spaces, and `._-`, with no leading or trailing space. The page stops at 20 active tokens. The unique name is the real guard if two issues race.
+
+The checkboxes are the roles QueryRef 017 returns for this account, named with QueryRef 155. The user picks a subset. The server stores that subset, sorted, and refuses a role the account does not hold. A role string longer than 250 characters is refused so the `VARCHAR_250` column can store it. Exchange, a direct MCP bearer that starts with `pat_`, and renew keep only the overlap of that ceiling with the roles the account still holds. A role granted later is not added. An empty overlap, a revoked or expired grant, or a disabled account (`status_a16` is not 1) refuses the session. A one-hour JWT that was already issued stays until that hour ends or renew runs.
+
+`GET /api/auth/tokens` and `POST /api/auth/tokens` and `POST /api/auth/tokens/revoke` require the session JWT. `POST /api/auth/token` is how another system exchanges `{ token, tz? }` for a one-hour JWT. The profile page does not call it. A bad secret shape is HTTP 400. An unknown, expired, revoked, or empty-role secret is HTTP 401 on that route only. Wrong business input on the JWT routes stays 400, 404, or 409, because 401 signs the Lithium session out. MCP treats a `pat_` bearer as this grant when AcceptHydrogenJWT is on, and does not try it as a JWT or an OIDC token. Last use is recorded on exchange and on that MCP call, not on renew.
+
+The table is `access_tokens` in `acuranzo_1520.lua`. List is QueryRef 175 (`1521`), insert 176 (`1522`), revoke 177 (`1523`), lookup 178 (`1524`), touch 179 (`1525`), and the renew session 180 (`1526`). Conduit refuses 175 through 180 the same way it refuses 52. Apply 1520 first. These files are not applied.
+
+Copy writes the secret to the clipboard and then clears it from the page. Done clears it without copying. If the clipboard refuses, the secret stays until Done. Revoke uses `confirmDialog`. `#settings-page--7 .tok-row[hidden]` is required because a row is `display: grid`.
+
+A later mapping can refuse a conduit call by the roles on the JWT, and a query can filter rows with the account id from that JWT. This slice does not add either one. The JWT `roles` claim, and `pat_id` when the session came from a grant, are what that later map will read. Login payloads omit `pat_id`.
+
+### Pages and files the index below used to omit
+
+Lookup 060 key 0 is a list of 4-tuples `[group, icon, label, index]`. `transformSections` uses `section[3]`, and falls back to `position + 1` only when the fourth value is missing. Zoom Levels is index **-18**, under User Interface. `ensureZoomLevelsSection` still injects the row when the lookup omits it. `acuranzo_1519.lua` is applied on the test environment (Andrew, 2026-12-01). Regional zoom levels stay in `lithium_zoom_regions`. They do not go through `window.lithiumSettings`.
+
+Tours is index **-15** in the options list and in `getDefaultUserOptions`. It is not in `INTERNAL_PAGE_MAP` or the page-name map (`page-registry.js` jumps from `-14` Annotations to `-16` Training). Opening Tours does not load a page until that map grows.
+
+`profile-manager.js` is at the 1000-line cap. Split before adding. New page logic belongs in `profile-manager-table.js`, `profile-section-restore.js`, or the page folder.
+
+`npm test` has a standing set of failures that are not profile work: auth integration against `https://lithium.500courses.com`, reports overflow `"Clip"`, the reports crosshair, reports drop coordinates, and the Coloris class name in `lithium-properties-chrome`. Do not treat those as regressions from a profile edit.
+
 ---
 
 ## Overview
@@ -78,6 +148,7 @@ The Settings tab displays different content based on the `index` field of the se
 | -15 | Application | Tours | `<fa fa-signs-post></fa>` |
 | -16 | Application | Training | `<fa fa-graduation-cap></fa>` |
 | -17 | Security | Login History | `<fa fa-receipt></fa>` |
+| -18 | User Interface | Zoom Levels | injected when Lookup 060 omits it |
 
 **Manager Pages (Positive Indices = Manager IDs):**
 
@@ -93,6 +164,13 @@ No longer a stub. Read-only (`canSave()` is false). Loads on init, show and refr
 - Params: `{ INTEGER: { ACCOUNTID: claims.user_id }, STRING: { LOGINID: claims.username } }`.
 - Cards: Total Logins, Last Login, Failed Attempts, Active Sessions. Table: When (24h, America/Vancouver, `PCT`), Result, Login ID, IP, Duration (ms), App Version.
 - Query errors are logged (Subsystems.MANAGER, WARN); cards stay "-" and the table shows an empty-state message.
+- Recent Activity is an embedded LithiumTable plus navigator inside `.embedded-table-stack` (`#login-history-stack`). The card stays `width: fit-content`. The stack padding is the unlayered rule in `profile-manager.css`. See the sitting notes.
+
+### Authentication (-6)
+
+Session card and Lithium password form. `canSave()` stays false. Details and the Hydrogen commands are in the sitting notes above. Files: `pages/authentication/page-authentication.js` (172), `page-authentication.html` (35), `page-authentication.css` (111), `password-form.js` (77). Unit tests: `tests/unit/managers/authentication-page.test.js`.
+
+`POST /api/auth/password` requires a JWT. The body is `{ current_password, new_password }`. Success is `{ success: true }`. `GET /api/auth/oidc/account` returns `{ url, provider, label }`, with nulls when this session has no `idp_provider`.
 
 ---
 
@@ -107,9 +185,11 @@ src/managers/profile-manager/
 ├── profile-manager.css             # Styles
 ├── profile-manager-collection.js   # Collection tab handler (318 lines)
 ├── profile-manager-settings.js     # Settings tab orchestrator (239 lines)
-├── profile-manager-table.js        # Table management module (315 lines)
+├── profile-manager-table.js        # Options table, load, and page restore
+├── profile-section-restore.js      # Which saved page to reopen
 ├── profile-settings-service.js     # Centralized JSON storage service (594 lines)
 └── pages/                          # Settings page handlers
+    ├── embedded-table-resize.js    # One width for an embedded table and its navigator
     ├── page-registry.js            # Registry for loading handlers (446 lines)
     ├── settings-page-base.js       # Base classes for pages (301 lines)
     ├── page-placeholder.js         # Placeholder for unimplemented managers (76 lines)
@@ -118,17 +198,19 @@ src/managers/profile-manager/
     ├── page-addresses.js           # Addresses page (index -3) (38 lines)
     ├── page-email.js               # E-Mail page (index -4) (38 lines)
     ├── page-phone.js               # Phone page (index -5) (19 lines)
-    ├── page-authentication.js      # Authentication page (index -6) (19 lines)
-    ├── page-tokens.js              # Tokens page (index -7) (17 lines)
+    ├── authentication/             # Authentication (index -6): session card and password form
+    ├── tokens/                     # Tokens (index -7): issue, list, and revoke
     ├── page-language.js            # Language page (index -8) (113 lines)
     ├── page-date-formats.js        # Date Formats page (index -9) (945 lines)
     ├── page-number-formats.js      # Number Formats page (index -10) (19 lines)
     ├── page-startup.js             # Startup page (index -11) (17 lines)
-    ├── page-notifications.js       # Notifications page (index -12) (17 lines)
+    ├── photo/                      # Photo (index -12). The old tree called this Notifications.
+    ├── notifications/              # On disk. Not in INTERNAL_PAGE_MAP.
     ├── page-concierge.js           # Concierge page (index -13) (17 lines)
     ├── page-annotations.js         # Annotations page (index -14) (17 lines)
     ├── page-training.js            # Training page (index -16) (17 lines)
     ├── page-login-history.js       # Login History page (index -17), QueryRefs 159/160
+    ├── zoom-levels/                # Zoom Levels (index -18)
     ├── manager-5/                  # Manager folders use numeric naming
     │   ├── page-manager-5.html     # Crimson Manager placeholder
     │   ├── page-manager-5.css
@@ -813,6 +895,8 @@ The `SettingsTabHandler` manages:
 | Key | Content |
 |-----|---------|
 | `lithium_preferences` | User preferences JSON (managed by ProfileSettingsService) |
+| `lithium_profile_selected_section` | Page index to reopen. See the sitting notes. Not part of `lithium_preferences`. |
+| `lithium_last_manager` | Last manager. `utility:user-profile` reopens this manager. Do not use it for the page index. |
 | `lithium_themes` | Cached theme list |
 | `activeThemeId` | Current theme ID |
 | `lithium_lookups_settings` | Lookups Manager settings (legacy — migrate to service) |
@@ -1076,6 +1160,7 @@ Each table contains 3-4 built-in formats:
 - **Navigation**: Full LithiumTable navigator for browsing tokens
 - **Search/Filter**: Built-in table search and filtering
 - **Grouping**: Tokens organized by category (dates, times, timezones)
+- **Inset**: `#df-token-stack` uses the same unlayered stack padding as Login History. `.df-token-section` sets `padding: var(--space-md)`, and that token is not defined, so the section padding does nothing.
 
 ### Settings Storage Structure
 
@@ -1384,4 +1469,4 @@ When saving, write to the Settings Service **and** optionally update the legacy 
 
 ---
 
-Last updated: April 27, 2026
+Last updated: 2026-12-01

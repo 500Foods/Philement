@@ -124,6 +124,10 @@ export class LuxonTokenTable {
     this.cssPrefix = options.cssPrefix || 'luxon-tokens';
     this.storageKey = options.storageKey || 'luxon_tokens';
     this.onTokenSelected = options.onTokenSelected || (() => {});
+    this.panel = options.panel || null;
+    this.panelStateManager = options.panelStateManager || null;
+    this.preferSavedPixels = options.preferSavedPixels === true;
+    this.tableWidthMode = options.tableWidthMode || 'compact';
 
     this.table = null;
     this.updateInterval = null;
@@ -148,6 +152,10 @@ export class LuxonTokenTable {
       storageKey: this.storageKey,
       app: null,
       readonly: true,
+      panel: this.panel,
+      panelStateManager: this.panelStateManager,
+      preferSavedPixels: this.preferSavedPixels,
+      tableWidthMode: this.tableWidthMode,
       primaryKeyField: ['token'],
       localSearch: true,
       localSearchFields: ['token', 'description', 'group'],

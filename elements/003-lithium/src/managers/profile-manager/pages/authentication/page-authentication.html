@@ -1,23 +1,35 @@
 <div class="settings-page" data-page-index="-6" id="settings-page--6">
-<section class="profile-section">
-<h3 class="section-title"><fa fa-key></fa> Authentication</h3>
-<div class="profile-info-grid">
-<div class="info-item">
-<span class="info-label">Last Login</span>
-<span class="info-value" id="auth-last-login">-</span>
-</div>
-<div class="info-item">
-<span class="info-label">Login Method</span>
-<span class="info-value" id="auth-method">-</span>
-</div>
-<div class="info-item">
-<span class="info-label">2FA Status</span>
-<span class="info-value" id="auth-2fa-status">-</span>
-</div>
-<div class="info-item">
-<span class="info-label">Session Expires</span>
-<span class="info-value" id="auth-session-expiry">-</span>
+<section class="auth-panel">
+<h4 class="auth-caption">This session</h4>
+<div class="auth-body">
+<div class="auth-row"><span class="auth-label">Signed in</span><span class="auth-value" id="auth-signed-in">-</span></div>
+<div class="auth-row"><span class="auth-label">Method</span><span class="auth-value" id="auth-method">-</span></div>
+<div class="auth-row" id="auth-idp-row" hidden>
+<span class="auth-label" id="auth-idp-label">Provider</span>
+<a class="auth-link" id="auth-idp-link" target="_blank" rel="noopener noreferrer">Change password</a>
 </div>
 </div>
+</section>
+<section class="auth-panel">
+<h4 class="auth-caption">Lithium password</h4>
+<form class="auth-form" id="auth-password-form" autocomplete="on">
+<div class="auth-field">
+<label class="auth-label" for="auth-current">Current password</label>
+<input class="auth-input" id="auth-current" name="current-password" type="password" autocomplete="current-password" maxlength="128">
+<button class="auth-reveal" type="button" id="auth-current-reveal" aria-pressed="false">Show</button>
+</div>
+<div class="auth-field">
+<label class="auth-label" for="auth-new">New password</label>
+<input class="auth-input" id="auth-new" name="new-password" type="password" autocomplete="new-password" maxlength="128">
+<button class="auth-reveal" type="button" id="auth-new-reveal" aria-pressed="false">Show</button>
+</div>
+<div class="auth-field">
+<label class="auth-label" for="auth-confirm">Confirm password</label>
+<input class="auth-input" id="auth-confirm" name="confirm-password" type="password" autocomplete="new-password" maxlength="128">
+<button class="auth-reveal" type="button" id="auth-confirm-reveal" aria-pressed="false">Show</button>
+</div>
+<p class="auth-hint" id="auth-password-hint">8 to 128 characters.</p>
+<button class="auth-submit" id="auth-password-submit" type="submit" disabled>Change password</button>
+</form>
 </section>
 </div>

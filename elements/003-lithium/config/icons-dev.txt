@@ -15,7 +15,6 @@
 <fa fa-angles-left></fa>
 <fa fa-angles-right></fa>
 <fa fa-aperture></fa>
-<fa fa-arrow-down-a-z></fa>
 <fa fa-arrow-down-to-line></fa>
 <fa fa-arrow-down></fa>
 <fa fa-arrow-right-to-line></fa>

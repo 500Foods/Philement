@@ -2,6 +2,7 @@
 #include <src/mcp/mcp_auth.h>
 #include <src/mcp/mcp_stats.h>
 #include <src/api/auth/auth_service.h>
+#include <src/api/auth/tokens/tokens.h>
 #include <src/oidc/oidc_service.h>
 #include <src/api/auth/oidc_rp/oidc_rp_discovery.h>
 #include <src/api/auth/oidc_rp/oidc_rp_idtoken.h>
@@ -499,6 +500,46 @@ bool mcp_try_oidc_rp(const char *token, const MCPConfig *cfg, const AppConfig *a
     return false;
 }
 
+bool mcp_try_pat(const char *token, McpAuthResult *out) {
+    char *sub = NULL;
+    char *roles = NULL;
+    char *database = NULL;
+    int accepted;
+
+    accepted = access_token_accept(token, "", &sub, &roles, &database);
+    if (accepted < 0) {
+        free(sub);
+        free(roles);
+        free(database);
+        mcp_auth_fail(out, MCP_AUTH_REJECT_UNAVAILABLE);
+        return false;
+    }
+    if (accepted != 1) {
+        free(sub);
+        free(roles);
+        free(database);
+        mcp_auth_fail(out, MCP_AUTH_REJECT_HYDROGEN_JWT);
+        return false;
+    }
+    if (!out) {
+        free(sub);
+        free(roles);
+        free(database);
+        return false;
+    }
+    out->kind = MCP_AUTH_KIND_HYDROGEN_JWT;
+    out->sub = sub;
+    out->roles = roles;
+    out->database = database;
+    out->iss = strdup("hydrogen-auth");
+    out->accepted = out->iss != NULL;
+    if (!out->iss) {
+        mcp_auth_fail(out, MCP_AUTH_REJECT_UNAVAILABLE);
+        return false;
+    }
+    return true;
+}
+
 bool mcp_validate_bearer(const char *auth_header,
                          const char *body,
                          size_t body_len,
@@ -535,6 +576,13 @@ bool mcp_validate_bearer(const char *auth_header,
         return false;
     }
     token = auth_header + 7;
+    if (strncmp(token, "pat_", 4) == 0) {
+        if (!cfg->AcceptHydrogenJWT) {
+            mcp_auth_fail(out, MCP_AUTH_REJECT_HYDROGEN_JWT);
+            return false;
+        }
+        return mcp_try_pat(token, out);
+    }
     if (mcp_try_hydrogen(auth_header, cfg, out)) {
         return true;
     }

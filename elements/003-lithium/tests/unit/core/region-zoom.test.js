@@ -122,15 +122,15 @@ describe('region zoom store', () => {
     expect(regionZoomLabel(1.21)).toBe('121%');
   });
 
-  it('groups module levels under one heading', () => {
+  it('groups shell levels under Application and report levels under Reporting', () => {
     const blocks = zoomLevelBlocks();
     const groups = blocks.filter((block) => block.type === 'group').map((block) => block.label);
-    expect(groups).toEqual(['Reporting']);
+    expect(groups).toEqual(['Application', 'Reporting']);
     const reporting = blocks
       .filter((block) => block.type === 'level' && block.level.group === 'Reporting')
       .map((block) => block.level.key);
     expect(reporting).toEqual(['reportEditor', 'reportHtml', 'reportPdf']);
-    expect(blocks[0].type).toBe('level');
+    expect(blocks[0]).toEqual({ type: 'group', label: 'Application' });
   });
 
   it('setRegionLevel stores the snapped scale in the given storage', () => {

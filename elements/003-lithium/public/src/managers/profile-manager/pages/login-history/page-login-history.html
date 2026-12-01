@@ -1,29 +1,22 @@
 <div class="settings-page" data-page-index="-17" id="settings-page--17">
-<section class="profile-section">
-<h3 class="section-title"><fa fa-receipt></fa> Login History</h3>
-<div class="profile-info-grid">
-<div class="info-item">
-<span class="info-label">Total Logins</span>
-<span class="info-value" id="login-total">-</span>
-</div>
-<div class="info-item">
-<span class="info-label">Last Login</span>
-<span class="info-value" id="login-last">-</span>
-</div>
-<div class="info-item">
-<span class="info-label">Failed Attempts</span>
-<span class="info-value" id="login-failed">-</span>
-</div>
-<div class="info-item">
-<span class="info-label">Active Sessions</span>
-<span class="info-value" id="login-sessions">-</span>
-</div>
+<section class="lh-panel">
+<h4 class="lh-caption">Login History</h4>
+<div class="lh-body">
+<div class="lh-row"><span class="lh-label">Total Logins</span><span class="lh-value" id="login-total">-</span></div>
+<div class="lh-row"><span class="lh-label">Last Login</span><span class="lh-value" id="login-last">-</span></div>
+<div class="lh-row"><span class="lh-label">Failed Attempts</span><span class="lh-value" id="login-failed">-</span></div>
+<div class="lh-row"><span class="lh-label">Active Sessions</span><span class="lh-value" id="login-sessions">-</span></div>
 </div>
 </section>
-<section class="profile-section">
-<h3 class="section-title"><fa fa-list></fa> Recent Activity</h3>
+<section class="lh-panel">
+<h4 class="lh-caption">Recent Activity</h4>
+<div class="embedded-table-row">
+<div class="embedded-table-stack" id="login-history-stack">
 <div class="login-history-table-container lithium-table-container" id="login-history-table-container"></div>
 <div class="login-history-navigator lithium-navigator-container" id="login-history-navigator"></div>
+</div>
+<div class="lithium-splitter" id="login-history-splitter"></div>
+</div>
 <div class="login-history-empty" id="login-history-empty" hidden>No login activity recorded.</div>
 </section>
 </div>

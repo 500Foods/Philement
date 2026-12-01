@@ -37,6 +37,7 @@ export function setTableWidth(table, mode) {
 export function saveTableWidth(table, mode) {
   try {
     localStorage.setItem(`${table.storageKey}_width_mode`, mode);
+    localStorage.removeItem(`${table.storageKey}_width_dragged`);
   } catch (_e) {
     console.error(`[LithiumTable] FAILED to save width mode: ${_e?.message}`, { storageKey: table.storageKey, mode });
   }

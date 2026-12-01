@@ -10,6 +10,7 @@ import { processIcons } from '../../core/icons.js';
 import { getRegionZoom } from '../../core/region-zoom.js';
 import { scaledTableWidth, TABLE_POPUP_WIDTH_BASE, tableWidthCss } from '../settings/table-widths.js';
 import { saveSetting, restoreSetting } from './cm-state.js';
+import { currentSummaryMode, SUMMARY_MODES } from './cm-summaries.js';
 
 /**
  * Check if this is a depth-2 column manager
@@ -49,6 +50,10 @@ export function createPopup(cm) {
   // Build popup structure
   const isDepth2 = isDepth2ColumnManager(cm);
   const title = isDepth2 ? 'Column Manager Manager' : 'Column Manager';
+  const summaryMode = currentSummaryMode(cm.parentTable);
+  const summaryOptions = SUMMARY_MODES.map((choice) => (
+    `<option value="${choice.value}"${choice.value === summaryMode ? ' selected' : ''}>${choice.label}</option>`
+  )).join('');
 
   // Restore saved position (only if exists)
   const savedX = restoreSetting(cm, 'x', null);
@@ -64,19 +69,23 @@ export function createPopup(cm) {
   cm.popup.innerHTML = `
     <div class="${cm.cssPrefix}-header">
       <span class="${cm.cssPrefix}-title">${title}</span>
-      <div class="${cm.cssPrefix}-mode-toggle">
-        <button type="button" class="${cm.cssPrefix}-mode-btn${cm.orderingMode === 'manual' ? ' active' : ''}" data-mode="manual" title="Manual ordering (drag rows)">
-          <fa fa-hand></fa> Manual
+      <div class="${cm.cssPrefix}-header-tools">
+        <button type="button" class="${cm.cssPrefix}-defaults-btn" title="Remove column changes and use the default layout">
+          <fa fa-rotate-left></fa>
+          Use Defaults
         </button>
-        <button type="button" class="${cm.cssPrefix}-mode-btn${cm.orderingMode === 'auto' ? ' active' : ''}" data-mode="auto" title="Auto ordering (sort columns, edit order)">
-          <fa fa-arrow-down-a-z></fa> Auto
-        </button>
+        <label class="${cm.cssPrefix}-summaries">
+          <span class="${cm.cssPrefix}-summaries-label">Summaries</span>
+          <select class="${cm.cssPrefix}-summaries-select" aria-label="Summaries">
+            ${summaryOptions}
+          </select>
+        </label>
       </div>
       <div class="${cm.cssPrefix}-header-actions">
-        <button type="button" class="${cm.cssPrefix}-save-btn" title="Save" disabled data-tooltip='Save row edit<br><span class="li-tip-kbd">Ctrl+Enter</span>' data-shortcut-id="editsave" data-tooltip-original='Save row edit<br><span class="li-tip-kbd">Ctrl+Enter</span>'>
+        <button type="button" class="${cm.cssPrefix}-save-btn" title="Apply changes" disabled data-tooltip="Apply changes to the table" data-shortcut-id="editsave" data-tooltip-original="Apply changes to the table">
           <fa fa-square-full></fa>
         </button>
-        <button type="button" class="${cm.cssPrefix}-cancel-btn" title="Cancel" disabled data-tooltip='Cancel row edit<br><span class="li-tip-kbd">Esc</span>' data-shortcut-id="editcancel" data-tooltip-original='Cancel row edit<br><span class="li-tip-kbd">Esc</span>'>
+        <button type="button" class="${cm.cssPrefix}-cancel-btn" title="Discard changes" disabled data-tooltip="Discard changes" data-shortcut-id="editcancel" data-tooltip-original="Discard changes">
           <fa fa-octagon></fa>
         </button>
         <button type="button" class="${cm.cssPrefix}-close-btn" title="Close" data-tooltip='Close and apply changes to table'>
@@ -176,6 +185,16 @@ export function close(cm) {
   document.removeEventListener('click', cm.handleClickOutside);
 
   cm.onClose?.();
+}
+
+/**
+ * Match the Summaries control to the parent table.
+ * @param {Object} cm - ColumnManager instance
+ */
+export function syncSummarySelect(cm) {
+  const select = cm.popup?.querySelector(`.${cm.cssPrefix}-summaries-select`);
+  if (!select) return;
+  select.value = currentSummaryMode(cm.parentTable);
 }
 
 /**

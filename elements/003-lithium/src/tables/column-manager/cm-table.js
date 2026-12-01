@@ -7,11 +7,13 @@
  */
 
 import { log, Subsystems, Status } from '../../core/log.js';
+import { processIcons } from '../../core/icons.js';
 import { LithiumTable } from '../lithium-table-main.js';
 import { loadColtypes } from '../lithium-table.js';
 import { buildColumnManagerDefinition } from './cm-columns.js';
-import { handleCellEdit, handleRowReorder } from './cm-actions.js';
+import { applyAllChangesToParent, handleCellEdit, handleRowReorder } from './cm-actions.js';
 import { isDepth2ColumnManager } from './cm-ui.js';
+import { overlaySharedColumnManagerLayout } from './cm-shared-layout.js';
 import { restoreSetting } from './cm-state.js';
 
 /**
@@ -29,8 +31,7 @@ export async function initColumnTable(cm) {
 
   log(Subsystems.TABLE, Status.DEBUG, `[ColumnManager] Initializing table with ${cm.columnData.length} rows`);
 
-  // Create column definition for the column manager table
-  const columnDef = buildColumnManagerDefinition(cm);
+  const columnDef = overlaySharedColumnManagerLayout(buildColumnManagerDefinition(cm));
 
   // Check if this is a depth-2 column manager
   const isDepth2 = isDepth2ColumnManager(cm);
@@ -60,6 +61,17 @@ export async function initColumnTable(cm) {
   });
 
   await cm.columnTable.init();
+  if (isDepth2 && typeof cm.columnTable.handleSave === 'function') {
+    const saveRow = cm.columnTable.handleSave.bind(cm.columnTable);
+    cm.columnTable.handleSave = async (...args) => {
+      const dirty = cm.columnTable.isDirty;
+      await saveRow(...args);
+      if (dirty) await applyAllChangesToParent(cm);
+    };
+  }
+  if (cm.columnTable.container) {
+    processIcons(cm.columnTable.container);
+  }
 
   const previousEditModeChange = cm.columnTable.onEditModeChange;
   cm.columnTable.onEditModeChange = (...args) => {

@@ -10,6 +10,8 @@ import { getClaims, retrieveJWT } from '../../../../core/jwt.js';
 import { authQuery } from '../../../../shared/conduit.js';
 import { log, Subsystems, Status } from '../../../../core/log.js';
 import { LithiumTable } from '../../../../tables/lithium-table-main.js';
+import { PanelStateManager } from '../../../../core/panel-state-manager.js';
+import { attachEmbeddedTableResize } from '../embedded-table-resize.js';
 
 export const QUERY_LOGIN_HISTORY = 159;
 export const QUERY_LOGIN_SUMMARY = 160;
@@ -56,9 +58,9 @@ export function formatLoginDuration(ms) {
   if (!Number.isFinite(n) || n < 0) return '';
   const total = Math.floor(n);
   const zzz = String(total % 1000).padStart(3, '0');
-  let secs = Math.floor(total / 1000);
+  const secs = Math.floor(total / 1000);
   const ss = String(secs % 60).padStart(2, '0');
-  let mins = Math.floor(secs / 60);
+  const mins = Math.floor(secs / 60);
   const mm = String(mins % 60).padStart(2, '0');
   const hh = String(Math.floor(mins / 60)).padStart(2, '0');
   return `${hh}:${mm}:${ss}.${zzz}`;
@@ -87,6 +89,8 @@ export class LoginHistoryPage extends BaseSettingsPage {
     this._loading = null;
     this._table = null;
     this._rows = [];
+    this._splitter = null;
+    this._panelState = new PanelStateManager('profile_login_history');
   }
 
   async onInit() {
@@ -102,6 +106,7 @@ export class LoginHistoryPage extends BaseSettingsPage {
   async _initTable() {
     const tableContainer = this.container?.querySelector('#login-history-table-container');
     const navContainer = this.container?.querySelector('#login-history-navigator');
+    const stack = this.container?.querySelector('#login-history-stack');
     if (!tableContainer || this._table) return;
     try {
       this._table = new LithiumTable({
@@ -113,9 +118,18 @@ export class LoginHistoryPage extends BaseSettingsPage {
         storageKey: 'profile_login_history',
         app: this.app,
         readonly: true,
+        panel: stack,
+        panelStateManager: this._panelState,
+        preferSavedPixels: true,
+        tableWidthMode: 'wide',
         onRefresh: () => this.loadData(),
       });
       await this._table.init();
+      this._splitter = attachEmbeddedTableResize({
+        stack,
+        splitter: this.container.querySelector('#login-history-splitter'),
+        table: this._table,
+      });
     } catch (err) {
       log(Subsystems.MANAGER, Status.ERROR, `[LoginHistoryPage] Table init failed: ${err?.message || err}`);
       this._table = null;
@@ -191,6 +205,8 @@ export class LoginHistoryPage extends BaseSettingsPage {
   }
 
   destroy() {
+    try { this._splitter?.destroy(); } catch { /* ignore */ }
+    this._splitter = null;
     try { this._table?.destroy(); } catch { /* ignore */ }
     this._table = null;
     super.destroy();

@@ -8,7 +8,7 @@
  * Features:
  * - Anchored to the column chooser icon position
  * - Dark blue themed background for visual distinction
- * - Draggable resize handle (bottom-right corner)
+ * - Draggable resize handles on all four corners
  * - Persistence of selected row, width, height
  * - Independent instance per parent table
  *
@@ -47,7 +47,10 @@ import {
 
 import {
   applyAllChangesToParent,
+  applyWithoutClosing,
   discardAllChanges,
+  discardWithoutClosing,
+  useDefaults,
   buildPendingTemplateColumns,
   handleCellEdit,
   handleRowReorder,
@@ -62,6 +65,7 @@ import {
   close,
   setTableWidth,
 } from './column-manager/cm-ui.js';
+import { queueSummaryMode, rememberSummaryBaseline } from './column-manager/cm-summaries.js';
 
 import {
   initColumnTable,
@@ -155,11 +159,8 @@ export class LithiumColumnManager {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
 
-    // Restore ordering mode preference
-    const savedMode = restoreSetting(this, 'orderingMode', 'manual');
-    if (savedMode === 'auto' || savedMode === 'manual') {
-      this.orderingMode = savedMode;
-    }
+    // Drag the grip column to reorder. The header no longer switches modes.
+    this.orderingMode = 'manual';
 
     // Create popup
     createPopup(this);
@@ -214,37 +215,35 @@ export class LithiumColumnManager {
       void this.handleClose();
     });
 
-    // Save button - saves current row edit only
+    // Save applies the popup to the parent table and leaves the popup open
     this.saveBtn = this.popup.querySelector(`.${this.cssPrefix}-save-btn`);
-    this.saveBtn?.addEventListener('click', async () => {
-      if (this.columnTable?.isEditing) {
-        await this.columnTable.handleSave();
-        this.syncDirtyState();
-      }
+    this.saveBtn?.addEventListener('click', () => {
+      void applyWithoutClosing(this);
     });
 
-    // Cancel button - cancels row edit only
+    // Cancel drops the row edit, or every pending change, and stays open
     this.cancelBtn = this.popup.querySelector(`.${this.cssPrefix}-cancel-btn`);
-    this.cancelBtn?.addEventListener('click', async () => {
-      if (this.columnTable?.isEditing) {
-        await this.columnTable.handleCancel();
-        this.syncDirtyState();
-      }
+    this.cancelBtn?.addEventListener('click', () => {
+      void discardWithoutClosing(this);
+    });
+
+    const defaultsBtn = this.popup.querySelector(`.${this.cssPrefix}-defaults-btn`);
+    defaultsBtn?.addEventListener('click', () => {
+      void useDefaults(this);
+    });
+
+    rememberSummaryBaseline(this);
+    const summarySelect = this.popup.querySelector(`.${this.cssPrefix}-summaries-select`);
+    summarySelect?.addEventListener('mousedown', (event) => {
+      event.stopPropagation();
+    });
+    summarySelect?.addEventListener('change', () => {
+      queueSummaryMode(this, summarySelect.value);
+      syncDirtyState(this);
     });
 
     // Update button state (enabled when row is being edited)
     updateButtonState(this);
-
-    // Mode toggle buttons
-    const modeBtns = this.popup.querySelectorAll(`.${this.cssPrefix}-mode-btn`);
-    modeBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const mode = btn.dataset.mode;
-        if (mode !== this.orderingMode) {
-          setOrderingMode(this, mode);
-        }
-      });
-    });
 
     // Resize handles (four corners)
     const resizeHandleBR = this.popup.querySelector(`.${this.cssPrefix}-resize-handle-br`);

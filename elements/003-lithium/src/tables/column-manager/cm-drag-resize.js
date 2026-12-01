@@ -30,8 +30,8 @@ export function handleResizeStart(cm, e) {
   cm.popupStartLeft = rect.left;
   cm.popupStartTop = rect.top;
 
-  // Determine which corner based on event target
-  const handle = e.target;
+  // The event target may be a child of the corner. Read the handle itself.
+  const handle = e.currentTarget || e.target?.closest?.('.col-manager-resize-handle') || e.target;
   if (handle.classList.contains('col-manager-resize-handle-tl')) {
     cm.resizeCorner = 'tl';
   } else if (handle.classList.contains('col-manager-resize-handle-tr')) {
@@ -152,8 +152,8 @@ export function handleDragStart(cm, e) {
   const header = cm.popup?.querySelector(`.${cm.cssPrefix}-header`);
   if (!header || !header.contains(e.target)) return;
 
-  // Don't start drag if clicking on buttons
-  if (e.target.closest('button')) return;
+  // Don't start drag from buttons, the summaries list, or a corner handle
+  if (e.target.closest('button, select, label, .col-manager-resize-handle')) return;
 
   cm.isDragging = true;
   cm.popup.classList.add('dragging');

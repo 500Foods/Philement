@@ -362,9 +362,13 @@ export function buildSelectorColumn(table) {
     vertAlign: 'middle',
     cssClass: `${table.cssPrefix}-selector-col`,
     titleFormatter: () => {
+      const hostPopup = table.container?.closest?.('.col-manager-popup');
+      if (hostPopup?.classList.contains('depth-2')) {
+        return document.createElement('span');
+      }
       const wrapper = document.createElement('span');
       wrapper.className = `${table.cssPrefix}-col-chooser-btn`;
-      wrapper.title = 'Column Manager';
+      wrapper.title = hostPopup ? 'Column Manager Manager' : 'Column Manager';
       wrapper.innerHTML = '<fa fa-ellipsis-stroke-vertical>';
       return wrapper;
     },

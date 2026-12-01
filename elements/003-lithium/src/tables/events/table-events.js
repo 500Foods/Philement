@@ -7,6 +7,7 @@
  */
 
 import { processIcons } from '../../core/icons.js';
+import { applySummaryMode } from '../column-manager/cm-summaries.js';
 
 /**
  * Wire all Tabulator table events
@@ -175,6 +176,7 @@ export function wireTableEvents(table) {
   });
 
   table.table.on('dataLoaded', () => {
+    if (table._summaryMode) applySummaryMode(table, table._summaryMode);
     refreshScrollbars();
     setTimeout(() => {
       table.updateVisibleColumnClasses();

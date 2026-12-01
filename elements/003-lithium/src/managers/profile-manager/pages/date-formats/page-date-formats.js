@@ -36,6 +36,8 @@ import { closeAllPopups } from '../../../../core/manager-ui.js';
 import { TimezonePicker } from '../../../../shared/timezone-picker.js';
 import { FlatpickrPicker } from '../../../../shared/flatpickr-picker.js';
 import { LuxonTokenTable } from '../../../../shared/luxon-token-table.js';
+import { PanelStateManager } from '../../../../core/panel-state-manager.js';
+import { attachEmbeddedTableResize } from '../embedded-table-resize.js';
 
 const DEFAULT_SAMPLE = '2020-01-01T14:03:02';
 
@@ -390,9 +392,11 @@ export class DateFormatsPage extends BaseSettingsPage {
 
     const tableContainer = container.querySelector('#df-token-table-container');
     const navContainer = container.querySelector('#df-token-navigator');
+    const stack = container.querySelector('#df-token-stack');
     if (!tableContainer) return;
 
     const sample = this._getSampleDateTime();
+    this._tokenPanelState = new PanelStateManager('profile_luxon_tokens');
 
     this._tokenTable = new LuxonTokenTable({
       container: tableContainer,
@@ -402,10 +406,19 @@ export class DateFormatsPage extends BaseSettingsPage {
       lookupKeyIdx: 16,
       cssPrefix: 'profile-luxon-tokens',
       storageKey: 'profile_luxon_tokens',
+      panel: stack,
+      panelStateManager: this._tokenPanelState,
+      preferSavedPixels: true,
+      tableWidthMode: 'wide',
       onTokenSelected: () => closeAllPopups(),
     });
 
     await this._tokenTable.init();
+    this._tokenSplitter = attachEmbeddedTableResize({
+      stack,
+      splitter: container.querySelector('#df-token-splitter'),
+      table: this._tokenTable.table,
+    });
   }
 
   /**
@@ -929,6 +942,10 @@ export class DateFormatsPage extends BaseSettingsPage {
     if (this._flatpickrPicker) {
       this._flatpickrPicker.destroy();
       this._flatpickrPicker = null;
+    }
+    if (this._tokenSplitter) {
+      this._tokenSplitter.destroy();
+      this._tokenSplitter = null;
     }
     if (this._tokenTable) {
       this._tokenTable.destroy();

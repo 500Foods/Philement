@@ -529,6 +529,58 @@
 
 /* ── Date Formats UI ─────────────────────────────────────────────────────────── */
 
+/* Embedded Lithium Tables (Login History, Date Formats tokens).
+   The stack is the width. The table and the navigator both fill it. */
+.embedded-table-row {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
 
+.embedded-table-stack {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  width: var(--table-width-wide);
+  min-width: var(--table-width-narrow);
+  max-width: 100%;
+  min-height: 0;
+}
+
+.embedded-table-stack > .lithium-table-container {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+  flex: 1 1 auto;
+}
+
+.embedded-table-stack > .lithium-navigator-container {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
 
 } /* end @layer managers */
+
+/* Navigator buttons are inset by padding. The table's own margin loses to
+   nothing useful here: zero it and pad the stack instead, so the table
+   border lines up with those buttons. Unlayered, so this beats both the
+   layered stack rules above and .lithium-table-container. */
+.embedded-table-stack {
+  box-sizing: border-box;
+  padding-left: var(--space-3);
+  padding-right: var(--space-2);
+}
+
+.embedded-table-stack > .lithium-table-container {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.embedded-table-stack > .lithium-navigator-container {
+  padding-left: 0;
+  padding-right: 0;
+}

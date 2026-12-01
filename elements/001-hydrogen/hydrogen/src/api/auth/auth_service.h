@@ -44,6 +44,7 @@ typedef struct {
     bool enabled;              // Account enabled flag
     bool authorized;           // Account authorized flag
     char* roles;               // JSON string of user roles
+    int pat_id;                // Personal access token id, or 0 for a login session
 } account_info_t;
 
 /*
@@ -80,6 +81,7 @@ typedef struct {
     char* database;            // Database name (for routing authenticated queries)
     char* id_token;            // IdP OIDC id_token (for RP-initiated logout; only present for OIDC logins)
     char* idp_provider;          // Name of the OIDC IdP provider (e.g. "500passwords")
+    int pat_id;                // Personal access token id, or 0 when this session was a login
 } jwt_claims_t;
 
 /*

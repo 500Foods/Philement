@@ -10,8 +10,18 @@ import { log, Subsystems, Status } from '../../core/log.js';
 import {
   extractTableDefColumn,
 } from '../template/capture.js';
-import { captureParentStateAsOriginal } from './cm-data.js';
+import { loadColumnData, captureParentStateAsOriginal } from './cm-data.js';
+import { restoreDefaultLayout } from './cm-defaults.js';
 import { clearDirty, getCurrentColumnTableData } from './cm-state.js';
+import { syncSummarySelect } from './cm-ui.js';
+import {
+  clearStoredSummaryMode,
+  commitSummaryMode,
+  rememberSummaryBaseline,
+  revertSummaryChoice,
+} from './cm-summaries.js';
+import { isDepth2ColumnManager } from './cm-ui.js';
+import { honoredColumnWidth, publishColumnManagerLayout } from './cm-shared-layout.js';
 
 /**
  * Apply all pending changes to the parent table (called on save)
@@ -20,6 +30,8 @@ import { clearDirty, getCurrentColumnTableData } from './cm-state.js';
 export async function applyAllChangesToParent(cm) {
   if (!cm.parentTable?.table) return;
 
+  commitSummaryMode(cm);
+
   const templateColumns = buildPendingTemplateColumns(cm);
   if (Object.keys(templateColumns).length > 0) {
     log(Subsystems.TABLE, Status.INFO,
@@ -27,6 +39,9 @@ export async function applyAllChangesToParent(cm) {
     cm.parentTable.applyTemplateColumns(templateColumns);
     // Grouping popup reads tableDef.columns[].groupable (not Tabulator defs).
     syncGroupableToParent(cm, templateColumns);
+    if (isDepth2ColumnManager(cm)) {
+      publishColumnManagerLayout(templateColumns);
+    }
   }
 
   captureParentStateAsOriginal(cm);
@@ -37,12 +52,65 @@ export async function applyAllChangesToParent(cm) {
 }
 
 /**
+ * Commit a row edit when one is open, apply the popup to the parent, and stay open.
+ * @param {Object} cm - ColumnManager instance
+ */
+export async function applyWithoutClosing(cm) {
+  const grid = cm.columnTable;
+  if (grid?.isEditing && grid.isActuallyDirty?.()) {
+    await grid.handleSave();
+  } else if (grid?.isEditing) {
+    await grid.exitEditMode?.('cancel');
+  }
+  await cm.applyAllChangesToParent();
+}
+
+/**
+ * Cancel the open row edit, or discard every pending popup change. Stays open.
+ * @param {Object} cm - ColumnManager instance
+ */
+export async function discardWithoutClosing(cm) {
+  const grid = cm.columnTable;
+  if (grid?.isEditing) {
+    await grid.handleCancel();
+    cm.syncDirtyState();
+    return;
+  }
+  await cm.discardAllChanges();
+}
+
+/**
+ * Drop column customizations and show the layout the table loaded with.
+ * @param {Object} cm - ColumnManager instance
+ */
+export async function useDefaults(cm) {
+  if (cm.columnTable?.isEditing) {
+    await cm.columnTable.handleCancel();
+  }
+
+  const restored = restoreDefaultLayout(cm.parentTable);
+  if (restored) clearStoredSummaryMode(cm.parentTable);
+  await loadColumnData(cm);
+
+  if (cm.columnTable?.table) {
+    await cm.columnTable.table.replaceData(cm.columnData);
+  }
+
+  cm._pendingReorder = null;
+  rememberSummaryBaseline(cm);
+  clearDirty(cm);
+  syncSummarySelect(cm);
+}
+
+/**
  * Discard all pending changes (called on cancel)
  * @param {Object} cm - ColumnManager instance
  */
 export async function discardAllChanges(cm) {
+  revertSummaryChoice(cm);
   if (!cm.columnTable?.table) {
     clearDirty(cm);
+    syncSummarySelect(cm);
     return;
   }
 
@@ -53,6 +121,7 @@ export async function discardAllChanges(cm) {
 
   cm._pendingReorder = null;
   clearDirty(cm);
+  syncSummarySelect(cm);
 }
 
 
@@ -153,9 +222,9 @@ export function buildPendingTemplateColumns(cm) {
       groupable: managerRow.groupable === true || managerRow.groupable === 1,
     };
 
-    // Flatten alignment and bottomCalc directly onto patchColumn
-    if (managerRow.alignment && managerRow.alignment !== 'left') {
+    if (managerRow.alignment === 'left' || managerRow.alignment === 'center' || managerRow.alignment === 'right') {
       patchColumn.hozAlign = managerRow.alignment;
+      patchColumn.headerHozAlign = managerRow.alignment;
     }
     if (managerRow.summary && managerRow.summary !== 'none') {
       patchColumn.bottomCalc = managerRow.summary;
@@ -166,7 +235,7 @@ export function buildPendingTemplateColumns(cm) {
       ? null
       : parseInt(managerRow.width, 10);
     if (Number.isFinite(parsedWidth) && parsedWidth > 0) {
-      patchColumn.width = parsedWidth;
+      Object.assign(patchColumn, honoredColumnWidth(parsedWidth));
     }
 
     // Merge: start with base, apply patch (patch wins for overlapping properties)

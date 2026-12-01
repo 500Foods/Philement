@@ -10,6 +10,7 @@
 #include <src/hydrogen.h>
 #include <src/api/api_utils.h>
 #include <src/api/auth/auth_service.h>
+#include <src/api/auth/tokens/tokens.h>
 
 // Local includes
 #include "renew.h"
@@ -110,7 +111,25 @@ enum MHD_Result handle_post_auth_renew(
     
     log_this(SR_AUTH, "JWT token validated successfully for user_id=%d",
              LOG_LEVEL_DEBUG, 1, validation.claims->user_id);
-    
+
+    if (validation.claims->pat_id > 0) {
+        int refreshed = access_token_refresh_roles(validation.claims);
+        if (refreshed == 0) {
+            response = create_renew_error_response("Access token is no longer valid");
+            free(token);
+            free_jwt_validation_result(&validation);
+            if (request) json_decref(request);
+            return api_send_json_response(connection, response, MHD_HTTP_UNAUTHORIZED);
+        }
+        if (refreshed < 0) {
+            response = create_renew_error_response("Authentication is unavailable");
+            free(token);
+            free_jwt_validation_result(&validation);
+            if (request) json_decref(request);
+            return api_send_json_response(connection, response, MHD_HTTP_SERVICE_UNAVAILABLE);
+        }
+    }
+
     // Step 4: Generate new JWT token with updated timestamps
     char* new_token = generate_new_jwt(validation.claims);
     if (!new_token) {

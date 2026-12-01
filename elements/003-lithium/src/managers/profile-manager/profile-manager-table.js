@@ -11,6 +11,7 @@ import { processIcons } from '../../core/icons.js';
 import { normalizeIconHtml } from '../../core/icons.js';
 import { closeAllPopups } from '../../core/manager-ui.js';
 import { ZOOM_LEVELS_PAGE, ensureZoomLevelsSection } from '../../core/region-zoom.js';
+import { findSectionRow, resolveSectionRestore } from './profile-section-restore.js';
 
 export class ProfileManagerTable {
   constructor(profileManager) {
@@ -61,6 +62,10 @@ export class ProfileManagerTable {
   async loadUserOptions() {
     if (!this.pm.app?.api || !this.pm.optionsTable?.table) return;
 
+    // A saved Default template selects the first row on the next frame.
+    // That selection is Account, and it used to replace the saved page.
+    this.pm.optionsTable._ignoreAutoSelect = true;
+
     try {
       this.pm.optionsTable.showLoading();
 
@@ -101,8 +106,8 @@ export class ProfileManagerTable {
         });
       });
 
-      // Restore previously selected section after data is loaded
-      this._restoreSelectedSection();
+      // After the frame that would have selected the first row.
+      this._scheduleSectionRestore();
     } catch (error) {
       log(Subsystems.TABLE, Status.ERROR,
         `[ProfileManager] Failed to load user options: ${error.message}`);
@@ -117,76 +122,87 @@ export class ProfileManagerTable {
         });
       });
 
-      // Restore previously selected section even on error (using default options)
-      this._restoreSelectedSection();
+      this._scheduleSectionRestore();
     } finally {
       this.pm.optionsTable.hideLoading();
     }
   }
 
   /**
-   * Restore the previously selected section from localStorage
-   * If no saved state (e.g., after localStorage purge), select the first record (Account)
-   * Skips restoration if there's a pending external section selection waiting to be applied.
+   * Run restore after the post-load frame so a first-row select cannot
+   * replace the saved page.
+   * @private
+   */
+  _scheduleSectionRestore() {
+    requestAnimationFrame(() => this._restoreSelectedSection());
+  }
+
+  /**
+   * @private
+   */
+  _releaseSectionRestore() {
+    if (this.pm.optionsTable) this.pm.optionsTable._ignoreAutoSelect = false;
+  }
+
+  /**
+   * Restore the previously selected section from localStorage.
+   * No saved section opens Account. A saved section that is still loading
+   * is left alone so Account does not replace it.
    * @private
    */
   _restoreSelectedSection(attempt = 0) {
-    // Don't restore if we have a pending external section (external selection takes priority)
     if (this.pm.pendingExternalSection !== null) {
+      this._releaseSectionRestore();
       log(Subsystems.MANAGER, Status.INFO,
         `[ProfileManager] Skipping section restore, pending external section: ${this.pm.pendingExternalSection}`);
       return;
     }
 
     try {
-      const savedIndex = localStorage.getItem(this.pm._selectedSectionStorageKey);
-      log(Subsystems.MANAGER, Status.INFO,
-        `[ProfileManager] Restoring saved section: ${savedIndex ?? '(none)'}`);
-      if (savedIndex === null) {
-        log(Subsystems.MANAGER, Status.INFO,
-          '[ProfileManager] No saved section, selecting first (Account)');
-        this._selectSectionByIndex(-1); // Default to Account page
-        return;
-      }
-
-      const index = parseInt(savedIndex, 10);
-      if (isNaN(index)) {
-        log(Subsystems.MANAGER, Status.WARN,
-          `[ProfileManager] Invalid saved index "${savedIndex}", selecting first`);
-        this._selectSectionByIndex(-1);
-        return;
-      }
-
+      const savedRaw = localStorage.getItem(this.pm._selectedSectionStorageKey);
       const table = this.pm.optionsTable?.table;
-      if (!table) return;
+      const liveRows = table?.getData?.() || [];
+      const decision = resolveSectionRestore(savedRaw, liveRows, this.pm.userOptions || []);
+      log(Subsystems.MANAGER, Status.INFO,
+        `[ProfileManager] Restoring saved section: ${savedRaw ?? '(none)'} (${decision.action})`);
 
-      // Find row with matching index
-      const rows = table.getRows();
-      const tabulatorRow = rows.find(row => {
-        const data = row.getData();
-        return data && Number(data.index) === Number(index);
-      });
-
-      if (tabulatorRow) {
-        table.selectRow(tabulatorRow);
-        // Expand the group containing this row
-        const group = tabulatorRow.getGroup?.();
-        group?.show?.();
-        log(Subsystems.MANAGER, Status.INFO,
-          `[ProfileManager] Restored section: index ${index}`);
-      } else if (attempt < 10 && rows.length === 0) {
-        // Rows not rendered yet (Tabulator setData still settling) - retry
-        // instead of falling back to Account, which would overwrite the saved page.
-        setTimeout(() => this._restoreSelectedSection(attempt + 1), 50);
-      } else {
-        log(Subsystems.MANAGER, Status.WARN,
-          `[ProfileManager] Saved section index ${index} not found, selecting first`);
-        this._selectSectionByIndex(-1);
+      if (decision.action === 'wait') {
+        if (attempt < 10) {
+          setTimeout(() => this._restoreSelectedSection(attempt + 1), 50);
+          return;
+        }
+        this._releaseSectionRestore();
+        return;
       }
+
+      if (decision.action === 'default') {
+        this._releaseSectionRestore();
+        this._selectSectionByIndex(-1);
+        return;
+      }
+
+      const tabulatorRow = table ? findSectionRow(table, decision.index) : null;
+      if (!tabulatorRow) {
+        if (attempt < 10) {
+          setTimeout(() => this._restoreSelectedSection(attempt + 1), 50);
+          return;
+        }
+        this._releaseSectionRestore();
+        void this.handleOptionSelected(decision.row);
+        return;
+      }
+
+      this._releaseSectionRestore();
+      const group = tabulatorRow.getGroup?.();
+      if (group && typeof group.show === 'function') group.show();
+      table.selectRow(tabulatorRow);
+      void this.handleOptionSelected(tabulatorRow.getData?.() || decision.row);
+      log(Subsystems.MANAGER, Status.INFO,
+        `[ProfileManager] Restored section: index ${decision.index}`);
     } catch (error) {
+      this._releaseSectionRestore();
       log(Subsystems.MANAGER, Status.ERROR,
         `[ProfileManager] Failed to restore selected section: ${error.message}`);
-      this._selectSectionByIndex(-1);
     }
   }
 
@@ -198,17 +214,12 @@ export class ProfileManagerTable {
     const table = this.pm.optionsTable?.table;
     if (!table) return;
 
-    const rows = table.getRows();
-    const tabulatorRow = rows.find(row => {
-      const data = row.getData();
-      return data && Number(data.index) === Number(index);
-    });
-
+    const tabulatorRow = findSectionRow(table, index);
     if (tabulatorRow) {
-      table.selectRow(tabulatorRow);
-      // Expand the group containing this row
       const group = tabulatorRow.getGroup?.();
-      group?.show?.();
+      if (group && typeof group.show === 'function') group.show();
+      table.selectRow(tabulatorRow);
+      void this.handleOptionSelected(tabulatorRow.getData?.());
       log(Subsystems.MANAGER, Status.INFO,
         `[ProfileManager] Selected section by index: ${index}`);
     } else {

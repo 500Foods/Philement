@@ -55,6 +55,7 @@ enum MHD_Result mcp_send_unauthorized(struct MHD_Connection *connection, const M
 void mcp_auth_fail(McpAuthResult *out, McpAuthRejectReason reason);
 bool mcp_auth_copy_oidc(McpAuthResult *out, McpAuthKind kind, const OIDCTokenClaims *claims);
 bool mcp_try_hydrogen(const char *auth_header, const MCPConfig *cfg, McpAuthResult *out);
+bool mcp_try_pat(const char *token, McpAuthResult *out);
 bool mcp_try_oidc_idp(const char *token, const MCPConfig *cfg, const AppConfig *app,
                       McpAuthResult *out, McpAuthRejectReason *detail);
 bool mcp_try_one_rp(const char *token, const OIDCRPProviderConfig *provider,

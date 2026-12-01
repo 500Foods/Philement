@@ -214,8 +214,10 @@ export function resolveColumn(fieldName, colDef, coltypes, options = {}) {
     // Lithium metadata is stored separately in LithiumTable._columnMeta
     columnPri: colDef.columnPri,
 
-    // Alignment
+    // Alignment. The header follows the cell so a centered column
+    // does not keep a left-aligned title.
     hozAlign: colDef.hozAlign || merged.align || 'left',
+    headerHozAlign: colDef.headerHozAlign || colDef.hozAlign || merged.align || 'left',
     vertAlign: merged.vertAlign || 'middle',
 
     // Sorting
@@ -347,9 +349,13 @@ export function resolveColumn(fieldName, colDef, coltypes, options = {}) {
     }
   }
 
-  // CSS class
+  // CSS class. Centered columns drop horizontal padding so a short
+  // title or checkbox still fits when the column is narrow.
   if (merged.cssClass) {
     tabulatorCol.cssClass = merged.cssClass;
+  }
+  if (tabulatorCol.hozAlign === 'center') {
+    tabulatorCol.cssClass = [tabulatorCol.cssClass, 'li-hoz-center'].filter(Boolean).join(' ');
   }
 
   // Width constraints

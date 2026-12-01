@@ -36,6 +36,12 @@ DatabaseQueue* lookup_database_queue(const char* database) {
     return database_queue_manager_get_database(global_queue_manager, database);
 }
 
+bool conduit_client_query_allowed(int query_ref) {
+    if (query_ref == 52) return false;
+    if (query_ref >= 175 && query_ref <= 180) return false;
+    return true;
+}
+
 // Lookup query cache entry from database queue
 QueryCacheEntry* lookup_query_cache_entry(DatabaseQueue* db_queue, int query_ref) {
     if (!db_queue || !db_queue->query_cache) {
@@ -55,6 +61,12 @@ bool lookup_database_and_query(DatabaseQueue** db_queue, QueryCacheEntry** cache
     *db_queue = lookup_database_queue(database);
     if (!*db_queue) {
         *cache_entry = NULL; // Ensure cache_entry is NULL when database lookup fails
+        return false;
+    }
+
+    if (!conduit_client_query_allowed(query_ref)) {
+        log_this(SR_API, "Client conduit refused QueryRef %d", LOG_LEVEL_ALERT, 1, query_ref);
+        *cache_entry = NULL;
         return false;
     }
 
@@ -87,6 +99,12 @@ bool lookup_database_and_public_query(DatabaseQueue** db_queue, QueryCacheEntry*
         return false;
     }
 
+    if (!conduit_client_query_allowed(query_ref)) {
+        log_this(SR_API, "Client conduit refused QueryRef %d", LOG_LEVEL_ALERT, 1, query_ref);
+        *cache_entry = NULL;
+        return false;
+    }
+
     if (!(*db_queue)->query_cache) {
         *cache_entry = NULL;
         return false;
@@ -111,6 +129,12 @@ bool lookup_database_and_protected_query(DatabaseQueue** db_queue, QueryCacheEnt
     *db_queue = lookup_database_queue(database);
     if (!*db_queue) {
         *cache_entry = NULL; // Ensure cache_entry is NULL when database lookup fails
+        return false;
+    }
+
+    if (!conduit_client_query_allowed(query_ref)) {
+        log_this(SR_API, "Client conduit refused QueryRef %d", LOG_LEVEL_ALERT, 1, query_ref);
+        *cache_entry = NULL;
         return false;
     }
 

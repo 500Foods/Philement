@@ -148,6 +148,16 @@ char* generate_jwt_with_oidc(account_info_t* account, system_info_t* system,
                        account->roles ? account->roles : "",
                        client_ip, tz, tzoffset, database,
                        id_token, idp_provider);
+    } else if (account->pat_id > 0) {
+        ret = asprintf(&payload_json,
+                       "{\"iss\":\"hydrogen-auth\",\"sub\":\"%d\",\"aud\":\"%d\",\"exp\":%ld,\"iat\":%ld,\"nbf\":%ld,\"jti\":\"%s\",\"user_id\":%d,\"system_id\":%d,\"app_id\":%d,\"username\":\"%s\",\"email\":\"%s\",\"roles\":\"%s\",\"ip\":\"%s\",\"tz\":\"%s\",\"tzoffset\":%d,\"database\":\"%s\",\"pat_id\":%d}",
+                       account->id, system->app_id, exp, now, now, jti,
+                       account->id, system->system_id, system->app_id,
+                       account->username ? account->username : "",
+                       account->email ? account->email : "",
+                       account->roles ? account->roles : "",
+                       client_ip, tz, tzoffset, database,
+                       account->pat_id);
     } else {
         ret = asprintf(&payload_json,
                        "{\"iss\":\"hydrogen-auth\",\"sub\":\"%d\",\"aud\":\"%d\",\"exp\":%ld,\"iat\":%ld,\"nbf\":%ld,\"jti\":\"%s\",\"user_id\":%d,\"system_id\":%d,\"app_id\":%d,\"username\":\"%s\",\"email\":\"%s\",\"roles\":\"%s\",\"ip\":\"%s\",\"tz\":\"%s\",\"tzoffset\":%d,\"database\":\"%s\"}",
@@ -549,6 +559,10 @@ jwt_validation_result_t validate_jwt(const char* token, const char* database) {
         result.claims->idp_provider = strdup(json_string_value(idp_provider_json));
     }
 
+    json_t* pat_id_json = json_object_get(payload_json, "pat_id");
+    result.claims->pat_id = (pat_id_json && json_is_integer(pat_id_json)) ?
+                            (int)json_integer_value(pat_id_json) : 0;
+
     json_decref(payload_json);
     free(token_copy);
 
@@ -561,8 +575,15 @@ jwt_validation_result_t validate_jwt(const char* token, const char* database) {
 }
 
 /**
- * Generate a new JWT from old claims (token renewal)
- * Creates a new JWT with updated timestamps while preserving user/system info
+ * Issued-at kept across renewal. A missing original falls back to now.
+ */
+time_t jwt_renewal_issued_at(time_t original_iat, time_t now) {
+    return original_iat > 0 ? original_iat : now;
+}
+
+/**
+ * Generate a new JWT from old claims (token renewal).
+ * exp and nbf move forward. iat stays at the original sign-in.
  */
 char* generate_new_jwt(jwt_claims_t* old_claims) {
     if (!old_claims) return NULL;
@@ -589,9 +610,10 @@ char* generate_new_jwt(jwt_claims_t* old_claims) {
         return NULL;
     }
 
-    // Generate new timestamps and JTI
+    // exp and nbf move forward. iat stays at the original sign-in.
     time_t now = time(NULL);
     time_t exp = now + JWT_LIFETIME;
+    time_t issued = jwt_renewal_issued_at(old_claims->iat, now);
     char* jti = generate_jti();
     if (!jti) {
         log_this("AUTH", "Failed to generate JTI for renewal", LOG_LEVEL_ERROR, 0);
@@ -600,12 +622,12 @@ char* generate_new_jwt(jwt_claims_t* old_claims) {
         return NULL;
     }
 
-    // Create JWT payload preserving original claims but with new timestamps
+    // Payload keeps the original claims. exp, nbf, and jti are new. iat stays.
     char* payload_json = NULL;
     if (old_claims->id_token && old_claims->idp_provider) {
         ret = asprintf(&payload_json,
                        "{\"iss\":\"hydrogen-auth\",\"sub\":\"%d\",\"aud\":\"%d\",\"exp\":%ld,\"iat\":%ld,\"nbf\":%ld,\"jti\":\"%s\",\"user_id\":%d,\"system_id\":%d,\"app_id\":%d,\"username\":\"%s\",\"email\":\"%s\",\"roles\":\"%s\",\"ip\":\"%s\",\"tz\":\"%s\",\"tzoffset\":%d,\"database\":\"%s\",\"id_token\":\"%s\",\"idp_provider\":\"%s\"}",
-                       old_claims->user_id, old_claims->app_id, exp, now, now, jti,
+                       old_claims->user_id, old_claims->app_id, exp, issued, now, jti,
                        old_claims->user_id, old_claims->system_id, old_claims->app_id,
                        old_claims->username ? old_claims->username : "",
                        old_claims->email ? old_claims->email : "",
@@ -616,10 +638,23 @@ char* generate_new_jwt(jwt_claims_t* old_claims) {
                        old_claims->database ? old_claims->database : "",
                        old_claims->id_token,
                        old_claims->idp_provider);
+    } else if (old_claims->pat_id > 0) {
+        ret = asprintf(&payload_json,
+                       "{\"iss\":\"hydrogen-auth\",\"sub\":\"%d\",\"aud\":\"%d\",\"exp\":%ld,\"iat\":%ld,\"nbf\":%ld,\"jti\":\"%s\",\"user_id\":%d,\"system_id\":%d,\"app_id\":%d,\"username\":\"%s\",\"email\":\"%s\",\"roles\":\"%s\",\"ip\":\"%s\",\"tz\":\"%s\",\"tzoffset\":%d,\"database\":\"%s\",\"pat_id\":%d}",
+                       old_claims->user_id, old_claims->app_id, exp, issued, now, jti,
+                       old_claims->user_id, old_claims->system_id, old_claims->app_id,
+                       old_claims->username ? old_claims->username : "",
+                       old_claims->email ? old_claims->email : "",
+                       old_claims->roles ? old_claims->roles : "",
+                       old_claims->ip ? old_claims->ip : "",
+                       old_claims->tz ? old_claims->tz : "",
+                       old_claims->tzoffset,
+                       old_claims->database ? old_claims->database : "",
+                       old_claims->pat_id);
     } else {
         ret = asprintf(&payload_json,
                        "{\"iss\":\"hydrogen-auth\",\"sub\":\"%d\",\"aud\":\"%d\",\"exp\":%ld,\"iat\":%ld,\"nbf\":%ld,\"jti\":\"%s\",\"user_id\":%d,\"system_id\":%d,\"app_id\":%d,\"username\":\"%s\",\"email\":\"%s\",\"roles\":\"%s\",\"ip\":\"%s\",\"tz\":\"%s\",\"tzoffset\":%d,\"database\":\"%s\"}",
-                       old_claims->user_id, old_claims->app_id, exp, now, now, jti,
+                       old_claims->user_id, old_claims->app_id, exp, issued, now, jti,
                        old_claims->user_id, old_claims->system_id, old_claims->app_id,
                        old_claims->username ? old_claims->username : "",
                        old_claims->email ? old_claims->email : "",

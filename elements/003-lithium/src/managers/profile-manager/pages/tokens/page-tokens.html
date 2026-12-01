@@ -1,24 +1,51 @@
 <div class="settings-page" data-page-index="-7" id="settings-page--7">
-<section class="profile-section">
-<h3 class="section-title"><fa fa-user-key></fa> Tokens</h3>
-<form class="preferences-form">
-<div class="form-group">
-<label class="form-label">API Token</label>
-<input type="text" class="form-input" name="apiToken" value="" readonly>
-<div class="form-actions">
-<button type="button" class="btn-secondary" id="regenerate-token">Regenerate</button>
-<button type="button" class="btn-secondary" id="copy-token">Copy</button>
+<section class="tok-panel">
+<h4 class="tok-caption">Active tokens</h4>
+<p class="tok-hint" id="token-list-hint">Loading tokens.</p>
+<div class="tok-list" id="token-list" hidden>
+<div class="tok-row tok-head">
+<span>Name</span>
+<span>Hint</span>
+<span>Roles</span>
+<span>Created</span>
+<span>Expires</span>
+<span>Last used</span>
+<span></span>
 </div>
+<div id="token-rows"></div>
 </div>
-<div class="form-group">
-<label class="form-label">Token Expiry</label>
-<select class="form-select" name="tokenExpiry">
-<option value="never">Never expires</option>
-<option value="30days">30 days</option>
-<option value="90days">90 days</option>
-<option value="1year">1 year</option>
+</section>
+<section class="tok-panel" id="token-secret-panel" hidden>
+<h4 class="tok-caption">Copy this secret</h4>
+<p class="tok-hint">This is the only time the secret is shown. Copy it into the other system, then choose Done.</p>
+<div class="tok-row">
+<span class="tok-label">Secret</span>
+<code class="tok-secret" id="token-secret"></code>
+<button class="tok-button" type="button" id="token-copy">Copy</button>
+</div>
+<button class="tok-submit" type="button" id="token-done">Done</button>
+</section>
+<section class="tok-panel" id="token-issue-panel">
+<h4 class="tok-caption">Issue a token</h4>
+<form class="tok-form" id="token-issue-form" autocomplete="off">
+<div class="tok-field">
+<label class="tok-label" for="token-name">Name</label>
+<input class="tok-input" id="token-name" name="token-name" type="text" maxlength="64" autocomplete="off">
+</div>
+<div class="tok-field">
+<label class="tok-label" for="token-lifetime">Lifetime</label>
+<select class="tok-input" id="token-lifetime" name="token-lifetime">
+<option value="1d">1 day</option>
+<option value="30d">30 days</option>
+<option value="1y">1 year</option>
 </select>
 </div>
+<div class="tok-field tok-roles-field">
+<span class="tok-label">Roles</span>
+<div class="tok-roles" id="token-roles"></div>
+</div>
+<p class="tok-hint" id="token-issue-hint">Name the token and choose at least one role.</p>
+<button class="tok-submit" id="token-issue-submit" type="submit" disabled>Issue token</button>
 </form>
 </section>
 </div>

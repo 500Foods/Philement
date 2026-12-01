@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { resetRegionZoomForTests, setRegionLevel } from '../../src/core/region-zoom.js';
-import { applyPanelWidth, getWidthForMode } from '../../src/tables/persistence/panel-width.js';
+import { applyPanelWidth, choosePanelWidth, getWidthForMode } from '../../src/tables/persistence/panel-width.js';
 import { setTableWidth } from '../../src/tables/settings/table-settings.js';
 import {
   scaledTableWidth,
@@ -13,6 +13,7 @@ afterEach(() => {
   resetRegionZoomForTests();
   localStorage.removeItem('lithium_zoom_regions');
   localStorage.removeItem('width_test_width_mode');
+  localStorage.removeItem('width_test_width_dragged');
 });
 
 describe('navigator width modes', () => {
@@ -55,6 +56,22 @@ describe('navigator width modes', () => {
     applyPanelWidth(table, 'compact');
     expect(saved).toEqual([314, 628]);
     expect(TABLE_WIDTH_BASE.compact).toBe(314);
+  });
+
+  it('keeps a dragged embedded width and lets a named mode win', () => {
+    const panel = document.createElement('div');
+    const table = {
+      storageKey: 'width_test',
+      panel,
+      preferSavedPixels: true,
+      tableWidthMode: 'wide',
+      panelStateManager: { loadWidth: () => 840 },
+    };
+    expect(choosePanelWidth(table, null)).toEqual({ mode: 'wide' });
+    localStorage.setItem('width_test_width_dragged', '1');
+    expect(choosePanelWidth(table, null)).toEqual({ pixels: 840 });
+    expect(choosePanelWidth(table, 'compact')).toEqual({ mode: 'compact' });
+    localStorage.removeItem('width_test_width_dragged');
   });
 
   it('leaves auto on the settings path and scales a named pick', () => {

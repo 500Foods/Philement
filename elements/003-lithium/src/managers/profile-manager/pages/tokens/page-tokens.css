@@ -1,1 +1,152 @@
-/* tokens settings page styles */
+#settings-page--7 {
+  padding: var(--space-2) var(--space-3);
+  box-sizing: border-box;
+}
+
+#settings-page--7 .tok-panel {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 var(--space-3) 0;
+  border: 1px solid var(--accent-alt-primary);
+  border-radius: var(--border-radius-md);
+  overflow: hidden;
+}
+
+#settings-page--7 .tok-caption {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent-alt-primary);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+#settings-page--7 .tok-row[hidden],
+#settings-page--7 .tok-panel[hidden],
+#settings-page--7 .tok-list[hidden] {
+  display: none;
+}
+
+#settings-page--7 .tok-row,
+#settings-page--7 .tok-field {
+  display: grid;
+  grid-template-columns: 8rem minmax(10rem, 14rem) minmax(8rem, 1fr) 11rem 11rem 11rem auto;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+#settings-page--7 .tok-field {
+  grid-template-columns: 8rem minmax(16rem, 24rem);
+}
+
+#settings-page--7 #token-secret-panel .tok-row {
+  grid-template-columns: 8rem minmax(16rem, 36rem) auto;
+}
+
+#settings-page--7 .tok-head {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+#settings-page--7 #token-rows .tok-row:nth-child(odd) {
+  background: var(--bg-row-odd);
+}
+
+#settings-page--7 #token-rows .tok-row:nth-child(even) {
+  background: var(--bg-row-even);
+}
+
+#settings-page--7 .tok-label,
+#settings-page--7 .tok-cell {
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+}
+
+#settings-page--7 .tok-meta {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+#settings-page--7 .tok-input,
+#settings-page--7 .tok-secret {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+}
+
+#settings-page--7 .tok-secret {
+  font-family: var(--font-mono);
+  word-break: break-all;
+}
+
+#settings-page--7 .tok-roles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+#settings-page--7 .tok-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+}
+
+#settings-page--7 .tok-button,
+#settings-page--7 .tok-submit {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  cursor: pointer;
+}
+
+#settings-page--7 .tok-submit {
+  margin: 0 var(--space-4) var(--space-4);
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--text-on-accent, white);
+}
+
+#settings-page--7 .tok-submit:hover:not(:disabled),
+#settings-page--7 .tok-button:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--text-on-accent, white);
+}
+
+#settings-page--7 .tok-submit:disabled,
+#settings-page--7 .tok-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+#settings-page--7 .tok-hint {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+#settings-page--7 .tok-hint:empty {
+  display: none;
+}
+
+#settings-page--7 .tok-list {
+  overflow-x: auto;
+}

@@ -42,6 +42,8 @@
  #include "auth/renew/renew.h"
  #include "auth/logout/logout.h"
  #include "auth/register/register.h"
+#include "auth/password/password.h"
+#include "auth/tokens/tokens.h"
 #include "auth/oidc_rp/oidc_rp_start.h"
 #include "auth/oidc_rp/oidc_rp_callback.h"
 #include "auth/oidc_rp/oidc_rp_handoff.h"
@@ -252,6 +254,11 @@ bool register_api_endpoints(void) {
         log_this(SR_API, "― %s/auth/renew", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
         log_this(SR_API, "― %s/auth/logout", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
         log_this(SR_API, "― %s/auth/register", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
+        log_this(SR_API, "― %s/auth/password", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
+        log_this(SR_API, "― %s/auth/oidc/account", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
+        log_this(SR_API, "― %s/auth/tokens", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
+        log_this(SR_API, "― %s/auth/tokens/revoke", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
+        log_this(SR_API, "― %s/auth/token", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
        log_this(SR_API, "― %s/auth/oidc/start", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
        log_this(SR_API, "― %s/auth/oidc/callback", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
        log_this(SR_API, "― %s/auth/oidc/handoff", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
@@ -418,6 +425,10 @@ bool is_api_request(const char *url) {
     // NOTE: Do NOT include login or register - those are used to GET a JWT
     static const char *protected_endpoints[] = {
         "auth/logout",
+        "auth/password",
+        "auth/oidc/account",
+        "auth/tokens",
+        "auth/tokens/revoke",
         "auth/renew",
         "conduit/auth_query",
         "conduit/auth_queries",
@@ -454,6 +465,10 @@ bool is_api_request(const char *url) {
         "auth/login",
         "auth/renew",
         "auth/logout",
+        "auth/password",
+        "auth/tokens",
+        "auth/tokens/revoke",
+        "auth/token",
         "auth/register",
         // OIDC RP handoff exchange (Phase 13). The disabled-feature
         // path explicitly handles the case where the body has been
@@ -741,6 +756,26 @@ enum MHD_Result handle_api_request_dispatch(struct MHD_Connection *connection,
     else if (strcmp(path, "auth/logout") == 0) {
         return handle_post_auth_logout(connection, url, method, version, upload_data,
                                      upload_data_size, con_cls);
+    }
+    else if (strcmp(path, "auth/password") == 0) {
+        return handle_post_auth_password(connection, url, method, version, upload_data,
+                                          upload_data_size, con_cls);
+    }
+    else if (strcmp(path, "auth/oidc/account") == 0) {
+        return handle_get_auth_oidc_account(connection, url, method, version, upload_data,
+                                             upload_data_size, con_cls);
+    }
+    else if (strcmp(path, "auth/tokens") == 0) {
+        return handle_auth_tokens(connection, url, method, version, upload_data,
+                                   upload_data_size, con_cls);
+    }
+    else if (strcmp(path, "auth/tokens/revoke") == 0) {
+        return handle_auth_tokens_revoke(connection, url, method, version, upload_data,
+                                          upload_data_size, con_cls);
+    }
+    else if (strcmp(path, "auth/token") == 0) {
+        return handle_auth_token_exchange(connection, url, method, version, upload_data,
+                                           upload_data_size, con_cls);
     }
     else if (strcmp(path, "auth/register") == 0) {
         return handle_post_auth_register(connection, url, method, version, upload_data,

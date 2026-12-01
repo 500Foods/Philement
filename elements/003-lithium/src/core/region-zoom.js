@@ -30,11 +30,11 @@ export const WHEEL_NOTCH_PX = 100;
  * The other levels snap to five percent.
  */
 export const REGION_LEVELS = [
-  { key: 'menu', label: 'Main Menu', variable: '--li-zoom-menu' },
-  { key: 'mainToolbars', label: 'Main Toolbars', variable: '--li-zoom-main-toolbars' },
-  { key: 'secondaryToolbars', label: 'Secondary toolbars', variable: '--li-zoom-secondary-toolbars' },
-  { key: 'tableContent', label: 'Table Content', variable: '--li-zoom-table-content' },
-  { key: 'tableNavigators', label: 'Table Navigators', variable: '--li-zoom-table-navigators' },
+  { key: 'menu', label: 'Main Menu', group: 'Application', variable: '--li-zoom-menu' },
+  { key: 'mainToolbars', label: 'Main Toolbars', group: 'Application', variable: '--li-zoom-main-toolbars' },
+  { key: 'secondaryToolbars', label: 'Secondary toolbars', group: 'Application', variable: '--li-zoom-secondary-toolbars' },
+  { key: 'tableContent', label: 'Table Content', group: 'Application', variable: '--li-zoom-table-content' },
+  { key: 'tableNavigators', label: 'Table Navigators', group: 'Application', variable: '--li-zoom-table-navigators' },
   {
     key: 'reportEditor',
     label: 'Main editor',

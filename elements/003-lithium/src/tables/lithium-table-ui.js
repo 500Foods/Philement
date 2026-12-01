@@ -31,6 +31,7 @@ import {
   closeColumnManager,
   onColumnManagerChange,
 } from './column-manager/cm-integration.js';
+import { applySummaryMode } from './column-manager/cm-summaries.js';
 
 // Import modular UI components
 import {
@@ -63,6 +64,7 @@ import {
   setTableLayout,
   restoreLayoutMode,
 } from './settings/table-settings.js';
+import { choosePanelWidth } from './persistence/panel-width.js';
 
 import { createFilterEditorFunction } from './filters/filter-editor.js';
 
@@ -331,21 +333,18 @@ export const LithiumTableUIMixin = {
   },
 
   async setupPersistence() {
-    const restoredWidth = restoreTableWidth(this);
+    const choice = choosePanelWidth(this, restoreTableWidth(this));
 
-    if (restoredWidth) {
-      this.tableWidthMode = restoredWidth;
+    if (choice.pixels && this.panel) {
+      this.tableWidthMode = null;
+      this.panel.style.width = `${choice.pixels}px`;
+      this.panel.style.flex = '0 0 auto';
+    } else if (choice.mode) {
+      this.tableWidthMode = choice.mode;
       if (this.panel) {
-        this.applyPanelWidth(restoredWidth);
+        this.applyPanelWidth(choice.mode);
       } else if (typeof this.onSetTableWidth === 'function') {
-        this.onSetTableWidth(restoredWidth);
-      }
-    } else {
-      // No saved state, use current default mode
-      if (this.panel) {
-        this.applyPanelWidth(this.tableWidthMode);
-      } else if (typeof this.onSetTableWidth === 'function') {
-        this.onSetTableWidth(this.tableWidthMode);
+        this.onSetTableWidth(choice.mode);
       }
     }
 
@@ -679,6 +678,9 @@ export const LithiumTableUIMixin = {
 
     this.table.setColumns(columns);
     this.table.setData(currentData);
+    if (this._summaryMode) {
+      applySummaryMode(this, this._summaryMode);
+    }
 
     // Re-enforce selectableRows: 1 after setColumns() - Tabulator may lose this setting
     this.table.modules.select?.setSelectionMode?.(1);

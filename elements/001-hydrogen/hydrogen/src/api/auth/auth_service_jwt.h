@@ -31,6 +31,9 @@ char* generate_new_jwt(jwt_claims_t* old_claims);
 jwt_validation_result_t validate_jwt(const char* token, const char* database);
 char* generate_new_jwt(jwt_claims_t* old_claims);
 
+/* Issued-at kept across renewal. A missing original falls back to now. */
+time_t jwt_renewal_issued_at(time_t original_iat, time_t now);
+
 // JWT validation wrappers
 jwt_validation_result_t validate_jwt_token(const char* token, const char* database);
 jwt_validation_result_t validate_jwt_for_logout(const char* token, const char* database);

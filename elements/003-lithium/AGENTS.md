@@ -7,13 +7,20 @@ conflicts. The **Now** section below is the current work. Andrew starts a
 sitting with `cdli && grok` and names the area (profile, reporting, or a
 parked module).
 
-## Now (2026-11-30)
+## Now (2026-12-01)
 
 This week is User Profile, then Reporting. Open only the row he names.
 The long status paragraphs later in this file stop at 2026-11-01. If
 one of them says Phase 11 has not started, or that the next Acuranzo
 file is 1436, ignore it. The phase table in the reporting plan is the
 reporting status.
+
+Column Manager is parked. Andrew said it is working much better and
+further edits wait. For profile work, read the sitting notes at the top
+of [`/docs/Li/LITHIUM-MGR-USERPROFILE.md`](/docs/Li/LITHIUM-MGR-USERPROFILE.md)
+before editing. The column behaviors that the older column doc gets
+wrong are the status note in
+[`/docs/Li/LITHIUM-COL.md`](/docs/Li/LITHIUM-COL.md).
 
 | He names | Open first |
 | --- | --- |
@@ -123,7 +130,7 @@ CSS pixels. Andrew approved the file split on 2026-10-30. PDF is
 the default export. Phased work follows
 [`/docs/PLANNING.md`](/docs/PLANNING.md).
 
-**Last reviewed:** 2026-11-30. Current work is the Now section at the top of this file. The paragraphs above it are the parked CATCHUP record. They are not the reporting status.
+**Last reviewed:** 2026-12-01. Current work is the Now section at the top of this file. The paragraphs above it are the parked CATCHUP record. They are not the reporting status.
 
 CATCHUP pause record (2026-10-23): CATCHUP Phase 19 in progress. Andrew applied 4097–4114 and Acuranzo 1399–1401. The receipt went out on the Hydrogen restart with a subject and no body. The working-title ledger write is still unproven. `courses_4115.lua`, `courses_4116.lua`, and `courses_4117.lua` are written and not applied. Suggested is a stage choice and clears the receipt mark. The receipt body uses the suggestion name and course title. Next file **4118**, next ref **4523**, next Acuranzo file **1402**, Lookup 059 key **16** stays free. Do not mark Phase 19 complete. Do not start Phase 20. Phases 16–18 and 5a–5d and 6 stay deferred.
 

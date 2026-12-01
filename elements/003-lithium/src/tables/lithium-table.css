@@ -1011,11 +1011,25 @@ div.lithium-table-container > div:nth-child(1) > div:nth-child(1) > div:nth-chil
   cursor: pointer;
 }
 
-/* Disabled column chooser in depth-2 Column Manager Manager */
+/* Depth-2 is the end of the chain. No chooser icon. */
 .depth-2 [class$="-col-chooser-btn"] {
-  cursor: auto;
-  opacity: 0.4;
-  pointer-events: none;
+  display: none !important;
+}
+
+/* Centered columns: side padding clips a short title and shifts a checkbox. */
+.lithium-table-container .tabulator-header .tabulator-col.li-hoz-center,
+.lithium-table-container .tabulator-header .tabulator-col.li-hoz-center .tabulator-col-content,
+.lithium-table-container .tabulator-header .tabulator-col.li-hoz-center .tabulator-col-title,
+.lithium-table-container .tabulator-cell.li-hoz-center,
+.lithium-table-container .tabulator-cell.li-hoz-center.tabulator-editing > input,
+.lithium-table-container .tabulator-cell.li-hoz-center.tabulator-editing > select {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+.lithium-table-container .tabulator-cell.li-hoz-center.tabulator-editing > input,
+.lithium-table-container .tabulator-cell.li-hoz-center.tabulator-editing > select {
+  text-align: center;
 }
 
 /* ═════════════════════════════════════════════════════════════════════════════

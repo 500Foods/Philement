@@ -20,6 +20,32 @@ export function getWidthForMode(mode) {
 }
 
 /**
+ * How to size a panel on open.
+ * A saved named mode wins. A drag clears that mode and leaves a pixel width.
+ * Embedded tables set preferSavedPixels so the drag is kept.
+ * Every other table keeps its default named mode.
+ * @param {Object} table
+ * @param {string|null} restoredMode
+ * @returns {{ mode: string }|{ pixels: number }}
+ */
+export function choosePanelWidth(table, restoredMode) {
+  if (restoredMode) return { mode: restoredMode };
+  if (table?.preferSavedPixels && table.panel && table.panelStateManager && table.storageKey) {
+    let dragged;
+    try {
+      dragged = localStorage.getItem(`${table.storageKey}_width_dragged`) === '1';
+    } catch (_error) {
+      dragged = false;
+    }
+    if (dragged) {
+      const px = table.panelStateManager.loadWidth(0);
+      if (px >= 100) return { pixels: px };
+    }
+  }
+  return { mode: table?.tableWidthMode || 'compact' };
+}
+
+/**
  * Apply width to the panel element based on mode.
  * Called during init (restore) and when user picks a width preset.
  * @param {Object} table - LithiumTable instance

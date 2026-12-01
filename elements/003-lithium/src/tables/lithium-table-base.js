@@ -35,6 +35,8 @@ import {
   saveCollapsedState,
 } from './persistence/panel-width.js';
 import { reloadConfiguration, getCurrentlySelectedRowId } from './refresh-orchestrator.js';
+import { rememberDefaultTableDef } from './column-manager/cm-defaults.js';
+import { applyStoredSummaryMode } from './column-manager/cm-summaries.js';
 import {
   captureCurrentState,
   createTemplateColumnFromTableDef,
@@ -161,6 +163,7 @@ export class LithiumTableBase {
     // Panel persistence (centralized width + collapsed state)
     this.panel = options.panel || null;
     this.panelStateManager = options.panelStateManager || null;
+    this.preferSavedPixels = options.preferSavedPixels === true;
     this.splitter = null; // Set via setSplitter() after init
 
     // Data cache
@@ -300,6 +303,7 @@ export class LithiumTableBase {
 
     if (!this.tableDef && this.tablePath) {
       this.tableDef = await loadTableDef(this.tablePath, null, this.lookupKeyIdx);
+      this._defaultTableDef = null;
     }
 
     if (this.tableDef) {
@@ -329,6 +333,9 @@ export class LithiumTableBase {
 
       // Apply default template if available (last step before building table)
       this._applyDefaultTemplate();
+
+      // This is the layout Use Defaults restores, including that template.
+      rememberDefaultTableDef(this);
 
       const lookupRefs = Object.values(this.tableDef.columns || {})
         .map(col => col.lookupRef)
@@ -522,6 +529,7 @@ export class LithiumTableBase {
       }, 50);
     });
 
+    applyStoredSummaryMode(this);
     this._initTableScrollbars();
 
     // If tableHolder not found yet, retry after a short delay
