@@ -89,8 +89,8 @@ void test_access_token_split_and_hint(void) {
 }
 
 void test_access_token_ceiling(void) {
-    int requested[] = { 2, 2, 1 };
-    int missing[] = { 9 };
+    const int requested[] = { 2, 2, 1 };
+    const int missing[] = { 9 };
     char *out = NULL;
 
     TEST_ASSERT_EQUAL_INT(1, access_token_ceiling(requested, 3, "3,1,2", &out));

@@ -477,4 +477,11 @@ The 500 Courses migrations now live in [`/elements/002-helium/courses/`](/elemen
 | [1517](/elements/002-helium/acuranzo/migrations/acuranzo_1517.lua) | scripts | 1.0.0 | 2026-11-09 | 4 | ✗ | Reports.Render.Html (Reporting) |
 | [1518](/elements/002-helium/acuranzo/migrations/acuranzo_1518.lua) | scripts | 1.0.0 | 2026-11-09 | 4 | ✗ | Reports.Render.Shapes (Reporting) |
 | [1519](/elements/002-helium/acuranzo/migrations/acuranzo_1519.lua) | lookups | 1.0.0 | 2026-11-30 | 4 | ✗ | Lookup 060 key 0 Profile Sections: Zoom Levels |
-| **444** | | | | **2679** | **444** | |
+| [1520](/elements/002-helium/acuranzo/migrations/acuranzo_1520.lua) | access_tokens | 1.0.1 | 2026-12-01 | 6 | ✓ | Creates the access_tokens table |
+| [1521](/elements/002-helium/acuranzo/migrations/acuranzo_1521.lua) | queries | 1.0.0 | 2026-12-01 | 4 | ✗ | QueryRef #175 - List Access Tokens |
+| [1522](/elements/002-helium/acuranzo/migrations/acuranzo_1522.lua) | queries | 1.0.0 | 2026-12-01 | 4 | ✗ | QueryRef #176 - Insert Access Token |
+| [1523](/elements/002-helium/acuranzo/migrations/acuranzo_1523.lua) | queries | 1.0.0 | 2026-12-01 | 4 | ✗ | QueryRef #177 - Revoke Access Token |
+| [1524](/elements/002-helium/acuranzo/migrations/acuranzo_1524.lua) | queries | 1.0.0 | 2026-12-01 | 4 | ✗ | QueryRef #178 - Lookup Access Token |
+| [1525](/elements/002-helium/acuranzo/migrations/acuranzo_1525.lua) | queries | 1.0.0 | 2026-12-01 | 4 | ✗ | QueryRef #179 - Touch Access Token |
+| [1526](/elements/002-helium/acuranzo/migrations/acuranzo_1526.lua) | queries | 1.0.0 | 2026-12-01 | 4 | ✗ | QueryRef #180 - Get Access Token Session |
+| **451** | | | | **2709** | **451** | |

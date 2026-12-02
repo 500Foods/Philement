@@ -339,6 +339,28 @@
         ]
       }
     },
+    "/auth/password": {
+      "post": {
+        "summary": "Change the signed-in account's Lithium password",
+        "description": "Verifies the current password, hashes the new one, and stores it. The account id comes from the JWT.",
+        "operationId": "authChangePasswordPost",
+        "tags": [
+          "Auth Service"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/register": {
       "post": {
         "summary": "User registration endpoint",

@@ -6,6 +6,7 @@
 
 -- CHANGELOG
 -- 1.0.0 - 2026-12-01 - Personal access tokens for named grants
+-- 1.0.1 - 2026-12-01 - roles uses the TEXT macro. There is no VARCHAR_250 macro.
 
 return function(engine, design_name, schema_name, cfg)
 local queries = {}
@@ -38,7 +39,7 @@ table.insert(queries,{sql=[[
                 name                    ${VARCHAR_64}       NOT NULL,
                 hint                    ${VARCHAR_20}       NOT NULL,
                 secret_hash             ${CHAR_128}         NOT NULL,
-                roles                   ${VARCHAR_250}      NOT NULL,
+                roles                   ${TEXT}             NOT NULL,
                 system_id               ${INTEGER}          NOT NULL,
                 app_id                  ${INTEGER}          NOT NULL,
                 expires_at              ${TIMESTAMP_TZ}     NOT NULL,
@@ -198,7 +199,7 @@ table.insert(queries,{sql=[[
                             },
                             {
                                 "name": "roles",
-                                "datatype": "${VARCHAR_250}",
+                                "datatype": "${TEXT}",
                                 "nullable": false,
                                 "primary_key": false,
                                 "unique": false
