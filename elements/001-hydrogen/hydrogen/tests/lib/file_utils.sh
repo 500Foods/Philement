@@ -18,6 +18,7 @@
 # sqlite_online_backup()
 
 # CHANGELOG
+# 2.1.3 - 2026-12-01 - sqlite_online_backup retries a busy source and rejects a 0-byte dest
 # 2.1.2 - 2026-11-09 - should_exclude_file strips leading ./ so .lintignore patterns match find output
 # 2.1.1 - 2026-10-01 - sqlite3 backup is batch and skips ~/.sqliterc
 # 2.1.0 - 2026-09-08 - sqlite_online_backup via SQLite backup API
@@ -52,7 +53,7 @@ export FILE_UTILS_GUARD="true"
 
 # Library metadata
 FILE_UTILS_NAME="File Utilities Library"
-FILE_UTILS_VERSION="2.1.1"
+FILE_UTILS_VERSION="2.1.3"
 # shellcheck disable=SC2154 # TEST_NUMBER and TEST_COUNTER defined by caller
 print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "${FILE_UTILS_NAME} ${FILE_UTILS_VERSION}" "info"
 
@@ -267,12 +268,27 @@ collect_timing_data() {
 sqlite_online_backup() {
     local src="$1"
     local dest="$2"
+    local attempt=1
     if [[ ! -f "${src}" ]]; then
         return 1
     fi
     if ! command -v sqlite3 >/dev/null 2>&1; then
         return 1
     fi
-    # -batch skips the interactive "-- Loading resources from ~/.sqliterc" line.
-    sqlite3 -batch -init /dev/null "${src}" ".backup '${dest}'"
+    # Parallel copies of one baseline (Test 63's three SQLite variants) can
+    # hit SQLITE_BUSY. The CLI creates the dest first, so a failed backup
+    # leaves a 0-byte file that the caller treats as fatal.
+    while [[ "${attempt}" -le 5 ]]; do
+        rm -f "${dest}"
+        # -cmd runs before the .backup argument. -batch skips ~/.sqliterc.
+        if sqlite3 -batch -init /dev/null -cmd ".timeout 5000" "${src}" ".backup '${dest}'"; then
+            if [[ -s "${dest}" ]]; then
+                return 0
+            fi
+        fi
+        sleep 0.2
+        attempt=$(( attempt + 1 ))
+    done
+    rm -f "${dest}"
+    return 1
 }

@@ -3,6 +3,11 @@
 # Test: Authentication Endpoints - Multi-Engine Parallel Testing
 # Tests all the authentication API endpoints against multiple database engines in parallel:
 # - /api/auth/login: Tests user login with username/password, returns JWT
+# - /api/auth/password: Rejects a wrong current password (does not change it)
+# - /api/auth/oidc/account: Account URL is null for a password login
+# - /api/auth/tokens: List, empty name, and a role the demo account does not hold
+# - /api/auth/tokens/revoke: Unknown id is not active
+# - /api/auth/token: Unrecognized secret, then a well-formed secret that is not stored
 # - /api/auth/renew: Tests JWT token renewal
 # - /api/auth/logout: Tests logout and JWT token invalidation
 # - /api/auth/register: Tests user registration
@@ -14,6 +19,8 @@
 # validate_auth_request()
 # test_auth_login()
 # test_auth_login_invalid()
+# test_auth_expect()
+# score_auth_marker()
 # test_auth_renew()
 # test_auth_logout()
 # test_auth_register()
@@ -22,6 +29,7 @@
 # analyze_auth_test_results()
 
 # CHANGELOG
+# 1.12.0 - 2026-12-02 - Password reject, OIDC account URL, and personal access token checks
 # 1.11.0 - 2026-11-09 - Engines filtered by HYDROGEN_ENGINES (tests/lib/engine_utils.sh)
 # 1.10.0 - 2026-09-30 - Eighth engine: MSSQL, schema demoms, port 5409
 # 1.9.5 - 2026-09-02 - Retry DML transaction probe 3x under suite-parallel load
@@ -71,7 +79,7 @@ TEST_NAME="Auth"
 TEST_ABBR="JWT"
 TEST_NUMBER="40"
 TEST_COUNTER=0
-TEST_VERSION="1.11.0"
+TEST_VERSION="1.12.0"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "$(dirname "${BASH_SOURCE[0]}")/lib/framework.sh"
@@ -228,6 +236,53 @@ EOF
     print_message "${TEST_NUMBER}" "${TEST_COUNTER}" \
         "INFO delay invalid-login got HTTP ${http_status} expected 401 or 503"
     echo "LOGIN_INVALID_FAILED" >> "${result_file}"
+}
+
+# Authenticated check that does not change the demo password or issue a token.
+# The demo login holds no roles, so a role request is rejected.
+# SKIPPED when login did not yield a JWT.
+test_auth_expect() {
+    local result_file="$1"
+    local marker="$2"
+    local url="$3"
+    local method="$4"
+    local body="$5"
+    local expected="$6"
+    local filter="$7"
+    local jwt_token="$8"
+    local response_file="${result_file}.${marker}.json"
+
+    if [[ -z "${jwt_token}" ]]; then
+        echo "${marker}_SKIPPED" >> "${result_file}"
+        return
+    fi
+
+    # shellcheck disable=SC2310 # Continue after a rejected request
+    if validate_auth_request "${url}" "${method}" "${body}" "${expected}" "${response_file}" "${jwt_token}" \
+        && jq -e "${filter}" "${response_file}" >/dev/null 2>&1; then
+        echo "${marker}_SUCCESS" >> "${result_file}"
+    else
+        echo "${marker}_FAILED" >> "${result_file}"
+    fi
+}
+
+# Score one marker written by test_auth_expect. SKIPPED is a pass.
+score_auth_marker() {
+    local description="$1"
+    local marker="$2"
+    local success_text="$3"
+    local skipped_text="$4"
+    local fail_text="$5"
+    local result_file="$6"
+
+    print_subtest "${TEST_NUMBER}" "${TEST_COUNTER}" "${description}"
+    if "${GREP}" -q "${marker}_SUCCESS" "${result_file}" 2>/dev/null; then
+        print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 0 "${success_text}"
+    elif "${GREP}" -q "${marker}_SKIPPED" "${result_file}" 2>/dev/null; then
+        print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 0 "${skipped_text}"
+    else
+        print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "${fail_text}"
+    fi
 }
 
 # Function to test token renewal
@@ -457,6 +512,42 @@ run_auth_test_parallel() {
             local jwt_token="${jwt_line#JWT_TOKEN=}"
 
             test_auth_login_invalid "${base_url}" "${result_file}"
+
+            # These run before renew, while the login JWT is still valid.
+            # None of them store a password or a personal access token.
+            local pat_body
+            pat_body=$(printf 'A%.0s' {1..43})
+            test_auth_expect "${result_file}" "PASSWORD_REJECT" \
+                "${base_url}/api/auth/password" "POST" \
+                '{"current_password":"not-the-password","new_password":"coverage-password"}' \
+                "400" '.error == "current_password"' "${jwt_token}"
+            test_auth_expect "${result_file}" "OIDC_ACCOUNT" \
+                "${base_url}/api/auth/oidc/account" "GET" "" \
+                "200" '.url == null' "${jwt_token}"
+            test_auth_expect "${result_file}" "TOKEN_LIST" \
+                "${base_url}/api/auth/tokens" "GET" "" \
+                "200" '.tokens | type == "array"' "${jwt_token}"
+            test_auth_expect "${result_file}" "TOKEN_NAME" \
+                "${base_url}/api/auth/tokens" "POST" \
+                '{"name":"","lifetime":"1d","roles":[1]}' \
+                "400" '.error == "name"' "${jwt_token}"
+            test_auth_expect "${result_file}" "TOKEN_ROLES" \
+                "${base_url}/api/auth/tokens" "POST" \
+                '{"name":"coverage-token","lifetime":"1d","roles":[1]}' \
+                "400" '.error == "roles"' "${jwt_token}"
+            test_auth_expect "${result_file}" "TOKEN_REVOKE" \
+                "${base_url}/api/auth/tokens/revoke" "POST" \
+                '{"id":2147483646}' \
+                "404" '.error == "not_found"' "${jwt_token}"
+            test_auth_expect "${result_file}" "TOKEN_EXCHANGE_BAD" \
+                "${base_url}/api/auth/token" "POST" \
+                '{"token":"nope"}' \
+                "400" '.error == "invalid_token"' "${jwt_token}"
+            test_auth_expect "${result_file}" "TOKEN_EXCHANGE" \
+                "${base_url}/api/auth/token" "POST" \
+                "{\"token\":\"pat_Acuranzo_${pat_body}\"}" \
+                "401" '.error == "invalid_token"' "${jwt_token}"
+
             # Renew replaces the prior token; logout must use the renewed JWT.
             test_auth_renew "${base_url}" "${jwt_token}" "${result_file}"
             local logout_token="${jwt_token}"
@@ -537,6 +628,47 @@ analyze_auth_test_results() {
         print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "${description}: Invalid credentials test failed"
     fi
     
+    score_auth_marker "${description}: Password Reject" "PASSWORD_REJECT" \
+        "${description}: Wrong current password rejected" \
+        "${description}: Password reject skipped (no token)" \
+        "${description}: Password reject failed" \
+        "${result_file}"
+    score_auth_marker "${description}: OIDC Account" "OIDC_ACCOUNT" \
+        "${description}: OIDC account URL is null" \
+        "${description}: OIDC account skipped (no token)" \
+        "${description}: OIDC account failed" \
+        "${result_file}"
+    score_auth_marker "${description}: Token List" "TOKEN_LIST" \
+        "${description}: Token list returned" \
+        "${description}: Token list skipped (no token)" \
+        "${description}: Token list failed" \
+        "${result_file}"
+    score_auth_marker "${description}: Token Name" "TOKEN_NAME" \
+        "${description}: Empty token name rejected" \
+        "${description}: Token name skipped (no token)" \
+        "${description}: Token name failed" \
+        "${result_file}"
+    score_auth_marker "${description}: Token Roles" "TOKEN_ROLES" \
+        "${description}: Unheld token role rejected" \
+        "${description}: Token roles skipped (no token)" \
+        "${description}: Token roles failed" \
+        "${result_file}"
+    score_auth_marker "${description}: Token Revoke" "TOKEN_REVOKE" \
+        "${description}: Missing token revoke rejected" \
+        "${description}: Token revoke skipped (no token)" \
+        "${description}: Token revoke failed" \
+        "${result_file}"
+    score_auth_marker "${description}: Token Exchange Bad" "TOKEN_EXCHANGE_BAD" \
+        "${description}: Unrecognized token rejected" \
+        "${description}: Token exchange skipped (no token)" \
+        "${description}: Unrecognized token exchange failed" \
+        "${result_file}"
+    score_auth_marker "${description}: Token Exchange" "TOKEN_EXCHANGE" \
+        "${description}: Unknown access token rejected" \
+        "${description}: Token exchange skipped (no token)" \
+        "${description}: Unknown access token exchange failed" \
+        "${result_file}"
+
     # Check renew test
     print_subtest "${TEST_NUMBER}" "${TEST_COUNTER}" "${description}: Renew Test"
     if "${GREP}" -q "RENEW_SUCCESS" "${result_file}" 2>/dev/null; then

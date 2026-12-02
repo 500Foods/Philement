@@ -40,6 +40,7 @@ void test_db2_process_query_results_timing_calculation(void);
 void test_db2_process_query_results_special_characters_escape(void);
 void test_db2_process_query_results_success_with_info_fetch(void);
 void test_db2_normalize_iso8601_timestamp(void);
+void test_db2_exec_result_has_no_data(void);
 
 void setUp(void) {
     mock_system_reset_all();
@@ -364,6 +365,15 @@ void test_db2_process_query_results_success_with_info_fetch(void) {
     free(result);
 }
 
+void test_db2_exec_result_has_no_data(void) {
+    TEST_ASSERT_TRUE(db2_exec_result_has_no_data(100, NULL));
+    TEST_ASSERT_TRUE(db2_exec_result_has_no_data(-1, "02000"));
+    TEST_ASSERT_TRUE(db2_exec_result_has_no_data(0, "02000"));
+    TEST_ASSERT_FALSE(db2_exec_result_has_no_data(-1, "08001"));
+    TEST_ASSERT_FALSE(db2_exec_result_has_no_data(-1, NULL));
+    TEST_ASSERT_FALSE(db2_exec_result_has_no_data(0, NULL));
+}
+
 void test_db2_normalize_iso8601_timestamp(void) {
     char out[32];
 
@@ -399,6 +409,7 @@ int main(void) {
     RUN_TEST(test_db2_process_query_results_special_characters_escape);
     RUN_TEST(test_db2_process_query_results_success_with_info_fetch);
     RUN_TEST(test_db2_normalize_iso8601_timestamp);
+    RUN_TEST(test_db2_exec_result_has_no_data);
 
     return UNITY_END();
 }

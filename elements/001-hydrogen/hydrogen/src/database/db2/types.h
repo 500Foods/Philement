@@ -65,6 +65,7 @@ extern SQLCancel_t SQLCancel_ptr;
 #define SQL_HANDLE_STMT 3
 #define SQL_SUCCESS 0
 #define SQL_SUCCESS_WITH_INFO 1
+#define SQL_NO_DATA 100
 #define SQL_COMMIT 0
 #define SQL_ROLLBACK 1
 #define SQL_CLOSE 0

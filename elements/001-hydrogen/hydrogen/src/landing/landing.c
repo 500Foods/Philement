@@ -250,7 +250,14 @@ bool check_all_landing_readiness(void) {
      * Handled by landing_review.c
      */
     handle_landing_review(&results, start_time);
-    
+
+    // A shutdown signal during this landing wins over SIGHUP. The handler
+    // clears restart_requested; this check covers a SIGHUP that set the
+    // flag again before the signal handler returned.
+    if (signal_based_shutdown) {
+        restart_requested = 0;
+    }
+
     // For restart, proceed with restart sequence
     if (restart_requested) {
         // Get initial config path from stored program args

@@ -23,7 +23,9 @@
 
 // System includes
 #include <stdbool.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 void setUp(void);
 void tearDown(void);
@@ -62,6 +64,9 @@ void test_repo_add_datetime_mysql_engine_translates(void);
 void test_repo_add_datetime_sqlite_engine_translates(void);
 void test_repo_add_datetime_mysql_engine_translates_fractional(void);
 void test_repo_add_datetime_null_input_emits_null(void);
+void test_db2_local_timestamp_shifts_utc_to_process_zone(void);
+void test_db2_local_timestamp_leaves_non_utc_unchanged(void);
+void test_repo_add_datetime_db2_engine_shifts_to_local(void);
 
 static int g_captured_query_ref;
 static char* g_captured_params_json;
@@ -398,7 +403,8 @@ void test_repo_add_datetime_non_mysql_engine_passes_through(void) {
     TEST_ASSERT_NOT_NULL(string_obj);
     const char* value = json_string_value(json_object_get(string_obj, "NEXT_ATTEMPT_AT"));
     TEST_ASSERT_NOT_NULL(value);
-    // PostgreSQL, DB2, CockroachDB, YugabyteDB: native timestamp types, pass through.
+    // PostgreSQL, CockroachDB, YugabyteDB keep the UTC ISO form.
+    // DB2 is covered by test_repo_add_datetime_db2_engine_shifts_to_local.
     TEST_ASSERT_EQUAL_STRING("2026-09-04T22:10:57Z", value);
     json_decref(root);
 
@@ -469,6 +475,86 @@ void test_repo_add_datetime_mysql_engine_translates_fractional(void) {
     free_datetime_test_config(cfg);
 }
 
+void test_db2_local_timestamp_shifts_utc_to_process_zone(void) {
+    char* saved = NULL;
+    const char* old = getenv("TZ");
+    char* out;
+
+    if (old) {
+        saved = strdup(old);
+    }
+    setenv("TZ", "America/Los_Angeles", 1);
+    tzset();
+
+    out = mailrelay_repo_db2_local_timestamp("2026-01-15T12:00:00Z");
+    TEST_ASSERT_EQUAL_STRING("2026-01-15 04:00:00", out);
+    free(out);
+
+    out = mailrelay_repo_db2_local_timestamp("2026-07-15T12:00:00Z");
+    TEST_ASSERT_EQUAL_STRING("2026-07-15 05:00:00", out);
+    free(out);
+
+    if (saved) {
+        setenv("TZ", saved, 1);
+        free(saved);
+    } else {
+        unsetenv("TZ");
+    }
+    tzset();
+}
+
+void test_db2_local_timestamp_leaves_non_utc_unchanged(void) {
+    char* out = mailrelay_repo_db2_local_timestamp("2026-09-04 22:10:57");
+    TEST_ASSERT_EQUAL_STRING("2026-09-04 22:10:57", out);
+    free(out);
+
+    out = mailrelay_repo_db2_local_timestamp("2026-09-04T22:10:57");
+    TEST_ASSERT_EQUAL_STRING("2026-09-04T22:10:57", out);
+    free(out);
+
+    TEST_ASSERT_NULL(mailrelay_repo_db2_local_timestamp(NULL));
+}
+
+void test_repo_add_datetime_db2_engine_shifts_to_local(void) {
+    char* saved = NULL;
+    const char* old = getenv("TZ");
+    AppConfig* cfg;
+    json_t* root;
+    json_t* string_obj;
+    const char* value;
+
+    if (old) {
+        saved = strdup(old);
+    }
+    setenv("TZ", "UTC", 1);
+    tzset();
+
+    cfg = make_datetime_test_config("Acuranzo", "db2");
+    TEST_ASSERT_NOT_NULL(cfg);
+    app_config = cfg;
+
+    root = repo_params_new();
+    TEST_ASSERT_NOT_NULL(root);
+    TEST_ASSERT_TRUE(repo_add_datetime(root, "NEXT_ATTEMPT_AT",
+                                       "2026-09-04T22:10:57Z", "Acuranzo"));
+    string_obj = json_object_get(root, "STRING");
+    TEST_ASSERT_NOT_NULL(string_obj);
+    value = json_string_value(json_object_get(string_obj, "NEXT_ATTEMPT_AT"));
+    TEST_ASSERT_EQUAL_STRING("2026-09-04 22:10:57", value);
+    json_decref(root);
+
+    app_config = NULL;
+    free_datetime_test_config(cfg);
+
+    if (saved) {
+        setenv("TZ", saved, 1);
+        free(saved);
+    } else {
+        unsetenv("TZ");
+    }
+    tzset();
+}
+
 void test_repo_add_datetime_null_input_emits_null(void) {
     AppConfig* cfg = make_datetime_test_config("Acuranzo", "mysql");
     TEST_ASSERT_NOT_NULL(cfg);
@@ -532,6 +618,9 @@ int main(void) {
     RUN_TEST(test_repo_add_datetime_sqlite_engine_translates);
     RUN_TEST(test_repo_add_datetime_mysql_engine_translates_fractional);
     RUN_TEST(test_repo_add_datetime_null_input_emits_null);
+    RUN_TEST(test_db2_local_timestamp_shifts_utc_to_process_zone);
+    RUN_TEST(test_db2_local_timestamp_leaves_non_utc_unchanged);
+    RUN_TEST(test_repo_add_datetime_db2_engine_shifts_to_local);
 
     return UNITY_END();
 }

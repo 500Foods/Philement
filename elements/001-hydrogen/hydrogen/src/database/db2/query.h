@@ -32,6 +32,9 @@ char* db2_trim_trailing_whitespace(char* str);
 char* db2_format_datetime_string(char* str);
 char* db2_format_timestamp_string(char* str);
 bool db2_normalize_iso8601_timestamp(const char* input, char* output, size_t output_size);
+/* SQLExecute returned SQL_NO_DATA, or the diagnostic is SQLSTATE 02000
+ * (SQL0100W: no row). That is an empty UPDATE/DELETE, not a failure. */
+bool db2_exec_result_has_no_data(int exec_result, const char* sql_state);
 void db2_complete_standalone_statement(DatabaseHandle* connection, bool success);
 void db2_cleanup_bound_values(void** bound_values, size_t count);
 /* Bind ordered :name parameters, SQLExecute, then release bind storage.

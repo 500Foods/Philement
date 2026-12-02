@@ -83,6 +83,13 @@ bool db2_normalize_iso8601_timestamp(const char* input, char* output, size_t out
     return written == 19;
 }
 
+bool db2_exec_result_has_no_data(int exec_result, const char* sql_state) {
+    if (exec_result == SQL_NO_DATA) {
+        return true;
+    }
+    return sql_state != NULL && strcmp(sql_state, "02000") == 0;
+}
+
 void db2_complete_standalone_statement(DatabaseHandle* connection, bool success) {
     DB2Connection* db2_conn;
     int end_result;
@@ -94,12 +101,10 @@ void db2_complete_standalone_statement(DatabaseHandle* connection, bool success)
     if (!db2_conn || !db2_conn->connection) {
         return;
     }
-    end_result = SQLEndTran_ptr(SQL_HANDLE_DBC, db2_conn->connection,
-                                success ? SQL_COMMIT : SQL_ROLLBACK);
+    end_result = SQLEndTran_ptr(SQL_HANDLE_DBC, db2_conn->connection, success ? SQL_COMMIT : SQL_ROLLBACK);
     if (end_result != SQL_SUCCESS && end_result != SQL_SUCCESS_WITH_INFO) {
         const char* designator = connection->designator ? connection->designator : SR_DATABASE;
-        log_this(designator, "DB2 standalone %s failed: %d", LOG_LEVEL_ERROR, 2,
-                 success ? "commit" : "rollback", end_result);
+        log_this(designator, "DB2 standalone %s failed: %d", LOG_LEVEL_ERROR, 2, success ? "commit" : "rollback", end_result);
     }
 }
 
@@ -366,8 +371,7 @@ bool db2_process_query_results(void* stmt_handle, const char* designator, struct
                 break;
             }
             bool first_row = (row_count == 0);
-            if (!db2_fetch_row_data(stmt_handle, column_names, column_count,
-                                    &json_buffer, &json_buffer_size, &json_buffer_capacity, first_row)) {
+            if (!db2_fetch_row_data(stmt_handle, column_names, column_count, &json_buffer, &json_buffer_size, &json_buffer_capacity, first_row)) {
                 free(json_buffer);
                 db2_cleanup_column_names(column_names, column_count);
                 free(db_result);
@@ -421,8 +425,7 @@ bool db2_process_query_results(void* stmt_handle, const char* designator, struct
 // INTEGER/BOOLEAN/FLOAT use native C types; STRING/TEXT as CHAR/LONGVARCHAR;
 // DATE/TIME/DATETIME/TIMESTAMP parse ISO strings into SQL_*_STRUCT buffers stored in bound_values for cleanup after execute.
 
-bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, TypedParameter* param,
-                                       void** bound_values, long* str_len_indicators, const char* designator) {
+bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, TypedParameter* param, void** bound_values, long* str_len_indicators, const char* designator) {
     if (!stmt_handle || !param || !bound_values || !str_len_indicators || !designator) {
         return false;
     }
@@ -434,14 +437,12 @@ bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, Ty
 
     int bind_result = SQL_SUCCESS;
 
-    log_this(designator, "Binding parameter %u: name=%s, type=%d", LOG_LEVEL_TRACE, 3,
-             (unsigned int)param_index, param->name, param->type);
+    log_this(designator, "Binding parameter %u: name=%s, type=%d", LOG_LEVEL_TRACE, 3, (unsigned int)param_index, param->name, param->type);
 
     if (param->is_null) {
         bound_values[param_index - 1] = NULL;
         str_len_indicators[param_index - 1] = SQL_NULL_DATA;
-        log_this(designator, "Binding NULL parameter %u: name=%s", LOG_LEVEL_TRACE, 2,
-                 (unsigned int)param_index, param->name);
+        log_this(designator, "Binding NULL parameter %u: name=%s", LOG_LEVEL_TRACE, 2, (unsigned int)param_index, param->name);
         bind_result = SQLBindParameter_ptr(stmt_handle, param_index, SQL_PARAM_INPUT,
                                            SQL_C_CHAR, SQL_VARCHAR, 1, 0,
                                            NULL, 0,
@@ -455,8 +456,7 @@ bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, Ty
             if (!bound_values[param_index - 1]) return false;
             *(int*)bound_values[param_index - 1] = (int)param->value.int_value;
             str_len_indicators[param_index - 1] = 0;
-            log_this(designator, "Binding INTEGER parameter %u: value=%d", LOG_LEVEL_TRACE, 2,
-                     (unsigned int)param_index, (int)param->value.int_value);
+            log_this(designator, "Binding INTEGER parameter %u: value=%d", LOG_LEVEL_TRACE, 2, (unsigned int)param_index, (int)param->value.int_value);
             bind_result = SQLBindParameter_ptr(stmt_handle, param_index, SQL_PARAM_INPUT,
                                                SQL_C_LONG, SQL_INTEGER, 0, 0,
                                                bound_values[param_index - 1], 0,
@@ -475,8 +475,7 @@ bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, Ty
             bound_values[param_index - 1] = strdup(bind_str);
             if (!bound_values[param_index - 1]) return false;
             str_len_indicators[param_index - 1] = (long)str_len;
-            log_this(designator, "Binding STRING parameter %u: value='%s', len=%zu", LOG_LEVEL_TRACE, 3,
-                     (unsigned int)param_index, (char*)bound_values[param_index - 1], str_len);
+            log_this(designator, "Binding STRING parameter %u: value='%s', len=%zu", LOG_LEVEL_TRACE, 3, (unsigned int)param_index, (char*)bound_values[param_index - 1], str_len);
             bind_result = SQLBindParameter_ptr(stmt_handle, param_index, SQL_PARAM_INPUT,
                                                SQL_C_CHAR, SQL_CHAR, str_len > 0 ? str_len : 1, 0,
                                                bound_values[param_index - 1], (long)(str_len + 1),
@@ -488,8 +487,7 @@ bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, Ty
             if (!bound_values[param_index - 1]) return false;
             *(short*)bound_values[param_index - 1] = param->value.bool_value ? 1 : 0;
             str_len_indicators[param_index - 1] = 0;
-            log_this(designator, "Binding BOOLEAN parameter %u: value=%d", LOG_LEVEL_TRACE, 2,
-                     (unsigned int)param_index, param->value.bool_value ? 1 : 0);
+            log_this(designator, "Binding BOOLEAN parameter %u: value=%d", LOG_LEVEL_TRACE, 2, (unsigned int)param_index, param->value.bool_value ? 1 : 0);
             bind_result = SQLBindParameter_ptr(stmt_handle, param_index, SQL_PARAM_INPUT,
                                                SQL_C_SHORT, SQL_SMALLINT, 0, 0,
                                                bound_values[param_index - 1], 0,
@@ -501,8 +499,7 @@ bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, Ty
             if (!bound_values[param_index - 1]) return false;
             *(double*)bound_values[param_index - 1] = param->value.float_value;
             str_len_indicators[param_index - 1] = 0;
-            log_this(designator, "Binding FLOAT parameter %u: value=%f", LOG_LEVEL_TRACE, 2,
-                     (unsigned int)param_index, param->value.float_value);
+            log_this(designator, "Binding FLOAT parameter %u: value=%f", LOG_LEVEL_TRACE, 2, (unsigned int)param_index, param->value.float_value);
             bind_result = SQLBindParameter_ptr(stmt_handle, param_index, SQL_PARAM_INPUT,
                                                SQL_C_DOUBLE, SQL_DOUBLE, 0, 0,
                                                bound_values[param_index - 1], 0,
@@ -514,8 +511,7 @@ bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, Ty
             bound_values[param_index - 1] = param->value.text_value ? strdup(param->value.text_value) : strdup("");
             if (!bound_values[param_index - 1]) return false;
             str_len_indicators[param_index - 1] = (long)text_len;
-            log_this(designator, "Binding TEXT parameter %u: len=%zu", LOG_LEVEL_TRACE, 2,
-                     (unsigned int)param_index, text_len);
+            log_this(designator, "Binding TEXT parameter %u: len=%zu", LOG_LEVEL_TRACE, 2, (unsigned int)param_index, text_len);
             bind_result = SQLBindParameter_ptr(stmt_handle, param_index, SQL_PARAM_INPUT,
                                                SQL_C_CHAR, SQL_LONGVARCHAR, text_len > 0 ? text_len : 1, 0,
                                                bound_values[param_index - 1], (long)(text_len + 1),
@@ -543,8 +539,7 @@ bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, Ty
             
             bound_values[param_index - 1] = date_struct;
             str_len_indicators[param_index - 1] = 0;
-            log_this(designator, "Binding DATE parameter %u: %04d-%02d-%02d", LOG_LEVEL_TRACE, 4,
-                     (unsigned int)param_index, year, month, day);
+            log_this(designator, "Binding DATE parameter %u: %04d-%02d-%02d", LOG_LEVEL_TRACE, 4, (unsigned int)param_index, year, month, day);
             bind_result = SQLBindParameter_ptr(stmt_handle, param_index, SQL_PARAM_INPUT,
                                                SQL_C_TYPE_DATE, SQL_TYPE_DATE, 0, 0,
                                                bound_values[param_index - 1], 0,
@@ -572,8 +567,7 @@ bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, Ty
             
             bound_values[param_index - 1] = time_struct;
             str_len_indicators[param_index - 1] = 0;
-            log_this(designator, "Binding TIME parameter %u: %02d:%02d:%02d", LOG_LEVEL_TRACE, 4,
-                     (unsigned int)param_index, hour, minute, second);
+            log_this(designator, "Binding TIME parameter %u: %02d:%02d:%02d", LOG_LEVEL_TRACE, 4, (unsigned int)param_index, hour, minute, second);
             bind_result = SQLBindParameter_ptr(stmt_handle, param_index, SQL_PARAM_INPUT,
                                                SQL_C_TYPE_TIME, SQL_TYPE_TIME, 0, 0,
                                                bound_values[param_index - 1], 0,
@@ -597,8 +591,7 @@ bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, Ty
             bound_values[param_index - 1] = strdup(datetime_value);
             if (!bound_values[param_index - 1]) return false;
             str_len_indicators[param_index - 1] = (long)str_len;
-            log_this(designator, "Binding DATETIME parameter %u as string: value='%s', len=%zu", LOG_LEVEL_TRACE, 3,
-                      (unsigned int)param_index, (char*)bound_values[param_index - 1], str_len);
+            log_this(designator, "Binding DATETIME parameter %u as string: value='%s', len=%zu", LOG_LEVEL_TRACE, 3, (unsigned int)param_index, (char*)bound_values[param_index - 1], str_len);
             bind_result = SQLBindParameter_ptr(stmt_handle, param_index, SQL_PARAM_INPUT,
                                                 SQL_C_CHAR, SQL_TYPE_TIMESTAMP, str_len > 0 ? str_len : 1, 0,
                                                 bound_values[param_index - 1], (long)(str_len + 1),
@@ -623,8 +616,7 @@ bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, Ty
             bound_values[param_index - 1] = strdup(timestamp_value);
             if (!bound_values[param_index - 1]) return false;
             str_len_indicators[param_index - 1] = (long)str_len;
-            log_this(designator, "Binding TIMESTAMP parameter %u as string: value='%s', len=%zu", LOG_LEVEL_TRACE, 3,
-                      (unsigned int)param_index, (char*)bound_values[param_index - 1], str_len);
+            log_this(designator, "Binding TIMESTAMP parameter %u as string: value='%s', len=%zu", LOG_LEVEL_TRACE, 3, (unsigned int)param_index, (char*)bound_values[param_index - 1], str_len);
             bind_result = SQLBindParameter_ptr(stmt_handle, param_index, SQL_PARAM_INPUT,
                                                 SQL_C_CHAR, SQL_TYPE_TIMESTAMP, str_len > 0 ? str_len : 1, 0,
                                                 bound_values[param_index - 1], (long)(str_len + 1),
@@ -634,8 +626,7 @@ bool db2_bind_single_parameter(void* stmt_handle, unsigned short param_index, Ty
     }
 
     if (bind_result != SQL_SUCCESS && bind_result != SQL_SUCCESS_WITH_INFO) {
-        log_this(designator, "Failed to bind parameter %u (type %d) - result: %d", LOG_LEVEL_ERROR, 3,
-                 (unsigned int)param_index, param->type, bind_result);
+        log_this(designator, "Failed to bind parameter %u (type %d) - result: %d", LOG_LEVEL_ERROR, 3, (unsigned int)param_index, param->type, bind_result);
         return false;
     }
 
@@ -759,8 +750,7 @@ bool db2_execute_query(DatabaseHandle* connection, QueryRequest* request, QueryR
             
             // Bind each parameter
             for (size_t i = 0; i < param_count; i++) {
-                if (!db2_bind_single_parameter(stmt_handle, (unsigned short)(i + 1), ordered_params[i],
-                                                bound_values, str_len_indicators, designator)) {
+                if (!db2_bind_single_parameter(stmt_handle, (unsigned short)(i + 1), ordered_params[i], bound_values, str_len_indicators, designator)) {
                     log_this(designator, "DB2 execute_query: Failed to bind parameter %zu", LOG_LEVEL_ERROR, 1, i + 1);
                     db2_cleanup_bound_values(bound_values, i);
                     free(str_len_indicators);
@@ -832,6 +822,14 @@ bool db2_execute_query(DatabaseHandle* connection, QueryRequest* request, QueryR
             log_this(designator, "DB2 query execution failed - result: %d (could not get error details)", LOG_LEVEL_TRACE, 1, exec_result);
         }
 
+        // SQL0100W / SQL_NO_DATA means the UPDATE or DELETE matched nothing.
+        // Callers such as Mail Relay claim and stale recovery need affected_rows 0,
+        // not a failed query.
+        if (db2_exec_result_has_no_data(exec_result, (const char*)sql_state)) {
+            log_this(designator, "DB2 query matched no rows; treating SQL0100W as an empty result", LOG_LEVEL_TRACE, 0);
+            free(error_message);
+        } else {
+
         // Create error result
         QueryResult* error_result = calloc(1, sizeof(QueryResult));
         if (error_result) {
@@ -871,6 +869,7 @@ bool db2_execute_query(DatabaseHandle* connection, QueryRequest* request, QueryR
         SQLFreeHandle_ptr(SQL_HANDLE_STMT, stmt_handle);
         mutex_unlock(&connection->connection_lock);
         return false;
+        }
     }
 
     // Process query results using helper function
@@ -945,8 +944,7 @@ bool db2_execute_prepared(DatabaseHandle* connection, const PreparedStatement* s
     clock_gettime(CLOCK_MONOTONIC, &start_time);
 
     // Bind :name parameters, then execute. Bind storage ends inside the helper.
-    int exec_result = db2_bind_and_execute_prepared(stmt_handle, request->sql_template,
-                                                    request->parameters_json, designator);
+    int exec_result = db2_bind_and_execute_prepared(stmt_handle, request->sql_template, request->parameters_json, designator);
     if (exec_result != SQL_SUCCESS && exec_result != SQL_SUCCESS_WITH_INFO) {
         // Get detailed error information
         unsigned char sql_state[6] = {0};
@@ -972,8 +970,12 @@ bool db2_execute_prepared(DatabaseHandle* connection, const PreparedStatement* s
             log_this(designator, "DB2 prepared statement execution failed - result: %d (could not get error details)", LOG_LEVEL_ERROR, 1, exec_result);
         }
 
-        db2_complete_standalone_statement(connection, false);
-        return false;
+        if (db2_exec_result_has_no_data(exec_result, (const char*)sql_state)) {
+            log_this(designator, "DB2 prepared statement matched no rows; treating SQL0100W as an empty result", LOG_LEVEL_TRACE, 0);
+        } else {
+            db2_complete_standalone_statement(connection, false);
+            return false;
+        }
     }
 
     // Process query results using helper function

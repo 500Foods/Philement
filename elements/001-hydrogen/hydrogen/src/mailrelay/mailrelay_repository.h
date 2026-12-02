@@ -506,16 +506,25 @@ bool repo_add_int64(json_t* root, const char* name, long long value);
 
 // PERSIST_PLAN Phase 2c: engine-aware ISO 8601 -> engine DATETIME translator.
 // MySQL/MariaDB Connector/C rejects the 'T' separator and trailing 'Z' on
-// TIMESTAMP/DATETIME columns; PostgreSQL/SQLite/DB2/Cockroach/Yugabyte accept
-// ISO 8601 unchanged. For DB_ENGINE_MYSQL and DB_ENGINE_SQLITE the helper translates the value to
-// 'YYYY-MM-DD HH:MM:SS' (truncating fractional seconds, dropping trailing 'Z') before storing it
-// under the STRING bucket, because both engines store DATETIME as text and string comparisons in
-// claim/recover queries fail when ISO 8601 'T'/'Z' format is used. For every other engine (PostgreSQL,
-// DB2, CockroachDB, YugabyteDB) the value passes through unchanged so they keep their existing shape.
-// `database_name` resolves to a DatabaseConnection whose `type` selects the engine. Pass NULL or
-// an unrecognised name to fall through unchanged (safe).
+// TIMESTAMP/DATETIME columns. For MySQL, MariaDB, and SQLite the helper
+// translates the value to 'YYYY-MM-DD HH:MM:SS' (truncating fractional
+// seconds, dropping trailing 'Z') before storing it under the STRING bucket,
+// because those engines store DATETIME as text and string comparisons in
+// claim/recover queries fail when ISO 8601 'T'/'Z' format is used.
+// DB2 TIMESTAMP is zone-naive and CURRENT TIMESTAMP is the instance local
+// time, so a trailing 'Z' is shifted into the process local zone in
+// 'YYYY-MM-DD HH:MM:SS' form. PostgreSQL, CockroachDB, and YugabyteDB keep
+// the UTC ISO form. `database_name` resolves to a DatabaseConnection whose
+// `type` selects the engine. Pass NULL or an unrecognised name to fall
+// through unchanged (safe).
 bool repo_add_datetime(json_t* root, const char* name, const char* iso8601,
                        const char* database_name);
+
+// Shift a UTC ISO 8601 instant (trailing 'Z') into the process local zone
+// as 'YYYY-MM-DD HH:MM:SS' for DB2 CURRENT TIMESTAMP comparisons. Values
+// without a 'T' at index 10 or without 'Z' are copied unchanged. The caller
+// frees the result. NULL on allocation failure; NULL input returns NULL.
+char* mailrelay_repo_db2_local_timestamp(const char* iso8601);
 
 // PERSIST_PLAN Phase 2c: low-level ISO 8601 -> text DATETIME translator for engines that store
 // timestamps as TEXT (MySQL DATETIME, SQLite text). Exposed (non-static) so Unity tests can

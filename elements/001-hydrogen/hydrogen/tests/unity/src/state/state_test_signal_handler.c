@@ -24,6 +24,8 @@ void test_signal_handler_sigterm_rapid_shutdown(void);
 void test_signal_handler_invalid_signal(void);
 void test_signal_handler_multiple_sighup(void);
 void test_signal_handler_flags_after_sigint(void);
+void test_signal_handler_sigint_cancels_restart(void);
+void test_signal_handler_sighup_ignored_during_shutdown(void);
 
 void setUp(void) {
     // Reset all state flags before each test
@@ -147,6 +149,32 @@ void test_signal_handler_flags_after_sigint(void) {
     TEST_ASSERT_EQUAL(0, server_running);
 }
 
+void test_signal_handler_sigint_cancels_restart(void) {
+    server_running = 1;
+    restart_requested = 1;
+    restart_count = 2;
+
+    signal_handler(SIGINT);
+
+    TEST_ASSERT_EQUAL(0, restart_requested);
+    TEST_ASSERT_EQUAL(2, restart_count);
+    TEST_ASSERT_EQUAL(1, signal_based_shutdown);
+    TEST_ASSERT_EQUAL(0, server_running);
+    TEST_ASSERT_EQUAL(1, server_stopping);
+}
+
+void test_signal_handler_sighup_ignored_during_shutdown(void) {
+    signal_based_shutdown = 1;
+    restart_requested = 0;
+    restart_count = 3;
+
+    signal_handler(SIGHUP);
+
+    TEST_ASSERT_EQUAL(3, restart_count);
+    TEST_ASSERT_EQUAL(0, restart_requested);
+    TEST_ASSERT_EQUAL(1, signal_based_shutdown);
+}
+
 // Main function - only compiled when this file is run standalone
 #ifndef STATE_TEST_RUNNER
 int main(void) {
@@ -158,6 +186,8 @@ int main(void) {
     RUN_TEST(test_signal_handler_invalid_signal);
     RUN_TEST(test_signal_handler_multiple_sighup);
     RUN_TEST(test_signal_handler_flags_after_sigint);
+    RUN_TEST(test_signal_handler_sigint_cancels_restart);
+    RUN_TEST(test_signal_handler_sighup_ignored_during_shutdown);
 
     return UNITY_END();
 }

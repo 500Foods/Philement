@@ -872,8 +872,75 @@ foreach(TEST_SOURCE ${UNITY_TEST_SOURCES})
         -lgcov
     )
 
-    # Add extra link flags
+    # Add extra link flags.
+    # Auth handler tests wrap the calls those objects make. The shared Unity
+    # objects keep the real symbol names; --wrap sends them to the test.
     target_link_options(${TEST_NAME} PRIVATE -Wl,--gc-sections)
+    if(TEST_NAME STREQUAL "password_test_handlers")
+        target_link_options(${TEST_NAME} PRIVATE
+            -Wl,--wrap=api_buffer_post_data
+            -Wl,--wrap=api_free_post_buffer
+            -Wl,--wrap=api_parse_json_body
+            -Wl,--wrap=api_send_error_and_cleanup
+            -Wl,--wrap=api_send_json_response
+            -Wl,--wrap=compute_password_hash
+            -Wl,--wrap=execute_auth_query
+            -Wl,--wrap=free_jwt_validation_result
+            -Wl,--wrap=free_query_result
+            -Wl,--wrap=oidc_rp_find_provider
+            -Wl,--wrap=validate_jwt_from_header
+            -Wl,--wrap=verify_password_and_status_code
+        )
+    elseif(TEST_NAME STREQUAL "renew_test_handler_branches")
+        target_link_options(${TEST_NAME} PRIVATE
+            -Wl,--wrap=access_token_refresh_roles
+            -Wl,--wrap=api_buffer_post_data
+            -Wl,--wrap=api_free_post_buffer
+            -Wl,--wrap=api_get_client_ip
+            -Wl,--wrap=api_parse_json_body
+            -Wl,--wrap=api_send_error_and_cleanup
+            -Wl,--wrap=api_send_json_response
+            -Wl,--wrap=compute_token_hash
+            -Wl,--wrap=create_renew_error_response
+            -Wl,--wrap=create_renew_success_response
+            -Wl,--wrap=extract_database_from_request_or_claims_renew
+            -Wl,--wrap=extract_token_from_authorization_header
+            -Wl,--wrap=free_jwt_validation_result
+            -Wl,--wrap=generate_new_jwt
+            -Wl,--wrap=get_jwt_validation_error_message_renew
+            -Wl,--wrap=update_jwt_storage
+            -Wl,--wrap=validate_token_and_extract_claims
+        )
+    elseif(TEST_NAME STREQUAL "tokens_test_handlers")
+        target_link_options(${TEST_NAME} PRIVATE
+            -Wl,--wrap=access_token_grant_clear
+            -Wl,--wrap=access_token_held_roles
+            -Wl,--wrap=access_token_insert
+            -Wl,--wrap=access_token_issue_secret
+            -Wl,--wrap=access_token_list
+            -Wl,--wrap=access_token_load
+            -Wl,--wrap=access_token_revoke
+            -Wl,--wrap=api_buffer_post_data
+            -Wl,--wrap=api_free_post_buffer
+            -Wl,--wrap=api_get_client_ip
+            -Wl,--wrap=api_parse_json_body
+            -Wl,--wrap=api_send_error_and_cleanup
+            -Wl,--wrap=api_send_json_response
+            -Wl,--wrap=compute_token_hash
+            -Wl,--wrap=free_account_info
+            -Wl,--wrap=free_jwt_validation_result
+            -Wl,--wrap=generate_jwt
+            -Wl,--wrap=store_jwt
+            -Wl,--wrap=validate_jwt_from_header
+        )
+    elseif(TEST_NAME STREQUAL "tokens_store_test_queries")
+        target_link_options(${TEST_NAME} PRIVATE
+            -Wl,--wrap=auth_roles_from_database
+            -Wl,--wrap=compute_token_hash
+            -Wl,--wrap=execute_auth_query
+            -Wl,--wrap=free_query_result
+        )
+    endif()
 
     # Set output directory for test executable (place in subdirectory to match source structure)
     if(TEST_DIR AND NOT TEST_DIR STREQUAL ".")

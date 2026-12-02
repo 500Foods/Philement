@@ -25,6 +25,7 @@
 // System includes
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 // Default query timeout when no config value is available.
 #define MAILRELAY_REPO_DEFAULT_TIMEOUT_SECONDS 30
@@ -88,10 +89,7 @@ bool mailrelay_repo_default_execute(int query_ref, const char* params_json, mail
     DatabaseQueue* db_queue = database_queue_manager_get_database(global_queue_manager, database);
     if (!db_queue) {
         log_this(SR_MAIL_RELAY, "Mail Relay repository: database queue not found for '%s'", LOG_LEVEL_ERROR, 1, database);
-        mailrelay_repo_invoke_callback(callback, user_data,
-                                       MAILRELAY_REPO_NO_DATABASE,
-                                       "Mail Relay database queue not available",
-                                       NULL, 0);
+        mailrelay_repo_invoke_callback(callback, user_data, MAILRELAY_REPO_NO_DATABASE, "Mail Relay database queue not available", NULL, 0);
         return false;
     }
 
@@ -99,19 +97,13 @@ bool mailrelay_repo_default_execute(int query_ref, const char* params_json, mail
         db_queue->query_cache, query_ref, SR_MAIL_RELAY);
     if (!cache_entry) {
         log_this(SR_MAIL_RELAY, "Mail Relay repository: QueryRef %d not found in cache for database '%s'", LOG_LEVEL_ERROR, 2, query_ref, database);
-        mailrelay_repo_invoke_callback(callback, user_data,
-                                       MAILRELAY_REPO_QUERY_NOT_FOUND,
-                                       "Mail Relay QueryRef not found in cache",
-                                       NULL, 0);
+        mailrelay_repo_invoke_callback(callback, user_data, MAILRELAY_REPO_QUERY_NOT_FOUND, "Mail Relay QueryRef not found in cache", NULL, 0);
         return false;
     }
 
     char* query_id = generate_query_id();
     if (!query_id) {
-        mailrelay_repo_invoke_callback(callback, user_data,
-                                       MAILRELAY_REPO_SUBMIT_FAILED,
-                                       "Failed to generate query ID",
-                                       NULL, 0);
+        mailrelay_repo_invoke_callback(callback, user_data, MAILRELAY_REPO_SUBMIT_FAILED, "Failed to generate query ID", NULL, 0);
         return false;
     }
 
@@ -128,20 +120,14 @@ bool mailrelay_repo_default_execute(int query_ref, const char* params_json, mail
         .affected_rows = 0
     };
     if (!db_query.query_template) {
-        mailrelay_repo_invoke_callback(callback, user_data,
-                                       MAILRELAY_REPO_SUBMIT_FAILED,
-                                       "Failed to duplicate query template",
-                                       NULL, 0);
+        mailrelay_repo_invoke_callback(callback, user_data, MAILRELAY_REPO_SUBMIT_FAILED, "Failed to duplicate query template", NULL, 0);
         free(query_id);
         return false;
     }
 
     PendingResultManager* pending_mgr = get_pending_result_manager();
     if (!pending_mgr) {
-        mailrelay_repo_invoke_callback(callback, user_data,
-                                       MAILRELAY_REPO_SUBMIT_FAILED,
-                                       "Pending result manager unavailable",
-                                       NULL, 0);
+        mailrelay_repo_invoke_callback(callback, user_data, MAILRELAY_REPO_SUBMIT_FAILED, "Pending result manager unavailable", NULL, 0);
         free(query_id);
         free(db_query.query_template);
         free(db_query.parameter_json);
@@ -150,10 +136,7 @@ bool mailrelay_repo_default_execute(int query_ref, const char* params_json, mail
 
     PendingQueryResult* pending = pending_result_register(pending_mgr, query_id, MAILRELAY_REPO_DEFAULT_TIMEOUT_SECONDS, SR_MAIL_RELAY);
     if (!pending) {
-        mailrelay_repo_invoke_callback(callback, user_data,
-                                       MAILRELAY_REPO_SUBMIT_FAILED,
-                                       "Failed to register pending result",
-                                       NULL, 0);
+        mailrelay_repo_invoke_callback(callback, user_data, MAILRELAY_REPO_SUBMIT_FAILED, "Failed to register pending result", NULL, 0);
         free(query_id);
         free(db_query.query_template);
         free(db_query.parameter_json);
@@ -163,10 +146,7 @@ bool mailrelay_repo_default_execute(int query_ref, const char* params_json, mail
     bool submit_success = database_queue_submit_query(db_queue, &db_query);
     if (!submit_success) {
         log_this(SR_MAIL_RELAY, "Mail Relay repository: failed to submit query for QueryRef %d", LOG_LEVEL_ERROR, 1, query_ref);
-        mailrelay_repo_invoke_callback(callback, user_data,
-                                       MAILRELAY_REPO_SUBMIT_FAILED,
-                                       "Failed to submit query",
-                                       NULL, 0);
+        mailrelay_repo_invoke_callback(callback, user_data, MAILRELAY_REPO_SUBMIT_FAILED, "Failed to submit query", NULL, 0);
         pending_result_unregister(pending_mgr, pending, SR_MAIL_RELAY);
         free(query_id);
         free(db_query.query_template);
@@ -177,10 +157,7 @@ bool mailrelay_repo_default_execute(int query_ref, const char* params_json, mail
     int wait_result = pending_result_wait(pending, SR_MAIL_RELAY);
     if (wait_result != 0) {
         log_this(SR_MAIL_RELAY, "Mail Relay repository: query timed out for QueryRef %d", LOG_LEVEL_ERROR, 1, query_ref);
-        mailrelay_repo_invoke_callback(callback, user_data,
-                                       MAILRELAY_REPO_TIMEOUT,
-                                       "Query execution timed out",
-                                       NULL, 0);
+        mailrelay_repo_invoke_callback(callback, user_data, MAILRELAY_REPO_TIMEOUT, "Query execution timed out", NULL, 0);
         pending_result_unregister(pending_mgr, pending, SR_MAIL_RELAY);
         free(query_id);
         free(db_query.query_template);
@@ -338,9 +315,62 @@ char* mailrelay_repo_translate_iso8601(const char* iso8601) {
     return out;
 }
 
+// DB2 TIMESTAMP is zone-naive and CURRENT TIMESTAMP follows the instance
+// local zone. format_iso_time writes UTC. Storing those digits unchanged
+// makes next_attempt_at look hours ahead of CURRENT TIMESTAMP, so QueryRef
+// 154's claim matches no row (SQL0100W) and the message is dropped.
+char* mailrelay_repo_db2_local_timestamp(const char* iso8601) {
+    int year = 0;
+    int month = 0;
+    int day = 0;
+    int hour = 0;
+    int minute = 0;
+    int second = 0;
+    struct tm tm_utc;
+    struct tm local_tm;
+    time_t parsed;
+    char* out;
+    size_t n;
+
+    if (!iso8601) {
+        return NULL;
+    }
+    n = strlen(iso8601);
+    if (n < 20 || iso8601[10] != 'T' || strchr(iso8601, 'Z') == NULL) {
+        return strdup(iso8601);
+    }
+    if (sscanf(iso8601, "%d-%d-%dT%d:%d:%d",
+               &year, &month, &day, &hour, &minute, &second) != 6) {
+        return strdup(iso8601);
+    }
+
+    memset(&tm_utc, 0, sizeof(tm_utc));
+    tm_utc.tm_year = year - 1900;
+    tm_utc.tm_mon = month - 1;
+    tm_utc.tm_mday = day;
+    tm_utc.tm_hour = hour;
+    tm_utc.tm_min = minute;
+    tm_utc.tm_sec = second;
+    tm_utc.tm_isdst = 0;
+    parsed = timegm(&tm_utc);
+    if (parsed == (time_t)-1 || localtime_r(&parsed, &local_tm) == NULL) {
+        return strdup(iso8601);
+    }
+
+    out = malloc(20);
+    if (!out) {
+        return NULL;
+    }
+    if (strftime(out, 20, "%Y-%m-%d %H:%M:%S", &local_tm) != 19) {
+        free(out);
+        return NULL;
+    }
+    return out;
+}
+
 // PERSIST_PLAN Phase 2c: see header for the contract. Engine lookup is by DatabaseConnection->type. MySQL and SQLite both store DATETIME as
 // text, so ISO 8601 'T'/'Z' format must be translated to 'YYYY-MM-DD HH:MM:SS' for string comparisons in claim/recover queries to work.
-// PostgreSQL and DB2 use native timestamp types where the engine handles format conversion; pass through unchanged.
+// PostgreSQL keeps the UTC ISO form. DB2 shifts that UTC instant into the process local zone so it matches CURRENT TIMESTAMP.
 // A missing app_config, unresolved name, or NULL input falls through to repo_add_string unchanged.
 bool repo_add_datetime(json_t* root, const char* name, const char* iso8601, const char* database_name) {
     if (!root || !name) {
@@ -358,12 +388,15 @@ bool repo_add_datetime(json_t* root, const char* name, const char* iso8601, cons
     }
 
     bool needs_translation = (strcmp(conn->type, "mysql") == 0) || (strcmp(conn->type, "mariadb") == 0) || (strcmp(conn->type, "sqlite") == 0);
+    bool needs_db2_local = strcmp(conn->type, "db2") == 0;
 
-    if (!needs_translation) {
+    if (!needs_translation && !needs_db2_local) {
         return repo_add_string(root, name, iso8601);
     }
 
-    char* translated = mailrelay_repo_translate_iso8601(iso8601);
+    char* translated = needs_db2_local
+        ? mailrelay_repo_db2_local_timestamp(iso8601)
+        : mailrelay_repo_translate_iso8601(iso8601);
     if (!translated) {
         // Translation failed (OOM). Fall back to the original value rather than silently dropping the bind.
         return repo_add_string(root, name, iso8601);
@@ -387,19 +420,13 @@ bool repo_add_datetime(json_t* root, const char* name, const char* iso8601, cons
 
 bool repo_execute_json(int query_ref, json_t* params, mailrelay_repo_callback_fn callback, void* user_data) {
     if (!params) {
-        mailrelay_repo_invoke_callback(callback, user_data,
-                                       MAILRELAY_REPO_INVALID_ARGS,
-                                       "Failed to build query parameters",
-                                       NULL, 0);
+        mailrelay_repo_invoke_callback(callback, user_data, MAILRELAY_REPO_INVALID_ARGS, "Failed to build query parameters", NULL, 0);
         return false;
     }
     char* params_json = json_dumps(params, JSON_COMPACT);
     json_decref(params);
     if (!params_json) {
-        mailrelay_repo_invoke_callback(callback, user_data,
-                                       MAILRELAY_REPO_INVALID_ARGS,
-                                       "Failed to serialize query parameters",
-                                       NULL, 0);
+        mailrelay_repo_invoke_callback(callback, user_data, MAILRELAY_REPO_INVALID_ARGS, "Failed to serialize query parameters", NULL, 0);
         return false;
     }
 
@@ -482,19 +509,14 @@ bool mailrelay_repo_queue_claim_next(const MailRelayRepoQueueClaimNext* params,
 
     const char* database = mailrelay_repo_resolve_database();
     if (!database) {
-        mailrelay_repo_invoke_callback(callback, user_data,
-                                       MAILRELAY_REPO_NO_DATABASE,
-                                       "Mail Relay database not configured",
-                                       NULL, 0);
+        mailrelay_repo_invoke_callback(callback, user_data, MAILRELAY_REPO_NO_DATABASE, "Mail Relay database not configured", NULL, 0);
         return false;
     }
 
     DatabaseQueue* db_queue = database_queue_manager_get_database(global_queue_manager, database);
     if (!db_queue) {
-        mailrelay_repo_invoke_callback(callback, user_data,
-                                       MAILRELAY_REPO_NO_DATABASE,
-                                       "Mail Relay database queue not available",
-                                       NULL, 0);
+        mailrelay_repo_invoke_callback(callback, user_data, MAILRELAY_REPO_NO_DATABASE,
+                                       "Mail Relay database queue not available", NULL, 0);
         return false;
     }
 

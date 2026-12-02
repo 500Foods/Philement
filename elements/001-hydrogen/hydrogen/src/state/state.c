@@ -85,6 +85,13 @@ network_info_t *net_info = NULL;
 void signal_handler(int sig) {
     switch (sig) {
         case SIGHUP:
+            // SIGINT/SIGTERM already asked the process to exit. A later SIGHUP
+            // must not set restart_requested again or the in-progress landing
+            // will bring the server back (and keep its listen port).
+            if (signal_based_shutdown) {
+                log_this(SR_SHUTDOWN, "SIGHUP ignored; shutdown already requested", LOG_LEVEL_STATE, 0);
+                break;
+            }
             // Set restart flags before initiating shutdown
             restart_requested = 1;
             restart_count++;
@@ -102,6 +109,8 @@ void signal_handler(int sig) {
             break;
         case SIGINT:
         case SIGTERM:
+            // Cancel a SIGHUP restart that is already inside graceful_shutdown.
+            restart_requested = 0;
             // Record shutdown start time immediately when signal received
             record_shutdown_start_time();
             
