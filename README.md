@@ -66,11 +66,11 @@ NOTE: Please refer to individual projects for a more nuanced breakdown.
 The Hydrogen project, for example, shows the lines of C code grouped into core project code and unit testing code, and combines C and C header files into the same row, along with providing additional statistics.
 <!--CLOC-START -->
 ```cloc
-Last updated at 2026-12-03 20:56:30 UTC
+Last updated at 2026-12-03 22:49:40 UTC
 -------------------------------------------------------------------------------
 Language                     files          blank        comment           code
 -------------------------------------------------------------------------------
-JSON                           676            501              0        2252971
+JSON                           674            501              0        2252853
 C                             1919          78312          62649         340352
 Lua                            921          26016          23168         228288
 Text                           419            413              0         187099
@@ -94,7 +94,7 @@ YAML                             2              8             13             37
 Pascal                           2             11              2             31
 MSBuild script                   1              3              0             11
 -------------------------------------------------------------------------------
-SUM:                          6067         183983         299826        3365355
+SUM:                          6065         183983         299826        3365237
 -------------------------------------------------------------------------------
 538 Files were skipped (duplicate, binary, or without source code):
   css: 174
