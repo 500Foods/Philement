@@ -8,7 +8,12 @@
  * - HYDROGEN_SERVER_URL (default: https://lithium.500courses.com)
  * - DEV_500C_USER / DEV_500C_PASS (500 Courses test account; not
  *   HYDROGEN_DEMO_*, which belongs to Hydrogen's own demo database)
- * - HYDROGEN_DEMO_API_KEY (Hydrogen install API key)
+ * - LITHIUM_5C_API_KEY (500 Courses Lithium front-end API key, licence 9001; lives in ~/.festival.env.
+ *   Not HYDROGEN_DEMO_API_KEY, the seed key was rotated out of the live site 2026-12-09)
+ *
+ * NOTE 2026-12-09: the stock `testuser` (account 2) was DISABLED on lithium.500courses.com by decision of
+ * Andrew, so the login-based tests here now fail with 'Invalid credentials' until a test account is
+ * re-enabled or DEV_500C_USER/PASS point at another enabled account.
  *
  * Tests are skipped (it.skip / skip()) if the server or credentials
  * are not available. They must not pass silently.
@@ -23,7 +28,8 @@ const API_PREFIX = '/api';
 // 500 Courses Lithium account — do not use HYDROGEN_DEMO_* (Hydrogen demo DB).
 const LOGIN_ID = process.env.DEV_500C_USER;
 const PASSWORD = process.env.DEV_500C_PASS;
-const API_KEY = process.env.HYDROGEN_DEMO_API_KEY;
+// 2026-12-09 (garnet): was HYDROGEN_DEMO_API_KEY (the public seed key, now rejected). Set in ~/.festival.env.
+const API_KEY = process.env.LITHIUM_5C_API_KEY;
 const DATABASE = 'Lithium';
 
 let tlsWarned = false;
@@ -148,7 +154,7 @@ describe('Auth Integration', () => {
   // Synchronous check for credentials
   if (!credentialsAvailable) {
     console.warn(`\n⚠️  Missing credentials for integration tests`);
-    console.warn('   Set DEV_500C_USER, DEV_500C_PASS, HYDROGEN_DEMO_API_KEY');
+    console.warn('   Set DEV_500C_USER, DEV_500C_PASS, LITHIUM_5C_API_KEY');
   }
 
   beforeAll(async () => {

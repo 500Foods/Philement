@@ -5,6 +5,8 @@
 #
 
 set -e
+# 2026-12-09 (garnet): load test keys (LITHIUM_5C_API_KEY, DEV_500C_*) so no manual export is needed.
+[ -r "$HOME/.festival.env" ] && source "$HOME/.festival.env"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
