@@ -66,37 +66,38 @@ NOTE: Please refer to individual projects for a more nuanced breakdown.
 The Hydrogen project, for example, shows the lines of C code grouped into core project code and unit testing code, and combines C and C header files into the same row, along with providing additional statistics.
 <!--CLOC-START -->
 ```cloc
-Last updated at 2026-12-05 21:34:42 UTC
--------------------------------------------------------------------------------
-Language                     files          blank        comment           code
--------------------------------------------------------------------------------
-JSON                           676            503              0        2269121
-C                             1919          78312          62649         340352
-Lua                            921          26016          23168         228288
-Text                           421            415              0         188403
-Markdown                       842          45222            279         149322
-JavaScript                     435          15147          20852          92946
-Bourne Shell                   242           9242         175088          55786
-CSS                             99           3604           1911          18591
-SVG                             16             17             27          17585
-C/C++ Header                   394           4661          15138          14900
-HTML                            45            273            221           3607
-CMake                           19            177            438           1642
-make                            13            134             89            686
-TOML                             1             55             35            449
-C++                              2             67             29            418
-SQL                             14             41             64            252
-Python                           1             36              9            195
-zsh                              2             31             42             97
-C#                               1             11             20             47
-Delphi Form                      1              1              0             43
-YAML                             2              8             13             37
-Pascal                           2             11              2             31
-MSBuild script                   1              3              0             11
--------------------------------------------------------------------------------
-SUM:                          6069         183987         300074        3382809
--------------------------------------------------------------------------------
-538 Files were skipped (duplicate, binary, or without source code):
+Last updated at 2026-12-11 16:39:41 UTC
+--------------------------------------------------------------------------------
+Language                      files          blank        comment           code
+--------------------------------------------------------------------------------
+JSON                            682            509              0        2317925
+C                              1919          78312          62649         340352
+Lua                             921          26016          23168         228288
+Text                            427            421              0         192315
+Markdown                        843          45407            280         149745
+JavaScript                      435          15147          20858          92946
+Bourne Shell                    242           9242         175105          55787
+CSS                              99           3604           1911          18591
+SVG                              16             17             27          17591
+C/C++ Header                    394           4661          15138          14900
+HTML                             45            273            221           3607
+CMake                            19            177            438           1642
+make                             13            134             89            686
+TOML                              1             55             35            449
+C++                               2             67             29            418
+SQL                              14             41             64            252
+Python                            1             36              9            195
+Bourne Again Shell                1             33             20            100
+zsh                               2             31             42             97
+C#                                1             11             20             47
+Delphi Form                       1              1              0             43
+YAML                              2              8             13             37
+Pascal                            2             11              2             31
+MSBuild script                    1              3              0             11
+--------------------------------------------------------------------------------
+SUM:                           6083         184217         300118        3436055
+--------------------------------------------------------------------------------
+540 Files were skipped (duplicate, binary, or without source code):
   css: 174
   html: 136
   md: 37
@@ -115,6 +116,7 @@ SUM:                          6069         183987         300074        3382809
   woff2: 4
   clp: 3
   ico: 3
+  bak-20261209t1459pct: 2
   ggignore: 2
   gitattributes: 2
   lintignore-markdown: 2
