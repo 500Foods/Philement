@@ -1,20 +1,20 @@
 {
     "metadata": {
         "generated": "2026-12-11",
-        "timestamp": "2026-Dec-11 (Fri) 08:44:51 PCT",
+        "timestamp": "2026-Dec-11 (Fri) 14:43:50 PCT",
         "version": "1.0.0"
     },
     "summary": {
-        "total_tests": 3149,
-        "total_passed": 3139,
-        "total_failed": 10,
-        "total_elapsed": "1906.170231108",
-        "total_running_time": "3321.546",
-        "elapsed_formatted": "00:31:46.170",
-        "running_time_formatted": "00:55:21.546",
-        "unity_coverage": "77.222",
-        "blackbox_coverage": "60.456",
-        "combined_coverage": "86.442"
+        "total_tests": 3151,
+        "total_passed": 3148,
+        "total_failed": 3,
+        "total_elapsed": "1308.428192258",
+        "total_running_time": "2431.644",
+        "elapsed_formatted": "00:21:48.428",
+        "running_time_formatted": "00:40:31.644",
+        "unity_coverage": "77.215",
+        "blackbox_coverage": "60.572",
+        "combined_coverage": "86.499"
     },
     "test_results": {
         "data": [
@@ -26,7 +26,7 @@
         "tests": 18,
         "pass": 18,
         "fail": 0,
-        "elapsed": 108.053
+        "elapsed": 109.405
     },
     {
         "group": 0,
@@ -36,7 +36,7 @@
         "tests": 9,
         "pass": 9,
         "fail": 0,
-        "elapsed": 0.336
+        "elapsed": 0.248
     },
     {
         "group": 0,
@@ -46,7 +46,7 @@
         "tests": 63,
         "pass": 63,
         "fail": 0,
-        "elapsed": 25.301
+        "elapsed": 26.386
     },
     {
         "group": 0,
@@ -56,7 +56,7 @@
         "tests": 4,
         "pass": 4,
         "fail": 0,
-        "elapsed": 11.822
+        "elapsed": 12.724
     },
     {
         "group": 1,
@@ -66,7 +66,7 @@
         "tests": 1391,
         "pass": 1391,
         "fail": 0,
-        "elapsed": 137.230
+        "elapsed": 139.598
     },
     {
         "group": 1,
@@ -76,7 +76,7 @@
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 0.980
+        "elapsed": 1.261
     },
     {
         "group": 1,
@@ -86,7 +86,7 @@
         "tests": 15,
         "pass": 15,
         "fail": 0,
-        "elapsed": 2.026
+        "elapsed": 2.515
     },
     {
         "group": 1,
@@ -96,7 +96,7 @@
         "tests": 35,
         "pass": 35,
         "fail": 0,
-        "elapsed": 5.462
+        "elapsed": 49.324
     },
     {
         "group": 1,
@@ -106,7 +106,7 @@
         "tests": 20,
         "pass": 20,
         "fail": 0,
-        "elapsed": 1.258
+        "elapsed": 1.453
     },
     {
         "group": 1,
@@ -116,27 +116,27 @@
         "tests": 4,
         "pass": 4,
         "fail": 0,
-        "elapsed": 0.310
+        "elapsed": 0.485
     },
     {
         "group": 1,
         "test_id": "16-SHD",
-        "test_name": "Shutdown  {BLUE}cycle: 0.302s{RESET}",
+        "test_name": "Shutdown  {BLUE}cycle: 0.301s{RESET}",
         "test_version": "4.0.0",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 0.787
+        "elapsed": 0.877
     },
     {
         "group": 1,
         "test_id": "17-UPD",
-        "test_name": "Startup/Shutdown  {BLUE}cycle: 0.176s /  0.226s{RESET}",
+        "test_name": "Startup/Shutdown  {BLUE}cycle: 0.238s /  0.176s{RESET}",
         "test_version": "5.1.0",
         "tests": 11,
         "pass": 11,
         "fail": 0,
-        "elapsed": 1.696
+        "elapsed": 1.869
     },
     {
         "group": 1,
@@ -146,7 +146,7 @@
         "tests": 9,
         "pass": 9,
         "fail": 0,
-        "elapsed": 3.569
+        "elapsed": 4.149
     },
     {
         "group": 1,
@@ -156,7 +156,7 @@
         "tests": 8,
         "pass": 8,
         "fail": 0,
-        "elapsed": 1.259
+        "elapsed": 1.380
     },
     {
         "group": 2,
@@ -166,27 +166,27 @@
         "tests": 11,
         "pass": 11,
         "fail": 0,
-        "elapsed": 0.831
+        "elapsed": 0.959
     },
     {
         "group": 2,
         "test_id": "21-SYS",
-        "test_name": "Endpoints  {BLUE}avg: 8.390ms{RESET}",
+        "test_name": "Endpoints  {BLUE}avg: 12.217ms{RESET}",
         "test_version": "6.1.0",
         "tests": 11,
         "pass": 11,
         "fail": 0,
-        "elapsed": 1.317
+        "elapsed": 1.635
     },
     {
         "group": 2,
         "test_id": "22-SWG",
-        "test_name": "Swagger  {BLUE}avg: 0.971ms{RESET}",
+        "test_name": "Swagger  {BLUE}avg: 2.658ms{RESET}",
         "test_version": "7.5.0",
         "tests": 27,
         "pass": 27,
         "fail": 0,
-        "elapsed": 2.368
+        "elapsed": 2.311
     },
     {
         "group": 2,
@@ -196,7 +196,7 @@
         "tests": 23,
         "pass": 23,
         "fail": 0,
-        "elapsed": 1.504
+        "elapsed": 1.854
     },
     {
         "group": 2,
@@ -206,7 +206,7 @@
         "tests": 13,
         "pass": 13,
         "fail": 0,
-        "elapsed": 1.261
+        "elapsed": 1.445
     },
     {
         "group": 2,
@@ -216,7 +216,7 @@
         "tests": 40,
         "pass": 40,
         "fail": 0,
-        "elapsed": 30.359
+        "elapsed": 31.077
     },
     {
         "group": 2,
@@ -226,7 +226,7 @@
         "tests": 25,
         "pass": 25,
         "fail": 0,
-        "elapsed": 7.433
+        "elapsed": 6.064
     },
     {
         "group": 3,
@@ -236,27 +236,27 @@
         "tests": 39,
         "pass": 39,
         "fail": 0,
-        "elapsed": 14.103
+        "elapsed": 13.118
     },
     {
         "group": 3,
         "test_id": "32-PGQ",
-        "test_name": "PostgreSQL Migration  {BLUE}cyc: 0.003s, mig: 0{RESET}",
+        "test_name": "PostgreSQL Migration  {BLUE}cyc: 0.005s, mig: 0{RESET}",
         "test_version": "1.1.2",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 2.202
+        "elapsed": 1.788
     },
     {
         "group": 3,
         "test_id": "33-MYS",
-        "test_name": "MySQL Migration  {BLUE}cyc: 0.003s, mig: 0{RESET}",
+        "test_name": "MySQL Migration  {BLUE}cyc: 0.002s, mig: 0{RESET}",
         "test_version": "1.1.2",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 1.980
+        "elapsed": 12.577
     },
     {
         "group": 3,
@@ -271,22 +271,22 @@
     {
         "group": 3,
         "test_id": "35-DB2",
-        "test_name": "DB2 Migration  {BLUE}cyc: 0.004s, mig: 0{RESET}",
+        "test_name": "DB2 Migration  {BLUE}cyc: 0.003s, mig: 0{RESET}",
         "test_version": "1.1.2",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 5.853
+        "elapsed": 4.935
     },
     {
         "group": 3,
         "test_id": "36-MDB",
-        "test_name": "MariaDB Migration  {BLUE}cyc: 0.002s, mig: 0{RESET}",
+        "test_name": "MariaDB Migration  {BLUE}cyc: 0.005s, mig: 0{RESET}",
         "test_version": "1.1.2",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 9.597
+        "elapsed": 8.566
     },
     {
         "group": 3,
@@ -296,17 +296,17 @@
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 2.761
+        "elapsed": 2.118
     },
     {
         "group": 3,
         "test_id": "38-YDB",
-        "test_name": "YugabyteDB Migration  {BLUE}cyc: 0.006s, mig: 0{RESET}",
+        "test_name": "YugabyteDB Migration  {BLUE}cyc: 0.005s, mig: 0{RESET}",
         "test_version": "1.1.1",
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 8.640
+        "elapsed": 3.189
     },
     {
         "group": 3,
@@ -316,7 +316,7 @@
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 2.381
+        "elapsed": 2.151
     },
     {
         "group": 4,
@@ -326,7 +326,7 @@
         "tests": 117,
         "pass": 117,
         "fail": 0,
-        "elapsed": 152.906
+        "elapsed": 34.520
     },
     {
         "group": 4,
@@ -336,7 +336,7 @@
         "tests": 13,
         "pass": 13,
         "fail": 0,
-        "elapsed": 88.941
+        "elapsed": 69.406
     },
     {
         "group": 4,
@@ -346,27 +346,27 @@
         "tests": 88,
         "pass": 88,
         "fail": 0,
-        "elapsed": 42.961
+        "elapsed": 42.636
     },
     {
         "group": 4,
         "test_id": "43-SCR",
         "test_name": "Scripting  {BLUE}engines: 8{RESET}",
         "test_version": "2.9.0",
-        "tests": 50,
-        "pass": 49,
-        "fail": 1,
-        "elapsed": 103.941
+        "tests": 52,
+        "pass": 52,
+        "fail": 0,
+        "elapsed": 43.327
     },
     {
         "group": 4,
         "test_id": "44-EXN",
-        "test_name": "Exercise Native  {BLUE}growth: 319 B/req{RESET}",
+        "test_name": "Exercise Native  {BLUE}growth: 113 B/req{RESET}",
         "test_version": "1.3.0",
         "tests": 9,
         "pass": 9,
         "fail": 0,
-        "elapsed": 195.790
+        "elapsed": 188.229
     },
     {
         "group": 4,
@@ -376,7 +376,7 @@
         "tests": 103,
         "pass": 103,
         "fail": 0,
-        "elapsed": 33.160
+        "elapsed": 34.186
     },
     {
         "group": 4,
@@ -384,9 +384,9 @@
         "test_name": "Conduit Script",
         "test_version": "1.7.0",
         "tests": 20,
-        "pass": 19,
-        "fail": 1,
-        "elapsed": 76.360
+        "pass": 20,
+        "fail": 0,
+        "elapsed": 32.824
     },
     {
         "group": 4,
@@ -394,9 +394,9 @@
         "test_name": "MCP Server",
         "test_version": "1.5.0",
         "tests": 22,
-        "pass": 21,
-        "fail": 1,
-        "elapsed": 143.444
+        "pass": 22,
+        "fail": 0,
+        "elapsed": 38.148
     },
     {
         "group": 4,
@@ -406,7 +406,7 @@
         "tests": 15,
         "pass": 15,
         "fail": 0,
-        "elapsed": 34.165
+        "elapsed": 81.625
     },
     {
         "group": 5,
@@ -416,7 +416,7 @@
         "tests": 137,
         "pass": 137,
         "fail": 0,
-        "elapsed": 47.835
+        "elapsed": 42.680
     },
     {
         "group": 5,
@@ -426,7 +426,7 @@
         "tests": 70,
         "pass": 70,
         "fail": 0,
-        "elapsed": 32.012
+        "elapsed": 36.716
     },
     {
         "group": 5,
@@ -436,7 +436,7 @@
         "tests": 70,
         "pass": 70,
         "fail": 0,
-        "elapsed": 30.762
+        "elapsed": 35.813
     },
     {
         "group": 5,
@@ -446,7 +446,7 @@
         "tests": 82,
         "pass": 82,
         "fail": 0,
-        "elapsed": 31.687
+        "elapsed": 36.548
     },
     {
         "group": 5,
@@ -456,7 +456,7 @@
         "tests": 27,
         "pass": 27,
         "fail": 0,
-        "elapsed": 27.923
+        "elapsed": 32.934
     },
     {
         "group": 5,
@@ -466,7 +466,7 @@
         "tests": 51,
         "pass": 51,
         "fail": 0,
-        "elapsed": 29.113
+        "elapsed": 34.434
     },
     {
         "group": 5,
@@ -476,7 +476,7 @@
         "tests": 8,
         "pass": 8,
         "fail": 0,
-        "elapsed": 31.786
+        "elapsed": 36.129
     },
     {
         "group": 5,
@@ -486,7 +486,7 @@
         "tests": 8,
         "pass": 8,
         "fail": 0,
-        "elapsed": 3.447
+        "elapsed": 3.410
     },
     {
         "group": 5,
@@ -496,7 +496,7 @@
         "tests": 23,
         "pass": 23,
         "fail": 0,
-        "elapsed": 73.182
+        "elapsed": 73.863
     },
     {
         "group": 5,
@@ -506,17 +506,17 @@
         "tests": 31,
         "pass": 31,
         "fail": 0,
-        "elapsed": 49.218
+        "elapsed": 47.977
     },
     {
         "group": 6,
         "test_id": "60-PRF",
-        "test_name": "Performance Test  {BLUE}winner:  Demo_DB2 median 0.673s{RESET}",
+        "test_name": "Performance Test  {BLUE}winner:  Demo_SQL median 0.458s{RESET}",
         "test_version": "1.1.0",
         "tests": 46,
         "pass": 46,
         "fail": 0,
-        "elapsed": 79.497
+        "elapsed": 57.856
     },
     {
         "group": 6,
@@ -526,7 +526,7 @@
         "tests": 9,
         "pass": 9,
         "fail": 0,
-        "elapsed": 12.314
+        "elapsed": 12.298
     },
     {
         "group": 6,
@@ -536,7 +536,7 @@
         "tests": 13,
         "pass": 13,
         "fail": 0,
-        "elapsed": 15.104
+        "elapsed": 14.024
     },
     {
         "group": 6,
@@ -546,7 +546,7 @@
         "tests": 24,
         "pass": 24,
         "fail": 0,
-        "elapsed": 12.852
+        "elapsed": 17.846
     },
     {
         "group": 6,
@@ -554,9 +554,9 @@
         "test_name": "QueryRef Transactions",
         "test_version": "1.1.1",
         "tests": 60,
-        "pass": 55,
-        "fail": 5,
-        "elapsed": 108.684
+        "pass": 57,
+        "fail": 3,
+        "elapsed": 79.571
     },
     {
         "group": 7,
@@ -566,7 +566,7 @@
         "tests": 9,
         "pass": 9,
         "fail": 0,
-        "elapsed": 55.993
+        "elapsed": 68.902
     },
     {
         "group": 7,
@@ -576,7 +576,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 59.407
+        "elapsed": 81.486
     },
     {
         "group": 7,
@@ -586,7 +586,7 @@
         "tests": 23,
         "pass": 23,
         "fail": 0,
-        "elapsed": 686.399
+        "elapsed": 120.353
     },
     {
         "group": 7,
@@ -594,9 +594,9 @@
         "test_name": "Argent MCP",
         "test_version": "1.1.0",
         "tests": 21,
-        "pass": 19,
-        "fail": 2,
-        "elapsed": 237.961
+        "pass": 21,
+        "fail": 0,
+        "elapsed": 205.716
     },
     {
         "group": 8,
@@ -606,7 +606,7 @@
         "tests": 5,
         "pass": 5,
         "fail": 0,
-        "elapsed": 291.656
+        "elapsed": 245.267
     },
     {
         "group": 9,
@@ -616,7 +616,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 3.787
+        "elapsed": 3.192
     },
     {
         "group": 9,
@@ -626,7 +626,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 10.113
+        "elapsed": 9.006
     },
     {
         "group": 9,
@@ -636,7 +636,7 @@
         "tests": 2,
         "pass": 2,
         "fail": 0,
-        "elapsed": 5.513
+        "elapsed": 5.661
     },
     {
         "group": 9,
@@ -646,7 +646,7 @@
         "tests": 155,
         "pass": 155,
         "fail": 0,
-        "elapsed": 12.951
+        "elapsed": 12.295
     },
     {
         "group": 9,
@@ -656,7 +656,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 1.713
+        "elapsed": 1.602
     },
     {
         "group": 9,
@@ -666,7 +666,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 1.039
+        "elapsed": 0.875
     },
     {
         "group": 9,
@@ -676,7 +676,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 0.673
+        "elapsed": 0.582
     },
     {
         "group": 9,
@@ -686,7 +686,7 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 0.564
+        "elapsed": 0.524
     },
     {
         "group": 9,
@@ -696,17 +696,17 @@
         "tests": 1,
         "pass": 1,
         "fail": 0,
-        "elapsed": 13.309
+        "elapsed": 12.518
     },
     {
         "group": 9,
         "test_id": "99-SIZ",
-        "test_name": "Code Size Analysis  {BLUE}lines: 1,133,310{RESET}",
+        "test_name": "Code Size Analysis  {BLUE}lines: 1,133,304{RESET}",
         "test_version": "3.6.0",
         "tests": 4,
         "pass": 4,
         "fail": 0,
-        "elapsed": 89.302
+        "elapsed": 89.801
     }]
     },
     "cloc": {
@@ -797,8 +797,8 @@
     "files": 7,
     "blank": 0,
     "comment": 6,
-    "code": 17346,
-    "lines": 17352,
+    "code": 17343,
+    "lines": 17349,
     "comment_code_percentage": "0.0 %"
   },
   {
@@ -887,8 +887,8 @@
     "files": 3238,
     "blank": 121288,
     "comment": 94543,
-    "code": 566655,
-    "lines": 782486,
+    "code": 566652,
+    "lines": 782483,
     "comment_code_percentage": "16.7 %"
   }
 ],
@@ -968,37 +968,37 @@
      {
          "section": "coverage_lines",
          "metric": "Coverage Blackbox",
-         "value": "45,460",
+         "value": "45,547",
          "description": "Lines of covered code - Blackbox"
      },
      {
          "section": "coverage_lines",
          "metric": "Coverage Unity",
-         "value": "58,067",
+         "value": "58,062",
          "description": "Lines of covered code - Unity"
      },
      {
          "section": "coverage_lines",
          "metric": "Coverage Combined",
-         "value": "65,000",
+         "value": "65,042",
          "description": "Lines of covered code - Combined"
      },
      {
          "section": "coverage_percentages",
          "metric": "Coverage Blackbox %",
-         "value": "60.456 %",
+         "value": "60.572 %",
          "description": "Blackbox test coverage               {GREEN}Target: 60 %{RESET}"
      },
      {
          "section": "coverage_percentages",
          "metric": "Coverage Unity %",
-         "value": "77.222 %",
+         "value": "77.215 %",
          "description": "Unity test coverage                  {GREEN}Target: 75 %{RESET}"
      },
      {
          "section": "coverage_percentages",
          "metric": "Coverage Combined %",
-         "value": "86.442 %",
+         "value": "86.499 %",
          "description": "Combined test coverage               {GREEN}Target: 85 %{RESET}"
      },
      {
@@ -1028,13 +1028,13 @@
      {
          "section": "file_sizes",
          "metric": "Hydrogen Installer",
-         "value": "2,510 KB",
+         "value": "2,509 KB",
          "description": "Base64-Encoded Bash Installer Script"
      },
      {
          "section": "file_sizes",
          "metric": "Hydrogen Repository",
-         "value": "301 MB",
+         "value": "302 MB",
          "description": "Repository without Git, Build, Unity Framework"
      }
 ]
@@ -2580,13 +2580,13 @@
     },
     {
         "folder": "src/api/wschat",
-        "max_coverage_percentage": 80.556,
+        "max_coverage_percentage": 79.167,
         "combined_coverage_percentage": 84.444,
         "file_path": "api/wschat/helpers/lru_cache.c",
         "unity_test_count": 48,
-        "unity_covered": 290,
+        "unity_covered": 285,
         "unity_instrumented": 360,
-        "unity_percentage": 80.556,
+        "unity_percentage": 79.167,
         "coverage_covered": 209,
         "coverage_instrumented": 360,
         "coverage_percentage": 58.056,
@@ -3227,9 +3227,9 @@
         "unity_covered": 257,
         "unity_instrumented": 298,
         "unity_percentage": 86.242,
-        "coverage_covered": 97,
+        "coverage_covered": 99,
         "coverage_instrumented": 298,
-        "coverage_percentage": 32.550,
+        "coverage_percentage": 33.221,
         "combined_covered": 271,
         "combined_instrumented": 298,
         "focus": 0.0
@@ -3701,16 +3701,16 @@
     {
         "folder": "src/database/dbqueue",
         "max_coverage_percentage": 77.395,
-        "combined_coverage_percentage": 85.057,
+        "combined_coverage_percentage": 85.441,
         "file_path": "database/dbqueue/heartbeat.c",
         "unity_test_count": 54,
         "unity_covered": 202,
         "unity_instrumented": 261,
         "unity_percentage": 77.395,
-        "coverage_covered": 169,
+        "coverage_covered": 184,
         "coverage_instrumented": 261,
-        "coverage_percentage": 64.751,
-        "combined_covered": 222,
+        "coverage_percentage": 70.498,
+        "combined_covered": 223,
         "combined_instrumented": 261,
         "focus": 0.0
     },
@@ -3883,9 +3883,9 @@
         "unity_covered": 276,
         "unity_instrumented": 345,
         "unity_percentage": 80.000,
-        "coverage_covered": 212,
+        "coverage_covered": 216,
         "coverage_instrumented": 345,
-        "coverage_percentage": 61.449,
+        "coverage_percentage": 62.609,
         "combined_covered": 319,
         "combined_instrumented": 345,
         "focus": 0.0
@@ -4404,17 +4404,17 @@
     },
     {
         "folder": "src/database/mysql",
-        "max_coverage_percentage": 70.438,
-        "combined_coverage_percentage": 85.401,
+        "max_coverage_percentage": 70.803,
+        "combined_coverage_percentage": 85.766,
         "file_path": "database/mysql/connection.c",
         "unity_test_count": 29,
         "unity_covered": 162,
         "unity_instrumented": 274,
         "unity_percentage": 59.124,
-        "coverage_covered": 193,
+        "coverage_covered": 194,
         "coverage_instrumented": 274,
-        "coverage_percentage": 70.438,
-        "combined_covered": 234,
+        "coverage_percentage": 70.803,
+        "combined_covered": 235,
         "combined_instrumented": 274,
         "focus": 0.0
     },
@@ -5115,9 +5115,9 @@
         "unity_covered": 33,
         "unity_instrumented": 35,
         "unity_percentage": 94.286,
-        "coverage_covered": 32,
+        "coverage_covered": 31,
         "coverage_instrumented": 35,
-        "coverage_percentage": 91.429,
+        "coverage_percentage": 88.571,
         "combined_covered": 33,
         "combined_instrumented": 35,
         "focus": 0.0
@@ -6132,17 +6132,17 @@
     },
     {
         "folder": "src/mdns",
-        "max_coverage_percentage": 70.464,
-        "combined_coverage_percentage": 78.059,
+        "max_coverage_percentage": 71.308,
+        "combined_coverage_percentage": 78.903,
         "file_path": "mdns/mdns_client.c",
         "unity_test_count": 2,
         "unity_covered": 55,
         "unity_instrumented": 237,
         "unity_percentage": 23.207,
-        "coverage_covered": 167,
+        "coverage_covered": 169,
         "coverage_instrumented": 237,
-        "coverage_percentage": 70.464,
-        "combined_covered": 185,
+        "coverage_percentage": 71.308,
+        "combined_covered": 187,
         "combined_instrumented": 237,
         "focus": 0.0
     },
@@ -6164,19 +6164,19 @@
     },
     {
         "folder": "src/mdns",
-        "max_coverage_percentage": 25.974,
-        "combined_coverage_percentage": 25.974,
+        "max_coverage_percentage": 84.416,
+        "combined_coverage_percentage": 88.312,
         "file_path": "mdns/mdns_client_health.c",
         "unity_test_count": 3,
         "unity_covered": 20,
         "unity_instrumented": 77,
         "unity_percentage": 25.974,
-        "coverage_covered": 0,
+        "coverage_covered": 65,
         "coverage_instrumented": 77,
-        "coverage_percentage": 0.000,
-        "combined_covered": 20,
+        "coverage_percentage": 84.416,
+        "combined_covered": 68,
         "combined_instrumented": 77,
-        "focus": 139.6
+        "focus": 0.0
     },
     {
         "folder": "src/mdns",
@@ -6187,9 +6187,9 @@
         "unity_covered": 123,
         "unity_instrumented": 134,
         "unity_percentage": 91.791,
-        "coverage_covered": 44,
+        "coverage_covered": 48,
         "coverage_instrumented": 134,
-        "coverage_percentage": 32.836,
+        "coverage_percentage": 35.821,
         "combined_covered": 123,
         "combined_instrumented": 134,
         "focus": 0.0
@@ -6244,17 +6244,17 @@
     },
     {
         "folder": "src/mdns",
-        "max_coverage_percentage": 68.692,
-        "combined_coverage_percentage": 84.579,
+        "max_coverage_percentage": 77.570,
+        "combined_coverage_percentage": 85.981,
         "file_path": "mdns/mdns_server_defend.c",
         "unity_test_count": 41,
         "unity_covered": 116,
         "unity_instrumented": 214,
         "unity_percentage": 54.206,
-        "coverage_covered": 147,
+        "coverage_covered": 166,
         "coverage_instrumented": 214,
-        "coverage_percentage": 68.692,
-        "combined_covered": 181,
+        "coverage_percentage": 77.570,
+        "combined_covered": 184,
         "combined_instrumented": 214,
         "focus": 0.0
     },
@@ -6276,16 +6276,16 @@
     },
     {
         "folder": "src/mdns",
-        "max_coverage_percentage": 70.930,
+        "max_coverage_percentage": 71.705,
         "combined_coverage_percentage": 77.132,
         "file_path": "mdns/mdns_server_probe.c",
         "unity_test_count": 15,
         "unity_covered": 124,
         "unity_instrumented": 258,
         "unity_percentage": 48.062,
-        "coverage_covered": 183,
+        "coverage_covered": 185,
         "coverage_instrumented": 258,
-        "coverage_percentage": 70.930,
+        "coverage_percentage": 71.705,
         "combined_covered": 199,
         "combined_instrumented": 258,
         "focus": 0.0
@@ -6299,9 +6299,9 @@
         "unity_covered": 303,
         "unity_instrumented": 424,
         "unity_percentage": 71.462,
-        "coverage_covered": 303,
+        "coverage_covered": 291,
         "coverage_instrumented": 424,
-        "coverage_percentage": 71.462,
+        "coverage_percentage": 68.632,
         "combined_covered": 362,
         "combined_instrumented": 424,
         "focus": 0.0
@@ -6340,17 +6340,17 @@
     },
     {
         "folder": "src/mdns",
-        "max_coverage_percentage": 65.152,
-        "combined_coverage_percentage": 84.091,
+        "max_coverage_percentage": 62.879,
+        "combined_coverage_percentage": 81.818,
         "file_path": "mdns/mdns_server_threads.c",
         "unity_test_count": 35,
         "unity_covered": 72,
         "unity_instrumented": 132,
         "unity_percentage": 54.545,
-        "coverage_covered": 86,
+        "coverage_covered": 83,
         "coverage_instrumented": 132,
-        "coverage_percentage": 65.152,
-        "combined_covered": 111,
+        "coverage_percentage": 62.879,
+        "combined_covered": 108,
         "combined_instrumented": 132,
         "focus": 0.0
     },
@@ -6363,9 +6363,9 @@
         "unity_covered": 243,
         "unity_instrumented": 276,
         "unity_percentage": 88.043,
-        "coverage_covered": 212,
+        "coverage_covered": 211,
         "coverage_instrumented": 276,
-        "coverage_percentage": 76.812,
+        "coverage_percentage": 76.449,
         "combined_covered": 243,
         "combined_instrumented": 276,
         "focus": 0.0
@@ -6421,16 +6421,16 @@
     {
         "folder": "src/nats",
         "max_coverage_percentage": 89.381,
-        "combined_coverage_percentage": 91.150,
+        "combined_coverage_percentage": 89.381,
         "file_path": "nats/nats_dispatch.c",
         "unity_test_count": 15,
         "unity_covered": 101,
         "unity_instrumented": 113,
         "unity_percentage": 89.381,
-        "coverage_covered": 51,
+        "coverage_covered": 49,
         "coverage_instrumented": 113,
-        "coverage_percentage": 45.133,
-        "combined_covered": 103,
+        "coverage_percentage": 43.363,
+        "combined_covered": 101,
         "combined_instrumented": 113,
         "focus": 0.0
     },
@@ -6507,9 +6507,9 @@
         "unity_covered": 332,
         "unity_instrumented": 370,
         "unity_percentage": 89.730,
-        "coverage_covered": 306,
+        "coverage_covered": 305,
         "coverage_instrumented": 370,
-        "coverage_percentage": 82.703,
+        "coverage_percentage": 82.432,
         "combined_covered": 332,
         "combined_instrumented": 370,
         "focus": 0.0
@@ -7083,9 +7083,9 @@
         "unity_covered": 229,
         "unity_instrumented": 374,
         "unity_percentage": 61.230,
-        "coverage_covered": 227,
+        "coverage_covered": 225,
         "coverage_instrumented": 374,
-        "coverage_percentage": 60.695,
+        "coverage_percentage": 60.160,
         "combined_covered": 288,
         "combined_instrumented": 374,
         "focus": 0.0
@@ -7099,9 +7099,9 @@
         "unity_covered": 495,
         "unity_instrumented": 592,
         "unity_percentage": 83.615,
-        "coverage_covered": 472,
+        "coverage_covered": 474,
         "coverage_instrumented": 592,
-        "coverage_percentage": 79.730,
+        "coverage_percentage": 80.068,
         "combined_covered": 518,
         "combined_instrumented": 592,
         "focus": 0.0
@@ -7124,17 +7124,17 @@
     },
     {
         "folder": "src/scripting",
-        "max_coverage_percentage": 90.769,
-        "combined_coverage_percentage": 93.846,
+        "max_coverage_percentage": 81.538,
+        "combined_coverage_percentage": 83.077,
         "file_path": "scripting/scoreboard_prune.c",
         "unity_test_count": 0,
         "unity_covered": 53,
         "unity_instrumented": 65,
         "unity_percentage": 81.538,
-        "coverage_covered": 59,
+        "coverage_covered": 52,
         "coverage_instrumented": 65,
-        "coverage_percentage": 90.769,
-        "combined_covered": 61,
+        "coverage_percentage": 80.000,
+        "combined_covered": 54,
         "combined_instrumented": 65,
         "focus": 0.0
     },
