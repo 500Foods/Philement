@@ -66,7 +66,7 @@ NOTE: Please refer to individual projects for a more nuanced breakdown.
 The Hydrogen project, for example, shows the lines of C code grouped into core project code and unit testing code, and combines C and C header files into the same row, along with providing additional statistics.
 <!--CLOC-START -->
 ```cloc
-Last updated at 2026-12-11 21:15:26 UTC
+Last updated at 2026-12-11 22:23:40 UTC
 --------------------------------------------------------------------------------
 Language                      files          blank        comment           code
 --------------------------------------------------------------------------------
@@ -76,9 +76,9 @@ Lua                             921          26016          23168         228288
 Text                            427            421              0         192315
 Markdown                        843          45407            280         149747
 JavaScript                      435          15147          20858          92946
-Bourne Shell                    242           9242         175105          55787
+Bourne Shell                    242           9242         175100          55787
 CSS                              99           3604           1911          18591
-SVG                              16             17             27          17591
+SVG                              16             17             27          17587
 C/C++ Header                    394           4661          15138          14900
 HTML                             45            273            221           3607
 CMake                            19            177            438           1642
@@ -95,7 +95,7 @@ YAML                              2              8             13             37
 Pascal                            2             11              2             31
 MSBuild script                    1              3              0             11
 --------------------------------------------------------------------------------
-SUM:                           6083         184217         300118        3436035
+SUM:                           6083         184217         300113        3436031
 --------------------------------------------------------------------------------
 540 Files were skipped (duplicate, binary, or without source code):
   css: 174
