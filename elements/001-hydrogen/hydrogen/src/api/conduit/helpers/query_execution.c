@@ -91,6 +91,7 @@ bool prepare_and_submit_query(DatabaseQueue* selected_queue, const char* query_i
         .submitted_at = time(NULL),
         .processed_at = 0,
         .retry_count = 0,
+        .timeout_seconds = cache_entry->timeout_seconds,
         .error_message = NULL
     };
 

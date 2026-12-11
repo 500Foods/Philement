@@ -14,6 +14,13 @@
 typedef struct DatabaseQueue DatabaseQueue;
 
 /*
+ * queries.query_timeout is milliseconds. The engine budget is seconds.
+ * A non-positive value stays 0 so the worker keeps its 30 second default.
+ * Any positive value rounds up, so 1–999 ms becomes 1 second.
+ */
+int query_timeout_ms_to_seconds(int timeout_ms);
+
+/*
  * Execute bootstrap query after successful Lead DQM connection
  * This ALWAYS loads migration information (AVAIL/LOAD/APPLY)
  * This ALWAYS populates QTC with query templates for Conduit and migrations

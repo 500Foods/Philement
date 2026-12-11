@@ -54,7 +54,7 @@ Macros use the `${MACRO_NAME}` syntax and are expanded at runtime by the `databa
 | Macro | Description | PostgreSQL | MySQL | SQLite | DB2 | Firebird | MSSQL | Source |
 |-------|-------------|------------|-------|--------|-----|----------|-------|--------|
 | `${QUERIES_INSERT}` | Column list for queries table INSERT | `query_id, query_ref, ...` | `query_id, query_ref, ...` | `query_id, query_ref, ...` | `query_id, query_ref, ...` | `query_id, query_ref, ...` | `query_id, query_ref, ...` | `database.lua` |
-| `${TIMEOUT}` | Default query timeout (ms) | `5000` | `5000` | `5000` | `5000` | `5000` | `5000` | `database.lua` |
+| `${TIMEOUT}` | Default query timeout (ms). Hydrogen loads seconds, rounded up (`timeout / 1000`) | `30000` | `30000` | `30000` | `30000` | `30000` | `30000` | `database.lua` |
 | `${DIALECT}` | Database dialect ID | `1` | `3` | `2` | `4` | `6` | `5` | `database.lua` |
 
 ### Status and Types

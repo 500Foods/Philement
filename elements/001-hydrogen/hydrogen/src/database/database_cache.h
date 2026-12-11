@@ -18,7 +18,7 @@ typedef struct QueryCacheEntry {
     char* sql_template;            // SQL with named parameters (e.g., :userId)
     char* description;             // Human-readable description for logging
     char* queue_type;              // Recommended queue: "slow", "medium", "fast", "cache"
-    int timeout_seconds;           // Query-specific timeout
+    int timeout_seconds;           // Engine budget in seconds (loaded from query_timeout ms)
     time_t last_used;              // last access time (optional LRU)
     volatile int usage_count;      // Usage statistics
 } QueryCacheEntry;

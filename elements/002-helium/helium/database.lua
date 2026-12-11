@@ -4,6 +4,7 @@
 -- luacheck: no max line length
 
 -- CHANGELOG
+-- 3.6.2 - 2026-12-11 - Default query timeout is 30000 ms (30s after Hydrogen converts to seconds)
 -- 3.6.1 - 2026-10-16 - Canonical copy is elements/002-helium/helium/database.lua
 -- 3.6.0 - 2026-09-30 - MSSQL: repair statement shapes in replace_query, same hook as Firebird
 -- 3.5.1 - 2026-09-30 - Brotli-compress long blocks only when COMPRESS_START is set
@@ -28,8 +29,8 @@ local database = {
     -- Database.lua versioning information
     info = {
       script = "database.lua",
-    version = "3.6.1",
-        release = "2026-10-16"
+    version = "3.6.2",
+        release = "2026-12-11"
      },
 
     -- Lookup #27 - Query Status
@@ -227,7 +228,7 @@ local database = {
         cfg.SUBQUERY_DELIMITER = "-- SUBQUERY DELIMITER"
         cfg.SCHEMA = schema_prefix
         cfg.QUERIES = "queries" -- default table name for queries
-        cfg.TIMEOUT = "5000" -- default query timeout value (ms)
+        cfg.TIMEOUT = "30000" -- default query timeout value (ms); Hydrogen converts to seconds
         cfg.DIALECT = self.query_dialects[engine]
         cfg.QUERIES_INSERT = self.queries_insert
         cfg.COMMON_INSERT = self.common_insert

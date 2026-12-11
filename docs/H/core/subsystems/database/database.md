@@ -202,7 +202,7 @@ The watchdog's startup log line shows the effective bounds:
 
 - A secondary admin MySQL connection for KILL (today's `mysql_kill` on the same connection can block the watchdog thread if the socket is dead).
 - Loading `mysql_errno` for proper numeric classification (today's MySQL classification is substring-based on the error message).
-- Per-query timeout overrides via a config knob (the per-request `timeout_seconds` field on `QueryRequest` is the way to set this today; the bootstrap path is the only caller that does).
+- A server-wide per-query timeout knob. Conduit copies the cache entry's `timeout_seconds` onto the submitted query. That value is `queries.query_timeout` in milliseconds, converted to seconds when the cache loads. Zero still uses the worker's 30 second default.
 
 ## Runtime QueryRef transactions
 

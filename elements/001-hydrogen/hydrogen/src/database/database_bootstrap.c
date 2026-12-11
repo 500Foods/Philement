@@ -29,6 +29,20 @@
 #endif
 
 /*
+ * queries.query_timeout is milliseconds. The engine budget is seconds.
+ * A non-positive value stays 0 so the worker keeps its 30 second default.
+ * Any positive value rounds up, so 1–999 ms becomes 1 second.
+ * timeout_ms is promoted before adding 999 so the sum cannot overflow int.
+ */
+int query_timeout_ms_to_seconds(int timeout_ms) {
+    if (timeout_ms <= 0) {
+        return 0;
+    }
+    long long ms = (long long)timeout_ms;
+    return (int)((ms + 999LL) / 1000LL);
+}
+
+/*
  * Execute bootstrap query
  * This ALWAYS loads migration information (AVAIL/LOAD/APPLY)
  * This ALWAYS populates QTC with query templates for Conduit and migrations
@@ -301,7 +315,8 @@ void database_queue_execute_bootstrap_query(DatabaseQueue* db_queue) {
                                  const char* sql_template = json_string_value(sql_template_obj);
                                  const char* description = json_string_value(description_obj);
                                  int queue_type_int = (int)json_integer_value(queue_type_obj);
-                                 int timeout_seconds = (int)json_integer_value(timeout_seconds_obj);
+                                 int timeout_seconds = query_timeout_ms_to_seconds(
+                                     (int)json_integer_value(timeout_seconds_obj));
                                  
                                   // Cache useful queries:
                                   // - type 0-3: Regular queries (internal_sql=0, system_sql=1, system_ddl=2, reporting_sql=3)

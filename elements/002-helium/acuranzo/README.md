@@ -484,4 +484,5 @@ The 500 Courses migrations now live in [`/elements/002-helium/courses/`](/elemen
 | [1524](/elements/002-helium/acuranzo/migrations/acuranzo_1524.lua) | queries | 1.0.0 | 2026-12-01 | 4 | ✗ | QueryRef #178 - Lookup Access Token |
 | [1525](/elements/002-helium/acuranzo/migrations/acuranzo_1525.lua) | queries | 1.0.0 | 2026-12-01 | 4 | ✗ | QueryRef #179 - Touch Access Token |
 | [1526](/elements/002-helium/acuranzo/migrations/acuranzo_1526.lua) | queries | 1.0.0 | 2026-12-01 | 4 | ✗ | QueryRef #180 - Get Access Token Session |
-| **451** | | | | **2709** | **451** | |
+| [1527](/elements/002-helium/acuranzo/migrations/acuranzo_1527.lua) | queries | 1.0.0 | 2026-12-11 | 6 | ✗ | Set query_timeout 5000 ms to 30000 and QueryRef 157 to 60000 |
+| **452** | | | | **2715** | **452** | |
