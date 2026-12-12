@@ -128,10 +128,32 @@ bool blob_unlock_path(const char *root, char *buf, size_t buflen) {
     return blob_join(buf, buflen, root, BLOB_UNLOCK_NAME);
 }
 
+bool blob_id_format(const unsigned char digest[SHA256_DIGEST_LENGTH],
+                    char *id, size_t id_len) {
+    size_t off;
+
+    if (!digest || !id || id_len < BLOB_ID_TEXT_LEN + 1) {
+        return false;
+    }
+    memcpy(id, BLOB_ID_PREFIX, sizeof(BLOB_ID_PREFIX) - 1);
+    off = sizeof(BLOB_ID_PREFIX) - 1;
+    for (size_t i = 0; i < SHA256_DIGEST_LENGTH; i++) {
+        int n = snprintf(id + off, id_len - off, "%02x", digest[i]);
+
+        if (n != 2) {
+            return false;
+        }
+        off += 2;
+    }
+    id[BLOB_ID_TEXT_LEN] = '\0';
+    return blob_id_ok(id);
+}
+
 bool blob_plaintext_id(const unsigned char *plain, size_t plain_len,
                        char *id, size_t id_len) {
     unsigned char hash[SHA256_DIGEST_LENGTH];
     const unsigned char *data = plain ? plain : (const unsigned char *)"";
+    bool ok;
 
     if (!id || id_len < BLOB_ID_TEXT_LEN + 1) {
         return false;
@@ -145,11 +167,7 @@ bool blob_plaintext_id(const unsigned char *plain, size_t plain_len,
     if (SHA256(data, plain_len, hash) == NULL) {
         return false;
     }
-    memcpy(id, BLOB_ID_PREFIX, sizeof(BLOB_ID_PREFIX) - 1);
-    for (size_t i = 0; i < SHA256_DIGEST_LENGTH; i++) {
-        sprintf(id + (sizeof(BLOB_ID_PREFIX) - 1) + (i * 2), "%02x", hash[i]);
-    }
-    id[BLOB_ID_TEXT_LEN] = '\0';
+    ok = blob_id_format(hash, id, id_len);
     explicit_bzero(hash, sizeof(hash));
-    return blob_id_ok(id);
+    return ok;
 }

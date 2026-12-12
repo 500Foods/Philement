@@ -24,12 +24,12 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 
 ## Resume
 
-**Pause point (2026-12-12):** Phases 0, 1, and 2 are complete. Phase 3 has a written packet (`acuranzo_1528.lua` through `acuranzo_1531.lua`, QueryRefs 181–183) that is not applied. Waiting on the owner's written acceptance. Do not start Phase 4.
+**Pause point (2026-12-12):** Phases 0, 1, 2, 3, and 4 are complete. The owner accepted the registry packet. It is not applied. Next is Phase 5 (REST).
 
 ### Resume here next session
 
-1. The owner accepts or sends back the packet. Files are `acuranzo_1528.lua` (table `blobs`), `acuranzo_1529.lua` (QueryRef 181), `acuranzo_1530.lua` (182), and `acuranzo_1531.lua` (183). Do not apply it.
-2. Phase 4 starts only after Phase 3 Status is complete. `load_blobs_config` stays free of `stat` and `mkdir`. A missing key is a successful load and a down store.
+1. Start Phase 5. Do not apply `acuranzo_1528.lua` through `acuranzo_1531.lua`. Apply stays the owner's act.
+2. `load_blobs_config` stays free of `stat` and `mkdir`. A missing key is a successful load and a down store. Do not baseline the blob names in `build/deadcode/dead_functions.txt`. The server still does not call put, probe, or get.
 
 ## Priority
 
@@ -37,7 +37,7 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 | --- | --- |
 | **Band** | P2. Auth Finale stays first. |
 | **Effort** | L. Config, crypto, one Helium packet, REST, Lua, one blackbox. |
-| **Done** | Phases 0, 1, and 2 of 0–9. Phase 3 packet is written and waiting on acceptance. |
+| **Done** | Phases 0–4 of 0–9. Phase 3 packet is accepted and not applied. Next is Phase 5. |
 
 ## Phase index
 
@@ -46,8 +46,8 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 | 0 | Lock this contract | Complete | Owner approval |
 | 1 | `Blobs` config | Complete | `mkt`, `mku`, `mkp` |
 | 2 | Path, encryption, unlock | Complete | `mku`, `mkt`, `mkp` |
-| 3 | Helium registry packet | In progress | Packet handed over; Test 98 |
-| 4 | Store core | Not started | `mku`, `mkp` |
+| 3 | Helium registry packet | Complete | Packet handed over; Test 98 |
+| 4 | Store core | Complete | `mku`, `mkp` |
 | 5 | REST | Not started | `mku`, `mkp` |
 | 6 | Blackbox Test 74 | Not started | Test 74, `mks` |
 | 7 | Lua `H.blob` | Not started | `mku`, `mkp` |
@@ -399,7 +399,7 @@ Test 98 green. Owner's written acceptance of the packet. Apply to a live product
 
 ### Status
 
-**In progress** (2026-12-12). The packet is written and handed over. Test 98 is green (744 files, the four new migrations were the uncached ones). The owner has not accepted it. Phase 4 has not started. Nothing was applied.
+**Complete** (2026-12-12). The owner accepted the packet in writing and said to start Phase 4. Test 98 was already green (744 files). Nothing was applied. Apply order remains 1528, 1529, 1530, 1531.
 
 ### Accomplished
 
@@ -418,12 +418,12 @@ Test 98 green. Owner's written acceptance of the packet. Apply to a live product
 
 ### Handoff
 
-- Last finished work item is 3.5. The packet is in the owner's hands. Acceptance is still open, so this phase is not complete.
+- The owner accepted the packet on 2026-12-12. Apply is still the owner's act. SchemaTool and SchemaHelper were not run.
 - Apply order is 1528, 1529, 1530, 1531. Reverse order is 1531, 1530, 1529, then 1528. Reverse of a QueryRef deletes only that `TYPE_INTERNAL_SQL` row. Reverse of 1528 drops `blobs` and does not delete those query rows.
 - Phase 4 reads affected_rows. Positive means created true. Zero means created false and the old content_type stays. A unique-violation from the DB2 or Firebird MERGE is created false. Do not expect a RETURNING created flag.
 - Parameters, each used once: Register binds `ID`, `BYTE_LEN`, and `CONTENT_TYPE`. Get binds `ID`. List has no parameters. `content_type` is NOT NULL, so bind a string.
 - Next free Acuranzo file is 1532. Next caller-facing QueryRef is 184.
-- `load_blobs_config` still does not `stat` or `mkdir`. Do not baseline the dead publish helpers. Do not start Phase 4 until this status is complete.
+- `load_blobs_config` still does not `stat` or `mkdir`. Do not baseline the dead publish helpers. Phase 4 is the caller that was waiting on this acceptance.
 
 ## Phase 4 — Store core
 
@@ -437,12 +437,12 @@ Phase 3 Status is complete (packet accepted).
 
 ### Work items
 
-- [ ] 4.1 Repository functions for QueryRefs 181 and 182, constants in a header. The seam records call order.
-- [ ] 4.2 Put: hash while streaming to the temp file, publish, then register. Success only after the insert. Insert failure leaves the file in place. A retry registers and returns `created: false`.
-- [ ] 4.3 Probe: stat, verify the tag on a hit, insert when the caller is a writer and the file is valid, return the token fields when the file is absent and `byte_len >= ProbeMinBytes`.
-- [ ] 4.4 Get: row missing means not found, even if the file is on disk. Row present and tag valid returns the plaintext and the sniffed type.
-- [ ] 4.5 Refuse a body over `MaxBytes` while streaming, and refuse when free space is under `MinFreeBytes`. Honor `MaxConcurrent` with a counter the tests can saturate.
-- [ ] 4.6 Unity: new file, duplicate, insert-fails-then-retry, poisoned file, missing row, oversize. `mkt` if a file was added, then `mkp`. Coverage fence.
+- [x] 4.1 Repository functions for QueryRefs 181 and 182, constants in a header. The seam records call order.
+- [x] 4.2 Put: hash while streaming to the temp file, publish, then register. Success only after the insert. Insert failure leaves the file in place. A retry registers and returns `created: false`.
+- [x] 4.3 Probe: stat, verify the tag on a hit, insert when the caller is a writer and the file is valid, return the token fields when the file is absent and `byte_len >= ProbeMinBytes`.
+- [x] 4.4 Get: row missing means not found, even if the file is on disk. Row present and tag valid returns the plaintext and the sniffed type.
+- [x] 4.5 Refuse a body over `MaxBytes` while streaming, and refuse when free space is under `MinFreeBytes`. Honor `MaxConcurrent` with a counter the tests can saturate.
+- [x] 4.6 Unity: new file, duplicate, insert-fails-then-retry, poisoned file, missing row, oversize. `mkt` if a file was added, then `mkp`. Coverage fence.
 
 ### Done means
 
@@ -454,11 +454,32 @@ Named `mku` binaries green and `zsh -ic 'mkp'`.
 
 ### Status
 
-Not started.
+**Complete** (2026-12-12). The owner accepted the Phase 3 packet and said to start Phase 4. Apply of 1528–1531 remains the owner's act.
+
+### Accomplished
+
+- [`blob_repo.h`](/elements/001-hydrogen/hydrogen/src/blob/blob_repo.h) holds `BLOB_QREF_REGISTER` (181) and `BLOB_QREF_GET` (182). QueryRef 183 is not called. The executor seam records the call, and the default executor submits that QueryRef on the caller's database. A unique-violation string is `BLOB_REPO_DUPLICATE` (created false). Other insert errors are not success.
+- [`blob_core.c`](/elements/001-hydrogen/hydrogen/src/blob/blob_core.c) puts, probes, and gets. Put hashes into a heap buffer capped at `MaxBytes`, then `blob_publish` encrypts and links, then register runs. The seam sees the file already present. A second put leaves one file and returns created false. An insert error leaves the file. The retry registers and returns created false. Get with an empty row returns not found and does not open the file. A valid row returns the plaintext and the stored content type.
+- Probe of a valid file registers only when the caller is a writer. A miss at or above `ProbeMinBytes` returns the token fields (store, id, byte length, expiry now plus 900 seconds) and does not HMAC them. A bad tag is quarantined and then treated as absent. A size mismatch is left in place.
+- Oversize stops while reading and does not publish. Free space under `MinFreeBytes` is `BLOB_STATUS_LOW_SPACE`. `MaxConcurrent` is a counter put and probe acquire. Get does not take a slot.
+- [`blob_core_test_put.c`](/elements/001-hydrogen/hydrogen/tests/unity/src/blob/blob_core_test_put.c) is 41 tests, 0 failures. `blob_path_test_object_path` (4), `blob_crypto_test_encrypt` (3), and `blob_store_test_publish` (8) also passed. `mkp` is clean on 2,299 files.
+- Unity gcov: `blob_core.c` 94.94% of 435, `blob_repo.c` 91.27% of 252, `blob_path.c` 90.80% of 87. `blob_store.c` stayed 79.84% of 367. `blob_crypto.c` stayed 94.74% of 95. No blackbox `.gcov` for these files yet.
 
 ### Lessons learned
 
-(filled when the phase is worked)
+- "Hash while streaming to the temp file" is not a plaintext spool. The bytes stay in a heap buffer capped at `MaxBytes`. `blob_publish` encrypts that buffer, writes ciphertext to `tmp/*.part`, and links it. A crash must not leave plaintext on disk. Incremental AES-GCM is not required: `blob_encrypt` is whole-buffer and `MaxBytes` is at most 100 MiB.
+- Affected rows are the created flag. Positive is created true. Zero, or `BLOB_REPO_DUPLICATE`, is created false and the put still succeeds. Any other insert error leaves the file and the put is not success.
+- `generate_query_id` is declared in [`query.h`](/elements/001-hydrogen/hydrogen/src/api/conduit/query/query.h). The Unity build of the conduit object returns the mock, which is NULL until a test sets it, so a NULL query-id hook is `SUBMIT_FAILED` without a live queue.
+- gcc `-Werror=array-parameter` treats `char *` and `char id[N]` as different. The definition uses the header's array type.
+- String literals cannot be assigned to `char *` fields under `-Wdiscarded-qualifiers`. The Unity fixtures use mutable buffers.
+- The dead-code list grew from 361 to 398. The new names are the store core and the repository seam. They stay off `tests/.deadcode-baseline.txt`. The server still does not call them. Phase 5 is that caller.
+
+### Handoff
+
+- Phase 5 is REST. It maps the core statuses: oversize 413, low disk 507, busy 503, down store 503, size conflict 409. HMAC of the probe token (JWT secret, 15 minutes, not single-use) is Phase 5. The core already returns store, id, byte length, and `expires_at`.
+- Empty `WriteRoles` is enforced at HTTP, not inside the core. The core takes a writer bool.
+- QueryRefs 181 and 182 are compiled in. 183 stays unused until reconcile. Apply of 1528, 1529, 1530, 1531 is still the owner's act.
+- `load_blobs_config` still does not `stat` or `mkdir`. Do not baseline the dead blob names.
 
 ## Phase 5 — REST
 
@@ -661,3 +682,11 @@ Not started.
 - `id` is `${VARCHAR_100}` (71 characters, no VARCHAR_71 macro). `content_type` is `${VARCHAR_500}`. `byte_len` is `${INTEGER}`. `created_at` is the `${COMMON_CREATE}` audit column.
 - Register is per engine. PostgreSQL, YugabyteDB, and SQLite use `ON CONFLICT (id) DO NOTHING`. MySQL and MariaDB use `INSERT IGNORE`. MSSQL uses `MERGE` with `HOLDLOCK`. DB2 and Firebird use `MERGE`, which can raise a unique violation if two callers race. Affected rows are the created flag. A duplicate does not update the row.
 - Test 98 passed (744 files). `payload-generate.sh` 4.6.0 packed 456 Acuranzo files. sqruff passed for postgresql, sqlite, mysql, and db2. The packet was handed over and not applied. Phase 4 waits on written acceptance.
+
+### 2026-12-12 — Phase 4
+
+- The owner accepted the Phase 3 packet and said to start Phase 4. Apply of 1528–1531 remains the owner's act.
+- Put publishes ciphertext, then registers QueryRef 181. The seam sees the file before the insert. A second put leaves one file. Get with no row returns not found and does not open the file.
+- Plaintext is hashed in a heap buffer. It is not written to `tmp/*.part`.
+- `mkt` configured the new files. `mkq` exited 0 after the lint fixes. Unity: path 4, crypto 3, store 8, put 41, all with 0 failures. `mkp` is clean on 2,299 files.
+- Unity gcov: core 94.94% of 435, repo 91.27% of 252, path 90.80% of 87. Store and crypto did not move. The dead-code list grew from 361 to 398. Those names stay off the baseline.

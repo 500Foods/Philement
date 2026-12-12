@@ -13,6 +13,7 @@
 
 #include <stddef.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <time.h>
@@ -56,6 +57,7 @@ bool blob_object_path(const char *root, const char *id, char *buf, size_t buflen
 bool blob_temp_path(const char *root, const char *uuid, char *buf, size_t buflen);
 bool blob_quarantine_path(const char *root, const char *uuid, char *buf, size_t buflen);
 bool blob_unlock_path(const char *root, char *buf, size_t buflen);
+bool blob_id_format(const unsigned char digest[32], char *id, size_t id_len);
 bool blob_plaintext_id(const unsigned char *plain, size_t plain_len,
                        char *id, size_t id_len);
 
@@ -93,5 +95,85 @@ BlobUnlockStatus blob_unlock(const BlobStoreConfig *store);
 bool blob_sweep_temp(const BlobStoreConfig *store, time_t now);
 void blob_stores_open(const BlobsConfig *blobs);
 bool blob_store_is_ready(size_t index);
+
+#include <src/blob/blob_repo.h>
+
+#define BLOB_CONTENT_TYPE_MAX 500
+#define BLOB_TOKEN_TTL_SEC 900
+
+typedef enum BlobStatus {
+    BLOB_STATUS_ERROR = 0,
+    BLOB_STATUS_OK,
+    BLOB_STATUS_NOT_FOUND,
+    BLOB_STATUS_CONFLICT,
+    BLOB_STATUS_TOO_LARGE,
+    BLOB_STATUS_LOW_SPACE,
+    BLOB_STATUS_BUSY,
+    BLOB_STATUS_DOWN
+} BlobStatus;
+
+typedef struct BlobResult {
+    BlobStatus status;
+    bool created;
+    bool has_token;
+    char id[BLOB_ID_TEXT_LEN + 1];
+    int byte_len;
+    char content_type[BLOB_CONTENT_TYPE_MAX + 1];
+    char store[BLOBS_NAME_MAX + 1];
+    time_t expires_at;
+    unsigned char *plain;
+    size_t plain_len;
+} BlobResult;
+
+typedef struct BlobReader {
+    ssize_t (*read)(void *user, void *buf, size_t len);
+    void *user;
+} BlobReader;
+
+typedef int64_t (*blob_free_space_fn)(const char *root);
+typedef void (*blob_inflight_hook_fn)(size_t index, void *user);
+
+typedef enum BlobRowKind {
+    BLOB_ROW_NONE = 0,
+    BLOB_ROW_OK,
+    BLOB_ROW_BAD
+} BlobRowKind;
+
+const char *blob_sniff_content_type(const unsigned char *plain, size_t plain_len);
+bool blob_copy_text(char *dst, size_t dst_len, const char *src);
+bool blob_inflight_acquire(size_t index, int max_concurrent);
+void blob_inflight_release(size_t index);
+void blob_inflight_note(size_t index);
+BlobStatus blob_register_row(const char *database, const char *id, int byte_len,
+                             const char *content_type, bool *created);
+BlobStatus blob_load_plain(const BlobStoreConfig *store, const char *id, int byte_len,
+                           unsigned char **out, size_t *out_len);
+BlobRowKind blob_take_row(const json_t *data, char *id, size_t id_len,
+                          int *byte_len, char *content_type, size_t type_len);
+BlobStatus blob_check_space(const BlobStoreConfig *store);
+BlobStatus blob_accept_body(const BlobReader *body, int max_bytes,
+                            unsigned char **out, size_t *out_len,
+                            char id[BLOB_ID_TEXT_LEN + 1]);
+int64_t blob_free_space(const char *root);
+void blob_set_free_space_fn(blob_free_space_fn fn);
+void blob_set_inflight_hook(blob_inflight_hook_fn hook, void *user);
+void blob_result_free(BlobResult *result);
+json_t *blob_json_field(const json_t *object, const char *name);
+bool blob_json_int(const json_t *value, int *out);
+BlobStatus blob_require_open(size_t index, const BlobStoreConfig *store);
+void blob_result_bind(BlobResult *out, const BlobStoreConfig *store,
+                      const char *id, int byte_len, const char *content_type,
+                      bool created);
+void blob_mark_absent(BlobResult *out, const BlobStoreConfig *store,
+                      const char *id, int byte_len);
+
+BlobStatus blob_put(size_t store_index, const BlobStoreConfig *store,
+                    const char *database, const char *expected_id,
+                    const BlobReader *body, BlobResult *out);
+BlobStatus blob_probe(size_t store_index, const BlobStoreConfig *store,
+                      const char *database, const char *id, int byte_len,
+                      bool writer, BlobResult *out);
+BlobStatus blob_get(size_t store_index, const BlobStoreConfig *store,
+                    const char *database, const char *id, BlobResult *out);
 
 #endif /* HYDROGEN_BLOB_H */
