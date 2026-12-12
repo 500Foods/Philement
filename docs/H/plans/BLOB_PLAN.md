@@ -7,7 +7,7 @@ Store file bytes on a shared filesystem, content-addressed by the SHA-256 of the
 
 This is a config section and an API service. It is not a launch subsystem, and it is not a Conduit endpoint. The engines' own large-object types stay unused: Yugabyte has no large objects, DB2's portable big column in this repo is `CLOB(100K)`, and a stolen copy of the blob directory must not be readable.
 
-The design was settled in conversation on 2026-12-11. This file is the contract. Phase 0 was approved that day. Phase 1 landed the config loader.
+The design was settled in conversation on 2026-12-11. This file is the contract. Phase 0 was approved that day. Phase 1 landed the config loader. Phase 2 landed path, encryption, and unlock.
 
 ## How to use this document
 
@@ -24,13 +24,13 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 
 ## Resume
 
-**Pause point (2026-12-11):** Phases 0 and 1 are complete. The `Blobs` section loads, defaults, validates, and dumps. Phase 2 has not started.
+**Pause point (2026-12-12):** Phases 0, 1, and 2 are complete. Path, encryption, publish, and the startup unlock are in `src/blob/`. Phase 3 has not started.
 
 ### Resume here next session
 
-1. Read the locks and Phase 2. Confirm Phase 1 Status is complete.
-2. Re-check the next free Acuranzo file and QueryRef before Phase 3. At the 2026-12-11 close, `acuranzo_1528.lua` is absent, QueryRef 180 is in `acuranzo_1526.lua`, and `acuranzo_1527.lua` has no `cfg.QUERY_REF`.
-3. Ask before editing `src/` for Phase 2. `load_blobs_config` stays free of `stat` and `mkdir`.
+1. Read the locks and Phase 3. Confirm Phase 2 Status is complete.
+2. Re-check the next free Acuranzo file and QueryRef before writing the packet. At the 2026-12-11 close, `acuranzo_1528.lua` is absent, QueryRef 180 is in `acuranzo_1526.lua`, and `acuranzo_1527.lua` has no `cfg.QUERY_REF`. If 1528 or 181–183 are taken, stop and amend the locks.
+3. Prepare the packet and hand it over. Do not apply it. `load_blobs_config` stays free of `stat` and `mkdir`. A missing key is a successful load and a down store.
 
 ## Priority
 
@@ -38,7 +38,7 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 | --- | --- |
 | **Band** | P2. Auth Finale stays first. |
 | **Effort** | L. Config, crypto, one Helium packet, REST, Lua, one blackbox. |
-| **Done** | Phases 0 and 1 of 0–9. |
+| **Done** | Phases 0, 1, and 2 of 0–9. |
 
 ## Phase index
 
@@ -46,7 +46,7 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 | --- | --- | --- | --- |
 | 0 | Lock this contract | Complete | Owner approval |
 | 1 | `Blobs` config | Complete | `mkt`, `mku`, `mkp` |
-| 2 | Path, encryption, unlock | Not started | `mku`, `mkt`, `mkp` |
+| 2 | Path, encryption, unlock | Complete | `mku`, `mkt`, `mkp` |
 | 3 | Helium registry packet | Not started | Packet handed over; Test 98 |
 | 4 | Store core | Not started | `mku`, `mkp` |
 | 5 | REST | Not started | `mku`, `mkp` |
@@ -93,6 +93,7 @@ These are the contract. A phase that needs a stored string, a column, or a numbe
 - The plaintext hash remains the id. The probe does not decrypt just to learn the hash.
 - A hit verifies the tag before the client is told to skip the upload. A bad tag quarantines that file and the real plaintext is published. Group write on the directory is what makes the quarantine possible across accounts.
 - Startup decrypts `.blob-unlock` once. Missing: create it (temp file, then link) and decrypt the winner. Present and valid: the store is open. Present and invalid: the store stays down, requests return 503, and the file is not rewritten.
+- The unlock plaintext is the exact bytes `hydrogen-blob-unlock-v1`.
 - Later puts and gets do not read the unlock file.
 - The key is never logged. A backup of the blob directory without the key cannot be read. The path still confirms a known plaintext, because the path is the plaintext hash.
 
@@ -322,13 +323,13 @@ Phase 1 Status is complete and its Exit gate is green.
 
 ### Work items
 
-- [ ] 2.1 Path helpers. `sha256:abcd…` (64 hex) becomes `<Root>/sha256/ab/cd/<60 hex>`. Refuse a bad id. Temp and quarantine paths as locked.
-- [ ] 2.2 Encrypt and decrypt one buffer. Wrong key or a flipped ciphertext byte fails the tag. Overhead is 36 bytes. Magic `HBL1`.
-- [ ] 2.3 Publish: write `<Root>/tmp/<uuid>.part`, `fsync`, `link` into the final path, `fchmod` to the store's file mode. Existing path with the same length and a valid tag: delete the temp and report already present. Existing path with a different length: leave it, return conflict. Bad tag: move the file to quarantine and publish.
-- [ ] 2.4 Unlock: decrypt `<Root>/.blob-unlock` once. Create it when missing. Do not replace it when decryption fails. `mkdir` of `sha256/`, `tmp/`, and `quarantine/` uses `DirMode` and inherits the directory group.
-- [ ] 2.5 Startup sweep deletes `tmp/*.part` older than `TempMaxAgeHours`.
-- [ ] 2.6 Unity tests on a temporary directory, including two publishes of the same plaintext (one file), a bad tag, and a failed unlock. No `static` functions in `src/`.
-- [ ] 2.7 `mkt` if a `src/` file was added, then `mkp`. Coverage fence for every new file.
+- [x] 2.1 Path helpers. `sha256:abcd…` (64 hex) becomes `<Root>/sha256/ab/cd/<60 hex>`. Refuse a bad id. Temp and quarantine paths as locked.
+- [x] 2.2 Encrypt and decrypt one buffer. Wrong key or a flipped ciphertext byte fails the tag. Overhead is 36 bytes. Magic `HBL1`.
+- [x] 2.3 Publish: write `<Root>/tmp/<uuid>.part`, `fsync`, `link` into the final path, `fchmod` to the store's file mode. Existing path with the same length and a valid tag: delete the temp and report already present. Existing path with a different length: leave it, return conflict. Bad tag: move the file to quarantine and publish.
+- [x] 2.4 Unlock: decrypt `<Root>/.blob-unlock` once. Create it when missing. Do not replace it when decryption fails. `mkdir` of `sha256/`, `tmp/`, and `quarantine/` uses `DirMode` and inherits the directory group.
+- [x] 2.5 Startup sweep deletes `tmp/*.part` older than `TempMaxAgeHours`.
+- [x] 2.6 Unity tests on a temporary directory, including two publishes of the same plaintext (one file), a bad tag, and a failed unlock. No `static` functions in `src/`.
+- [x] 2.7 `mkt` if a `src/` file was added, then `mkp`. Coverage fence for every new file.
 
 ### Done means
 
@@ -340,11 +341,36 @@ Named `mku` binaries green, `zsh -ic 'mkp'`, coverage fence met.
 
 ### Status
 
-Not started.
+**Complete** (2026-12-12). The first `zsh -ic 'mkt'` compiled the new `src/` files and stopped in the store Unity file (`-Wdiscarded-qualifiers`, `-Wformat-truncation`). After those test fixes, `zsh -ic 'mkq'` exited 0. `zsh -ic 'mku blob_path_test_object_path'` passed 4 tests, `blob_crypto_test_encrypt` passed 3, and `blob_store_test_publish` passed 8, all with 0 failures. `zsh -ic 'mkp'` reported no issues in 2,295 files.
+
+Unity gcov, with no blackbox file yet: `blob_path.c` 91.03% of 78 lines, `blob_crypto.c` 94.74% of 95 lines, `blob_store.c` 79.84% of 367 lines (293 covered). The first two are under 100 instrumented lines and above 50%. The store file is above 75%. `extras/add_coverage.sh` still needs `build/coverage/src/blob/blob_path.c.gcov`, `blob_crypto.c.gcov`, and `blob_store.c.gcov`.
+
+The unlock plaintext is the exact bytes `hydrogen-blob-unlock-v1` (`BLOB_UNLOCK_PLAINTEXT`). GCM additional data is the 8-byte magic followed by the key id.
+
+### Accomplished
+
+- [`/elements/001-hydrogen/hydrogen/src/blob/blob.h`](/elements/001-hydrogen/hydrogen/src/blob/blob.h), [`blob_path.c`](/elements/001-hydrogen/hydrogen/src/blob/blob_path.c), [`blob_crypto.c`](/elements/001-hydrogen/hydrogen/src/blob/blob_crypto.c), and [`blob_store.c`](/elements/001-hydrogen/hydrogen/src/blob/blob_store.c).
+- `startup_hydrogen` calls `blob_stores_open` after the launch plan is approved and before `launch_registry_subsystem`. A down store does not stop startup. `Enabled` false does not touch the disk. Ready state is the file-scope array `g_blob_ready`, read by `blob_store_is_ready`. It is not a field on `BlobStoreConfig`.
+- Publish opens the temp at `0660`, writes, `fsync`s, `fchmod`s to `FileMode`, then `link`s. A same-length valid tag with different plaintext is quarantined. A symlink at the hash path is renamed into quarantine and the real bytes are published. A different length on a regular file is left in place.
+- Directories `sha256/`, `tmp/`, `quarantine/`, and the fanout pair are `fchmod`'d to `DirMode` only when this call created them. The root is not created and not `chmod`'d.
+- Unity files [`blob_path_test_object_path.c`](/elements/001-hydrogen/hydrogen/tests/unity/src/blob/blob_path_test_object_path.c), [`blob_crypto_test_encrypt.c`](/elements/001-hydrogen/hydrogen/tests/unity/src/blob/blob_crypto_test_encrypt.c), and [`blob_store_test_publish.c`](/elements/001-hydrogen/hydrogen/tests/unity/src/blob/blob_store_test_publish.c).
+- Dead-code gate after `mkq`: 361 functions. Eleven blob names are new and are not in the baseline: `blob_classify_existing`, `blob_commit`, `blob_fsync_parent`, `blob_id_ok`, `blob_mkdir_fanout`, `blob_object_path`, `blob_plaintext_id`, `blob_publish`, `blob_quarantine_move`, `blob_quarantine_path`, `blob_store_is_ready`.
 
 ### Lessons learned
 
-(filled when the phase is worked)
+- `snprintf` of a `PATH_MAX` buffer plus a suffix trips `-Wformat-truncation`. `blob_join` already returns false when the result does not fit.
+- `BlobStoreConfig.Name` and `Root` are `char *`. A string literal assignment fails `-Wdiscarded-qualifiers`. The test keeps a mutable array.
+- `blob_store.c` was 73.02% (268 of 367) after the first store test. Guard calls, a symlink at the hash path, a same-length foreign ciphertext, a missing `tmp/`, and `mkdir` of a missing parent brought it to 79.84%.
+- A rebuilt Unity binary with a stale `.gcda` makes libgcov refuse that file (`overwriting an existing profile data with a different checksum`). Delete that `.gcda`. The store object was not rebuilt, so its profile still merged.
+- `blob_create_unlock` saves `link`'s errno before `unlink`. A later `unlink` would replace `EEXIST`, and the store would stay down even though the winner file exists.
+
+### Handoff
+
+- Phase 3 re-checks file 1528 and QueryRefs 181–183 on disk before writing the packet. Do not apply the migration. A missing key is a successful config load and a down store.
+- The unlock plaintext is `hydrogen-blob-unlock-v1`. Later puts and gets do not read the unlock file. Phase 2 opens it only from `blob_stores_open`.
+- `blob_publish` and the helpers only it reaches are dead in the server binary until Phase 4. `blob_store_is_ready` is dead until a caller in the server reads it. Do not add those names to `tests/.deadcode-baseline.txt` and do not add a keep-alive pointer.
+- `load_blobs_config` still does not `stat` or `mkdir`. The root is created by the admin.
+- `/docs/H/INSTRUCTIONS.md` waits for Phase 9. Test 74 and port 15750 were free at the Phase 1 close. Re-check them before Phase 6.
 
 ## Phase 3 — Helium registry packet
 
@@ -601,3 +627,11 @@ Not started.
 - The first `mkp` reported six `variableScope` warnings. The declarations moved into the blocks that use them. The second `mkp` was clean (2,288 files).
 - `mkt` exited 0 on the new files. `mkq` exited 0 after that edit. The dead-code list stayed at 350 names, with no blob name.
 - Unity gcov: 98.42% of 253 lines in `config_blobs.c`. The blackbox `.gcov` for this file does not exist yet.
+
+### 2026-12-12 — Phase 2
+
+- Path, AES-256-GCM, publish-by-link, unlock, and the temp sweep landed in `src/blob/`. `startup_hydrogen` opens stores after the launch plan is approved.
+- The unlock plaintext is the exact bytes `hydrogen-blob-unlock-v1`.
+- The first `mkt` failed the store Unity file on a string-literal assignment and on `snprintf` into `PATH_MAX`. `mkq` then exited 0. Unity: path 4 tests, crypto 3, store 8, all with 0 failures.
+- `mkp` is clean on 2,295 files. Unity gcov: path 91.03% of 78, crypto 94.74% of 95, store 79.84% of 367. No blackbox `.gcov` for these files yet.
+- Dead-code list grew from 350 to 361. The eleven new names are publish helpers plus `blob_store_is_ready`. They stay off the baseline until Phase 4 has a live caller.

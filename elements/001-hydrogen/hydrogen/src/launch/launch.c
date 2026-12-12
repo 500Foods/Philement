@@ -38,6 +38,7 @@
 #include <src/scripting/orchestrator.h>
 #include <src/mailrelay/mailrelay_events.h>
 #include <src/logging/log_fanout.h>
+#include <src/blob/blob.h>
 
 // External declarations
 extern volatile sig_atomic_t restart_count;
@@ -503,6 +504,9 @@ int startup_hydrogen(const char* config_path) {
         log_this(SR_STARTUP, "Launch plan failed - no subsystems will be started", LOG_LEVEL_ALERT, 0);
         return 0;
     }
+
+    /* Config only. A down store does not stop startup, and a disabled section does not touch disk. */
+    blob_stores_open(app_config ? &app_config->blobs : NULL);
 
     // Launch Registry first after plan is approved
     // log_this(SR_LAUNCH, LOG_LINE_BREAK, LOG_LEVEL_STATE, 0);
