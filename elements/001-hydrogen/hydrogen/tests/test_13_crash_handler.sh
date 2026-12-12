@@ -15,6 +15,7 @@
 # run_crash_test_with_build() 
 
 # CHANGELOG
+# 7.7.0 - 2026-12-11 - Turn debuginfod off before GDB reads a core so UPX builds are not stuck on /memfd:upx
 # 7.6.0 - 2026-09-04 - Pair every TEST with one PASS/FAIL; fix debug-symbol grep SIGPIPE under pipefail
 # 7.5.0 - 2026-07-28 - Fixed set -e causing subshell exit before GDB_RESULT written; added SIGSEGV fallback pattern for stripped backtraces
 # 7.4.0 - 2026-07-16 - Fixed Debug Symbols subtest incorrectly failing the run for development builds (debug symbols present is a PASS); clarified EXIT_CODE handling
@@ -68,7 +69,7 @@ TEST_NAME="Crash Handler"
 TEST_ABBR="BUG"
 TEST_NUMBER="13"
 TEST_COUNTER=0
-TEST_VERSION="7.6.0"
+TEST_VERSION="7.7.0"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "$(dirname "${BASH_SOURCE[0]}")/lib/framework.sh"
@@ -266,7 +267,10 @@ analyze_core_with_gdb() {
 
     print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "Analyzing core file with GDB..."
     # echo "analyzing core: ${core_file}"
-    timeout 60 gdb -batch -ex "set pagination off" -ex "file ${binary}" -ex "core-file ${core_file}" -ex "thread apply all bt" > "${gdb_output_file}" 2>&1 || {
+    # Debuginfod treats the UPX mapping "/memfd:upx (deleted)" as a file to
+    # fetch. The fetch is cancelled and GDB then never prints the signal line.
+    # The backtrace we check is in the local binary.
+    timeout 60 gdb -batch -iex "set debuginfod enabled off" -ex "set pagination off" -ex "file ${binary}" -ex "core-file ${core_file}" -ex "thread apply all bt" > "${gdb_output_file}" 2>&1 || {
         print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "GDB exited with error or timeout, checking output anyway..."
     }
 
