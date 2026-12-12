@@ -485,4 +485,8 @@ The 500 Courses migrations now live in [`/elements/002-helium/courses/`](/elemen
 | [1525](/elements/002-helium/acuranzo/migrations/acuranzo_1525.lua) | queries | 1.0.0 | 2026-12-01 | 4 | ✗ | QueryRef #179 - Touch Access Token |
 | [1526](/elements/002-helium/acuranzo/migrations/acuranzo_1526.lua) | queries | 1.0.0 | 2026-12-01 | 4 | ✗ | QueryRef #180 - Get Access Token Session |
 | [1527](/elements/002-helium/acuranzo/migrations/acuranzo_1527.lua) | queries | 1.0.0 | 2026-12-11 | 6 | ✗ | Set query_timeout 5000 ms to 30000 and QueryRef 157 to 60000 |
-| **452** | | | | **2715** | **452** | |
+| [1528](/elements/002-helium/acuranzo/migrations/acuranzo_1528.lua) | blobs | 1.0.0 | 2026-12-12 | 6 | ✓ | Creates the blobs table |
+| [1529](/elements/002-helium/acuranzo/migrations/acuranzo_1529.lua) | queries | 1.0.0 | 2026-12-12 | 4 | ✗ | QueryRef #181 - Register Blob |
+| [1530](/elements/002-helium/acuranzo/migrations/acuranzo_1530.lua) | queries | 1.0.0 | 2026-12-12 | 4 | ✗ | QueryRef #182 - Get Blob |
+| [1531](/elements/002-helium/acuranzo/migrations/acuranzo_1531.lua) | queries | 1.0.0 | 2026-12-12 | 4 | ✗ | QueryRef #183 - List Blobs |
+| **456** | | | | **2733** | **456** | |

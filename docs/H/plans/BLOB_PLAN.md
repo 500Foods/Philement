@@ -24,13 +24,12 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 
 ## Resume
 
-**Pause point (2026-12-12):** Phases 0, 1, and 2 are complete. Path, encryption, publish, and the startup unlock are in `src/blob/`. Phase 3 has not started.
+**Pause point (2026-12-12):** Phases 0, 1, and 2 are complete. Phase 3 has a written packet (`acuranzo_1528.lua` through `acuranzo_1531.lua`, QueryRefs 181–183) that is not applied. Waiting on the owner's written acceptance. Do not start Phase 4.
 
 ### Resume here next session
 
-1. Read the locks and Phase 3. Confirm Phase 2 Status is complete.
-2. Re-check the next free Acuranzo file and QueryRef before writing the packet. At the 2026-12-11 close, `acuranzo_1528.lua` is absent, QueryRef 180 is in `acuranzo_1526.lua`, and `acuranzo_1527.lua` has no `cfg.QUERY_REF`. If 1528 or 181–183 are taken, stop and amend the locks.
-3. Prepare the packet and hand it over. Do not apply it. `load_blobs_config` stays free of `stat` and `mkdir`. A missing key is a successful load and a down store.
+1. The owner accepts or sends back the packet. Files are `acuranzo_1528.lua` (table `blobs`), `acuranzo_1529.lua` (QueryRef 181), `acuranzo_1530.lua` (182), and `acuranzo_1531.lua` (183). Do not apply it.
+2. Phase 4 starts only after Phase 3 Status is complete. `load_blobs_config` stays free of `stat` and `mkdir`. A missing key is a successful load and a down store.
 
 ## Priority
 
@@ -38,7 +37,7 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 | --- | --- |
 | **Band** | P2. Auth Finale stays first. |
 | **Effort** | L. Config, crypto, one Helium packet, REST, Lua, one blackbox. |
-| **Done** | Phases 0, 1, and 2 of 0–9. |
+| **Done** | Phases 0, 1, and 2 of 0–9. Phase 3 packet is written and waiting on acceptance. |
 
 ## Phase index
 
@@ -47,7 +46,7 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 | 0 | Lock this contract | Complete | Owner approval |
 | 1 | `Blobs` config | Complete | `mkt`, `mku`, `mkp` |
 | 2 | Path, encryption, unlock | Complete | `mku`, `mkt`, `mkp` |
-| 3 | Helium registry packet | Not started | Packet handed over; Test 98 |
+| 3 | Helium registry packet | In progress | Packet handed over; Test 98 |
 | 4 | Store core | Not started | `mku`, `mkp` |
 | 5 | REST | Not started | `mku`, `mkp` |
 | 6 | Blackbox Test 74 | Not started | Test 74, `mks` |
@@ -384,11 +383,11 @@ Phase 2 Status is complete. Re-check the next free file and QueryRef on disk. If
 
 ### Work items
 
-- [ ] 3.1 Add the next free `acuranzo_NNNN.lua` (snapshot: `acuranzo_1528.lua`). Columns as in the registry lock. Cross-engine macros. Register is insert-if-absent and safe when two callers race. A duplicate primary key is not an error for the caller.
-- [ ] 3.2 QueryRefs 181, 182, and 183, or the next three free numbers if the snapshot moved. `internal_sql`. No lookup family.
-- [ ] 3.3 Lua header CHANGELOG. `zsh -ic` Test 98 (luacheck) on the new file.
-- [ ] 3.4 Regenerate the payload so a later boot can see the migration.
-- [ ] 3.5 Hand the packet to the owner. Do not run SchemaTool or SchemaHelper apply.
+- [x] 3.1 Add the next free `acuranzo_NNNN.lua` (snapshot: `acuranzo_1528.lua`). Columns as in the registry lock. Cross-engine macros. Register is insert-if-absent and safe when two callers race. A duplicate primary key is not an error for the caller.
+- [x] 3.2 QueryRefs 181, 182, and 183, or the next three free numbers if the snapshot moved. `internal_sql`. No lookup family.
+- [x] 3.3 Lua header CHANGELOG. `zsh -ic` Test 98 (luacheck) on the new file.
+- [x] 3.4 Regenerate the payload so a later boot can see the migration.
+- [x] 3.5 Hand the packet to the owner. Do not run SchemaTool or SchemaHelper apply.
 
 ### Done means
 
@@ -400,11 +399,31 @@ Test 98 green. Owner's written acceptance of the packet. Apply to a live product
 
 ### Status
 
-Not started.
+**In progress** (2026-12-12). The packet is written and handed over. Test 98 is green (744 files, the four new migrations were the uncached ones). The owner has not accepted it. Phase 4 has not started. Nothing was applied.
+
+### Accomplished
+
+- Disk re-check before the files: `acuranzo_1528.lua` was absent, and the only `cfg.QUERY_REF` in the 180s was `"180"` in `acuranzo_1526.lua`. QueryRefs 181–183 were free. The locks were not amended.
+- Four files, because the guide allows one caller-facing QueryRef per file. [`acuranzo_1528.lua`](/elements/002-helium/acuranzo/migrations/acuranzo_1528.lua) creates `blobs`. [`acuranzo_1529.lua`](/elements/002-helium/acuranzo/migrations/acuranzo_1529.lua) is QueryRef 181. [`acuranzo_1530.lua`](/elements/002-helium/acuranzo/migrations/acuranzo_1530.lua) is 182. [`acuranzo_1531.lua`](/elements/002-helium/acuranzo/migrations/acuranzo_1531.lua) is 183. No lookup family.
+- `zsh -ic './tests/test_98_luacheck.sh'` passed: 2 tests, 0 failures, 744 files. `payloads/payload-generate.sh` 4.6.0 finished and packed 456 Acuranzo files.
+- Generated SQL for postgresql, sqlite, mysql, db2, mariadb, firebird, and mssql has no unsubstituted `${...}`. sqruff passed on postgresql, sqlite, mysql, and db2 for all four files. The full Test 31 harness still exits before linting because `database_yugabytedb.lua` is absent. That file was already absent. MariaDB has no `.sqruff_mariadb`. Firebird and MSSQL are skipped by Test 31 after generation.
 
 ### Lessons learned
 
-(filled when the phase is worked)
+- The phase names one snapshot file and three QueryRefs. One QueryRef per file means four migrations: 1528 is the table and has no `cfg.QUERY_REF`.
+- `id` is `${VARCHAR_100}`. There is no VARCHAR_71 macro. `content_type` is `${VARCHAR_500}`. There is no VARCHAR_250 macro, and `${TEXT}` is 250 or 255 characters on several engines. `created_at` is the audit column inside `${COMMON_CREATE}`. That block also adds valid_after, valid_until, created_id, updated_id, and updated_at.
+- Insert-if-absent is not one statement. PostgreSQL, YugabyteDB (the postgresql dialect), and SQLite use `ON CONFLICT (id) DO NOTHING`. MySQL and MariaDB use `INSERT IGNORE`. MSSQL uses `MERGE` with `HOLDLOCK`. DB2 and Firebird use `MERGE` and can both miss under a race. The primary key then raises. Phase 4 treats that unique violation as created false.
+- Affected rows are the created flag. A new row is a positive count. A duplicate is zero. The SQL does not return a created column and does not update the existing row.
+- Test 31 cannot start while `ENGINES` includes `yugabytedb` and `helium/database_yugabytedb.lua` does not exist. The per-engine generate and sqruff checks above are the validation this packet received.
+
+### Handoff
+
+- Last finished work item is 3.5. The packet is in the owner's hands. Acceptance is still open, so this phase is not complete.
+- Apply order is 1528, 1529, 1530, 1531. Reverse order is 1531, 1530, 1529, then 1528. Reverse of a QueryRef deletes only that `TYPE_INTERNAL_SQL` row. Reverse of 1528 drops `blobs` and does not delete those query rows.
+- Phase 4 reads affected_rows. Positive means created true. Zero means created false and the old content_type stays. A unique-violation from the DB2 or Firebird MERGE is created false. Do not expect a RETURNING created flag.
+- Parameters, each used once: Register binds `ID`, `BYTE_LEN`, and `CONTENT_TYPE`. Get binds `ID`. List has no parameters. `content_type` is NOT NULL, so bind a string.
+- Next free Acuranzo file is 1532. Next caller-facing QueryRef is 184.
+- `load_blobs_config` still does not `stat` or `mkdir`. Do not baseline the dead publish helpers. Do not start Phase 4 until this status is complete.
 
 ## Phase 4 — Store core
 
@@ -635,3 +654,10 @@ Not started.
 - The first `mkt` failed the store Unity file on a string-literal assignment and on `snprintf` into `PATH_MAX`. `mkq` then exited 0. Unity: path 4 tests, crypto 3, store 8, all with 0 failures.
 - `mkp` is clean on 2,295 files. Unity gcov: path 91.03% of 78, crypto 94.74% of 95, store 79.84% of 367. No blackbox `.gcov` for these files yet.
 - Dead-code list grew from 350 to 361. The eleven new names are publish helpers plus `blob_store_is_ready`. They stay off the baseline until Phase 4 has a live caller.
+
+### 2026-12-12 — Phase 3 packet
+
+- Disk still matched the snapshot, so the locks stayed. The table and the three QueryRefs are four files: `acuranzo_1528.lua` creates `blobs`, and 1529–1531 install QueryRefs 181, 182, and 183 as `TYPE_INTERNAL_SQL`.
+- `id` is `${VARCHAR_100}` (71 characters, no VARCHAR_71 macro). `content_type` is `${VARCHAR_500}`. `byte_len` is `${INTEGER}`. `created_at` is the `${COMMON_CREATE}` audit column.
+- Register is per engine. PostgreSQL, YugabyteDB, and SQLite use `ON CONFLICT (id) DO NOTHING`. MySQL and MariaDB use `INSERT IGNORE`. MSSQL uses `MERGE` with `HOLDLOCK`. DB2 and Firebird use `MERGE`, which can raise a unique violation if two callers race. Affected rows are the created flag. A duplicate does not update the row.
+- Test 98 passed (744 files). `payload-generate.sh` 4.6.0 packed 456 Acuranzo files. sqruff passed for postgresql, sqlite, mysql, and db2. The packet was handed over and not applied. Phase 4 waits on written acceptance.
