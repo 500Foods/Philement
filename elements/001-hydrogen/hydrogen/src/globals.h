@@ -112,6 +112,7 @@
 #define SR_THREADS_LIB      "Threads-Lib"       // Tracks thread changes
 #define SR_BERYLLIUM        "Beryllium"         // G-code parsing
 #define SR_CHAT             "Chat"              // Chat/AI proxy service
+#define SR_BLOB             "Blobs"             // Content-addressed file archive
 #define SR_WEBSOCKET_CHAT   "WebSocket-Chat"    // WebSocket component of Chat
 
 #define INITIAL_REGISTRY_CAPACITY 24

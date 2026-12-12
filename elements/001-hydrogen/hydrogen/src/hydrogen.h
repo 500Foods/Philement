@@ -151,6 +151,7 @@ struct AppConfig {
     MCPConfig mcp;                 // T. MCP configuration
     ChatConfig chat;               // U. Chat configuration (Phase 10b)
     NATSConfig nats;               // V. NATS configuration
+    BlobsConfig blobs;             // X. Blobs (config only, no subsystem)
 };
 
 // Defined in global.c

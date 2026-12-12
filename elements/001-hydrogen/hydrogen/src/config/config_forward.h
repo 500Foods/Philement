@@ -178,4 +178,11 @@ typedef struct ChatRateLimitConfig ChatRateLimitConfig;
 struct NATSConfig;
 typedef struct NATSConfig NATSConfig;
 
+// X. Blobs (config only, no subsystem)
+struct BlobsConfig;
+typedef struct BlobsConfig BlobsConfig;
+
+struct BlobStoreConfig;
+typedef struct BlobStoreConfig BlobStoreConfig;
+
 #endif /* CONFIG_FORWARD_H */

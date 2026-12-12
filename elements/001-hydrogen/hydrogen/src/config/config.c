@@ -388,6 +388,7 @@ AppConfig* load_config(const char* cmdline_path) {
     LOAD_CONFIG("T", SR_MCP,             load_mcp_config);
     LOAD_CONFIG("U", SR_CHAT,            load_chat_config);
     LOAD_CONFIG("V", SR_NATS,            load_nats_config);
+    LOAD_CONFIG("X", SR_BLOB,            load_blobs_config);
 
     #undef LOAD_SERVER_CONFIG
     #undef LOAD_CONFIG
@@ -506,6 +507,7 @@ void dumpAppConfig(const AppConfig* config, const char* section) {
     DUMP_CONFIG_SECTION("S", SR_API,          webhooks,    dump_webhooks_config);
     DUMP_CONFIG_SECTION("T", SR_MCP,          mcp,         dump_mcp_config);
     DUMP_CONFIG_SECTION("V", SR_NATS,         nats,        dump_nats_config);
+    DUMP_CONFIG_SECTION("X", SR_BLOB,         blobs,       dump_blobs_config);
 
     #undef DUMP_CONFIG_SECTION
 
@@ -550,6 +552,7 @@ void clean_app_config(AppConfig* config) {
     cleanup_mcp_config(&config->mcp);                     // T. MCP Configuration
     cleanup_chat_config(&config->chat);                   // U. Chat Configuration
     cleanup_nats_config(&config->nats);                   // V. NATS Configuration
+    cleanup_blobs_config(&config->blobs);                 // X. Blobs (config only)
 
 }
 

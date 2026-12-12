@@ -65,5 +65,6 @@ void initialize_config_defaults_webhooks(AppConfig* config);
 void initialize_config_defaults_mcp(AppConfig* config);
 void initialize_config_defaults_chat(AppConfig* config);
 void initialize_config_defaults_nats(AppConfig* config);
+void initialize_config_defaults_blobs(AppConfig* config);
 
 #endif /* HYDROGEN_CONFIG_DEFAULTS_H */

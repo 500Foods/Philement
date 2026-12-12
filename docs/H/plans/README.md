@@ -83,10 +83,7 @@ Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed,
 
 ### [BLOB PLAN](/docs/H/plans/BLOB_PLAN.md)
 
-Need to store blobs (like file attachments) alongside database records sort of like how we store blobs externally from the database for
-Stalwart. Idea being that databases are terrible at storing blobs generally. Gives us also opportunity for deduplication by hashing the
-storage mechanism, maybe doing reference counting to ensure blobs get deleted when they aren't needed, that sort of thing. Access via
-both C and Lua.
+Content-addressed archive for attachments and documents. Ciphertext on a shared filesystem, one registry row per database, dedup by the plaintext SHA-256. Config section and REST plus `H.blob`. No launch subsystem and no reference count. Phases 0–9. Phases 0 and 1 complete 2026-12-11. Next is Phase 2.
 
 ---
 

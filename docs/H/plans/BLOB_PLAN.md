@@ -1,600 +1,603 @@
-<!-- markdownlint-disable MD024 -->
-
-# Blob Storage Plan
-
-**Date:** 2026-12-08 (PCT)
-**Author:** Garnet (for Andrew)
-**Status:** Proposed. Phase 0 design locks are **proposed, not approved**. No C, Lua, migration, or test has been written. The agent does not apply migrations.
-**Design name:** Blob
-**Helium path:** `elements/002-helium/acuranzo/migrations/` (Acuranzo base pack, files in 1527 and up)
-**Database:** the Acuranzo database. Two new base tables, `blobs` and `blob_links`. Every Acuranzo-based project gets them. Argent is the first consumer.
+<!-- markdownlint-disable MD007 MD024 MD025 MD032 -->
+# Blob Plan
 
 ## Purpose
 
-Give Hydrogen a content-addressed blob store for files that do not belong in a database column: receipts, invoice PDFs, payroll stubs, statements, uploads. Hydrogen does the file work. The database holds only the reference. The same split as Stalwart: Stalwart writes and reads its message bodies under `/fvl/tnt/<tenant>/.../blobs/<hh>/<hh>/<hash>` and Yugabyte only holds ids and metadata. Yugabyte knows nothing about the files.
+Store file bytes on a shared filesystem, content-addressed by the SHA-256 of the plaintext, and keep one registry row per database that uses the file. Mail attachments, Argent documents, and anything else that would otherwise land in a `BLOB` column all use the same archive. Two uploads of the same bytes share one ciphertext file. The callers keep their own filenames.
 
-Three surfaces, one core:
+This is a config section and an API service. It is not a launch subsystem, and it is not a Conduit endpoint. The engines' own large-object types stay unused: Yugabyte has no large objects, DB2's portable big column in this repo is `CLOB(100K)`, and a stolen copy of the blob directory must not be readable.
 
-- **C core** (`src/blob/`): hash, atomic write, verified read, orphan and integrity scans.
-- **REST** (`/api/blob/...`): upload, download with ranges, info, link and unlink, status.
-- **Lua** (`H.blob.*`): put, get, exists, stat, ref, unref. Lua never needs `Scripting.Sandbox.AllowIo`.
+The design was settled in conversation on 2026-12-11. This file is the contract. Phase 0 was approved that day. Phase 1 landed the config loader.
 
-This is **not** an object store, a document-management system, or a replacement for the Acuranzo `documents` table (migration `acuranzo_1010`, base64 `file_data` in the row). `documents` may later point at a blob hash. This plan does not touch it. It is also not Argent's attachment schema. Argent keeps its own `attachments` table and links it to a blob (Phase 7 is the one worked example).
+## How to use this document
 
-Context that led here: [ARGENT_PLAN.md](/docs/H/plans/ARGENT_PLAN.md) (Phase 9 `attachments` stores base64 in `file_data`, which does not scale), `ARGENT_DESIGN_V2.md` section 2.7, and the Garnet review Q-G4 plus the 2026-12-08 15:35 PCT addendum (Andrew: Hydrogen owns blob I/O, Acuranzo owns the schema, Argent only links).
+Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 
-## How To Use This Document
-
-- Work **one phase at a time**, top to bottom. One phase per conversation. See [PLANNING.md](/docs/PLANNING.md).
+- One phase per conversation, in order.
 - Do not start a phase until the previous phase Status is complete and its Exit gate is green.
-- Each phase has one **Done means** line, which is the testable state.
-- Mark work items `[x]` only after that item's verification passed. Defer with `[~]` plus one line and the phase it moves to.
-- After each phase: fill Status, append the Working Log, stop for review.
-- **Never apply a migration.** Prepare it, run Test 31 and Test 98, and hand it to Andrew. He applies and reports. See [Who applies](#who-applies).
-- Build aliases: `zsh -ic 'mkq'` (ordinary C), `mkt` (new or removed `src/` files, clean configure), `mku <base>`, `mkp`, `mka` (after Lua or Helium edits), `mks`, `mkl`. See [INSTRUCTIONS.md](/docs/H/INSTRUCTIONS.md).
-- No new `static` function in `src/`. Unity tests are one file per function ([TESTING_UNITY.md](/docs/H/tests/TESTING_UNITY.md)). Blackbox scripts are `tests/test_NN_*.sh` ([TESTING.md](/docs/H/tests/TESTING.md)). Do not increment `TEST_COUNTER` in blackbox scripts.
-- Never log blob bytes, bearer tokens, or JWTs. Hashes and sizes are fine to log.
+- Each phase has one **Done means** line.
+- Mark a work item `[x]` only after that item's verification passed. Defer with `[~]`, one line, and the phase it moves to.
+- Close the phase with Status, Accomplished, Lessons learned, and Handoff, append the Working Log, then stop.
+- The agent prepares a Helium packet and does not run SchemaTool or SchemaHelper apply.
+- After a migration edit, regenerate the payload (`payloads/payload-generate.sh` or `zsh -ic 'mka'`) before a test that boots Hydrogen. `mkt` does not refresh the archive.
+- Aliases: `zsh -ic 'mkq'`, `mkt` (clean, or after a `src/` or `tests/unity/src/` file is added or removed), `mku <base>`, `mkp`, `mks`, `mkl`.
 
-## Phases
+## Resume
 
-Effort is the size of the phase. Easy, medium, or hard. Day counts are one focused implementer, rough.
+**Pause point (2026-12-11):** Phases 0 and 1 are complete. The `Blobs` section loads, defaults, validates, and dumps. Phase 2 has not started.
 
-| Phase | Status | Effort | Days |
-| --- | --- | --- | --- |
-| 0 Design lock and open questions | Proposed. Not approved | Easy | 0.5 |
-| 1 Acuranzo schema: lookups, `blobs`, `blob_links`, QueryRefs | Not started | Medium | 1.5 |
-| 2 Config and the filesystem core (no database) | Not started | Medium | 2 |
-| 3 Store service: put, get, exists, ref, unref with the database | Not started | Medium | 1.5 |
-| 4 REST endpoints, streaming, ranges, swagger, Test 74 | Not started | Hard | 3 |
-| 5 Lua `H.blob.*`, script opt-in, Lua tests | Not started | Medium | 1.5 |
-| 6 Verify, orphan scan, GC, status, maintenance script | Not started | Medium | 2 |
-| 7 Argent example, operations hand-off, docs, close | Not started | Easy | 1 |
+### Resume here next session
 
-Rough total: **11 to 13 working days**, about 8 conversations, plus Garnet's operations work in Phase 7 (about half a day, not coding). Phases 1 and 2 are independent and can run in either order. Phase 4 is the risk: Hydrogen's API helpers buffer the whole POST body (limit 10 MiB), so large uploads need their own streaming path.
+1. Read the locks and Phase 2. Confirm Phase 1 Status is complete.
+2. Re-check the next free Acuranzo file and QueryRef before Phase 3. At the 2026-12-11 close, `acuranzo_1528.lua` is absent, QueryRef 180 is in `acuranzo_1526.lua`, and `acuranzo_1527.lua` has no `cfg.QUERY_REF`.
+3. Ask before editing `src/` for Phase 2. `load_blobs_config` stays free of `stat` and `mkdir`.
 
-## Locked decisions (proposed)
+## Priority
 
-### Where things live
-
-| Thing | Location |
+| | |
 | --- | --- |
-| Blob bytes | `<Root>/<hh>/<hh>/<sha256>` where `<hh><hh>` are the first four hex characters of the hash. Two-level fan-out, same as Stalwart. Example: `/fvl/tnt/t-500foods/argent-data/blobs/ab/cd/abcd...` |
-| Temp files | `<Root>/tmp/<uuid>.part`, same filesystem as the final path so `rename` is atomic |
-| Quarantine | `<Root>/quarantine/<sha256>.<utc-timestamp>` for a file that fails its hash check. Never deleted by Hydrogen |
-| Metadata | Acuranzo `blobs` (one row per hash) and `blob_links` (who uses it) |
-| Code | `src/blob/` core, `src/api/blob/` swagger surface and handlers, `src/scripting/scripting_api_blob.c`, `src/config/config_blobs.c` |
+| **Band** | P2. Auth Finale stays first. |
+| **Effort** | L. Config, crypto, one Helium packet, REST, Lua, one blackbox. |
+| **Done** | Phases 0 and 1 of 0–9. |
 
-`<Root>` is configured per store. In the Argent pod the tenant share is mounted at `/tnt` (subPath `tnt/t-500foods`), so the Argent store root is `/tnt/argent-data/blobs`, which is `/fvl/tnt/t-500foods/argent-data/blobs` on the Vultr File System share. Do not use `/tnt/argent`, which is the web client root. Pod-local disk is ephemeral and never holds blobs.
+## Phase index
 
-### Content addressing
+| Phase | Focus | Status | Gate |
+| --- | --- | --- | --- |
+| 0 | Lock this contract | Complete | Owner approval |
+| 1 | `Blobs` config | Complete | `mkt`, `mku`, `mkp` |
+| 2 | Path, encryption, unlock | Not started | `mku`, `mkt`, `mkp` |
+| 3 | Helium registry packet | Not started | Packet handed over; Test 98 |
+| 4 | Store core | Not started | `mku`, `mkp` |
+| 5 | REST | Not started | `mku`, `mkp` |
+| 6 | Blackbox Test 74 | Not started | Test 74, `mks` |
+| 7 | Lua `H.blob` | Not started | `mku`, `mkp` |
+| 8 | Reconcile report | Not started | `mku`, Test 74 extended |
+| 9 | Docs and indexes | Not started | `mkl` |
 
-- Hash is **SHA-256**, lowercase hex, 64 characters. Hydrogen already links OpenSSL (`src/utils/utils_crypto.c` uses `SHA256`). Streaming uses `EVP_Digest*` so a large file is hashed as it is written, with no second pass.
-- A hash is validated as exactly 64 lowercase hex characters before any path is built. The store name comes from configuration, never from the request path. There is no path traversal surface.
-- Blobs are **write-once**. A file is never modified. Identical bytes are one file and one `blobs` row, however many links point at it.
-- Dedupe is per store (one store, one database, one `blobs` table). Isolation between Argent organizations is the caller's job: tools resolve a file only through `blob_links` rows the caller's organization owns, so one organization cannot discover another's file by guessing a hash. The REST download endpoint enforces the same rule through the link table when the caller is not a store admin. See [Authorization](#authorization).
+## Locks
 
-### Atomic write
+These are the contract. A phase that needs a stored string, a column, or a number re-reads the lock and re-checks disk. It does not invent a neighbor.
 
-1. Stream the body to `<Root>/tmp/<uuid>.part` (mode 0640), hashing and counting bytes as it goes. Abort and unlink the temp file when the byte count passes `MaxBytes` or the client disconnects.
-2. `fsync` the temp file.
-3. Sniff the content type from the first bytes (see [Content type](#content-type)).
-4. Make the fan-out directories (`mkdir`, `EEXIST` is fine). Setgid directories give group inheritance.
-5. Publish with `link(temp, final)` then `unlink(temp)`. `link` fails with `EEXIST` if the file is already there, so a concurrent writer of the same hash never overwrites. On `EEXIST`, compare sizes, discard the temp file, and report `created: false`. Fall back to `renameat2(RENAME_NOREPLACE)` if the filesystem refuses hard links; Phase 2 proves which works on the Vultr File System share.
-6. `fsync` the directory.
-7. Insert the `blobs` row (insert-if-absent). The **file is written before the row**, so a crash leaves an orphan file, never a row without a file. The orphan scan picks those up.
+### Shape
 
-Put is idempotent: the same bytes any number of times give the same hash, one file, one row, and the response says `created: false` after the first.
+- Top-level JSON section `Blobs`. Not nested under `WebServer`.
+- No launch registration, no landing registration, no readiness slot.
+- Letter **W** stays reserved for Notifications. The config dump header uses **X** because `format_section_header` takes a letter and A–V are taken. **X** is a dump label, not a subsystem index. Phase 0 may amend the label. It may not take W or add a launch row.
+- Log label `SR_BLOB`. That is a log name, not a subsystem.
+- REST under the API prefix. Conduit is not on this path. The print uploader in `src/webserver/web_server_upload.c` is the chunk-to-temp pattern to copy. Its gcode parser and `WebServer.UploadDir` stay where they are.
+- Bytes live on disk. The database holds a registry row. The caller's own table holds the filename and the owner (Fred's `accounts1.xls`, Lucy's `accounts2.xls`, the same `id`).
 
-### Insert mechanism and collisions
+### Stores and the archive
 
-Andrew's insert rule applies: an insert returns an id, and no id back means a collision the client can retry or treat as a duplicate. `blobs` is keyed by hash, so a "collision" means the row already exists, which is success for put. `blob_links.link_id` is an ordinary integer id assigned through the existing insert mechanism, with the unique natural key below as the real guard. Neither path needs a retry loop beyond "no id back, read the row and carry on". Yugabyte's snapshot-isolation conflicts (40001) on the same row are handled the same way (one retry, then report).
+- A store has a name and a root. Two stores may use the same root string. Startup does not warn, and it does not record that they share.
+- Dedup is the path. The same plaintext is the same file. SHA-256 collisions are ignored.
+- Several Hydrogen processes, each under its own account, may mount one root. They share one encryption key.
+- The registry row is written to the caller's database. REST takes that name from the JWT `database` claim, the same claim Conduit already uses. Mail and Lua pass the database they already have. The store config has no `Database` field.
+- A row does not name the store, the uploader, or the filename.
 
-### No stored refcount
+### Identity and path
 
-A counter on `blobs` would be a hot row. Two links to the same blob at once would conflict under Yugabyte's default isolation, and a retried link would double count. The reference count is **derived**: the number of `blob_links` rows for the hash with status active. An index makes it cheap. The brief's "refcount or last-verified" is answered as: no refcount, `last_verified_at` yes.
+- The id is `sha256:` plus 64 lowercase hex characters. That is the plaintext hash. The algorithm is not configurable.
+- Path: `<Root>/sha256/ab/cd/<remaining 60 hex characters>`. The first four hex characters are only the two directories. The filename does not repeat them. Joining the three components is the hash.
+- Temp files: `<Root>/tmp/<uuid>.part`.
+- Unlock file: `<Root>/.blob-unlock`.
+- Quarantine: `<Root>/quarantine/<uuid>`.
+- A zero-length body is refused by the handler. There is no `MinBytes` setting.
 
-### Content type
+### Encryption
 
-- The client may declare a type. Hydrogen sniffs magic bytes against a small built-in table (PDF, PNG, JPEG, GIF, WebP, TIFF, ZIP and the Office formats that are ZIP, plain text, CSV, JSON, XML). No new library dependency; `libmagic` is not added.
-- A store has an **allowlist** (`ContentTypes`, default PDF, PNG, JPEG, GIF, WebP, TIFF, plain text, CSV, JSON, XLSX, DOCX). A sniffed type outside it is rejected with 415. A declared type that contradicts the sniff is rejected with 415 unless the store sets `TrustDeclaredType`. The stored `content_type` is the sniffed type when known, else the declared type when it is on the allowlist.
-- Downloads always send `X-Content-Type-Options: nosniff`. Default disposition is `attachment`. `inline` is honoured only for PDF and raster images and only when the caller asks for it.
-- No antivirus in this plan. See open question Q5.
+- AES-256-GCM via OpenSSL. The key is 32 bytes, supplied by environment substitution on the store's `Key` (for example `"${env.BLOB_KEY}"`). A missing or wrong-length key marks the store down.
+- The same key is required on every server and every store that uses that directory. The server does not compare keys across stores.
+- On-disk layout, in order: 4-byte magic `HBL1`, 4-byte key id (the first four bytes of SHA-256 of the key), 12-byte random nonce, ciphertext of length `byte_len`, 16-byte tag. Overhead is 36 bytes. The probe expects the file length to be `byte_len + 36`.
+- The plaintext hash remains the id. The probe does not decrypt just to learn the hash.
+- A hit verifies the tag before the client is told to skip the upload. A bad tag quarantines that file and the real plaintext is published. Group write on the directory is what makes the quarantine possible across accounts.
+- Startup decrypts `.blob-unlock` once. Missing: create it (temp file, then link) and decrypt the winner. Present and valid: the store is open. Present and invalid: the store stays down, requests return 503, and the file is not rewritten.
+- Later puts and gets do not read the unlock file.
+- The key is never logged. A backup of the blob directory without the key cannot be read. The path still confirms a known plaintext, because the path is the plaintext hash.
 
-### Authorization
+### Permissions
 
-- REST uses the existing JWT path: `extract_and_validate_jwt` then `validate_jwt_claims` (`src/api/conduit/helpers/auth_jwt_helper.c`), claims in `jwt_claims_t` (`user_id`, `system_id`, `app_id`, `roles`, `database`).
-- A store is bound to one database. The JWT `database` claim must equal the store's `Database`, or the request is 403.
-- Each store lists `ReadRoles`, `WriteRoles`, `AdminRoles` (comma-separated role strings matched against `claims->roles`). Defaults: read and write need an authenticated user, admin needs `blob-admin`. The role strings are placeholders to confirm against the real role names. **Open question Q3** is whether Argent's planned permissions layer replaces this.
-- `created_id` and `updated_id` on rows are `claims->user_id`. A Lua job without claims writes `0`, as the migrations do.
+- No UID and no GID in config. The server does not call `chown`.
+- Default `DirMode` is `2775`. Default `FileMode` is `0440`. `fchmod` runs after create so the umask cannot clear the group bits.
+- The admin creates the root once, group-owned by the shared Hydrogen group, mode `2775` (setgid). Every server account is a member of that group. New directories inherit the group.
+- Do not use `1777`. A local user could plant a file on the hash path, and the sticky bit would stop the server from removing it.
 
-### What Lua can and cannot do
+### Limits
 
-- Lua gets `H.blob.*` only for scripts that opt in through `scripts.options` JSON (the same mechanism as `sandbox.io`): `{"blob": {"stores": ["argent"]}}`. A script with no `blob` option sees an empty `H.blob` table, as for the existing placeholder sub-tables.
-- Lua bytes are capped at `LuaMaxBytes` (default 1 MiB). The Argent pod is 128 MiB and Lua's own memory limit applies. Anything larger goes through REST. The normal pattern is: client uploads over REST, Lua receives the hash, Lua links it.
-- There is **no** delete function in Lua and no delete endpoint by default. See [Retention](#retention-and-cra).
+One `MaxBytes` covers HTTP, Mail, and Lua. There is no `LuaMaxBytes`.
 
-### Who applies
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `Name` | | `[a-z0-9_-]{1,32}`, unique among stores |
+| `Root` | | Absolute directory. May match another store. Not created by Hydrogen. |
+| `Key` | | 32-byte key via `${env....}` |
+| `MaxBytes` | 26214400 | Refuse a larger body while streaming. Ceiling 100 MiB. |
+| `ProbeMinBytes` | 1048576 | At or above this, an HTTP upload probes first and carries a token. Below this, one `PUT`. |
+| `MinFreeBytes` | 1073741824 | Below this free space, put returns 507. |
+| `MaxConcurrent` | 4 | Extra uploads on that store get 503. |
+| `TempMaxAgeHours` | 24 | Startup deletes abandoned `tmp/*.part` older than this. |
+| `DirMode` | `2775` | Fan-out directories |
+| `FileMode` | `0440` | Published files |
+| `WriteRoles` | empty | Empty means REST cannot write. |
+| `AdminRoles` | empty | Empty means REST cannot run reconcile. |
 
-Same as Argent: the agent prepares migrations, runs Test 31 (expands SQL, no apply) and Test 98 (luacheck), then hands them over. Andrew applies and reports. SchemaTool and SchemaHelper apply are never run by an agent. The payload is regenerated (`payload-generate.sh` or `mka`) before Tests 30–38 and 71.
+`Enabled` defaults to false. A store whose root is missing, whose key is bad, or whose unlock fails is down. Its requests return 503. The rest of the server still starts.
 
-## Configuration
+### HTTP
 
-New top-level JSON section `Blobs`, loaded by `src/config/config_blobs.c` the way `config_mcp.c` and `config_scripting.c` load theirs: `PROCESS_*` macros, `${env.NAME}` substitution, compiled defaults in `initialize_config_defaults_blobs()`, `dump_` and `cleanup_` functions. Disabled by default.
+| Call | Behavior |
+| --- | --- |
+| `POST /api/blob/{store}/probe` | JSON `{ "hash": "sha256:…", "byte_len": N }`. |
+| `PUT /api/blob/{store}/{64 hex}` | Raw body. Hash while writing. Digest and length must match the URL and `byte_len` when a token is used. |
+| `GET /api/blob/{store}/{64 hex}` | Decrypt and return the whole plaintext. No byte range. |
+| `GET /api/blob/{store}/{64 hex}/info` | One JSON object. No filename list. |
 
-No new subsystem letter and no launch or landing slot: the feature has no threads of its own. It runs inside the WebServer and Scripting subsystems. The letter W is already reserved by [NOTIFICATIONS_PLAN.md](/docs/H/plans/NOTIFICATIONS_PLAN.md), so a letter, if Phase 0 wants one, takes the next free one.
+The JSON id is `sha256:` plus the hex. The path segment is the hex only, so the URL has no colon.
+
+Probe results:
+
+- File present, length matches, tag verifies: `200` with `created: false`. If the caller may write, the same call inserts the registry row in the caller's database.
+- File absent and `byte_len` is at or above `ProbeMinBytes`: `404` plus a token.
+- File absent and smaller: `404` without a token. The client may `PUT` directly.
+- Length matches the overhead formula but the tag fails: quarantine, then treat as absent.
+- `byte_len` over `MaxBytes`: `413`.
+- Path exists and the length is not `byte_len + 36`: `409`. Do not overwrite a file that has a different size.
+
+The token is a stateless HMAC over `store`, hash, `byte_len`, and expiry, signed with the existing API JWT secret. Lifetime is 15 minutes, checked when the `PUT` starts. It is not single-use and it does not lock the hash. A large `PUT` without a matching token is `403`. A small `PUT` needs no token. Two racing uploads: one `link` wins, the other deletes its temp and returns `created: false`.
+
+A successful put or a probe-hit that inserts returns:
 
 ```json
 {
-  "Blobs": {
-    "Enabled": false,
-    "Stores": [
-      {
-        "Name": "argent",
-        "Database": "argent",
-        "Root": "${env.BLOB_ARGENT_ROOT}",
-        "MaxBytes": 104857600,
-        "LuaMaxBytes": 1048576,
-        "MinFreeBytes": 1073741824,
-        "ContentTypes": ["application/pdf", "image/png", "image/jpeg", "text/csv"],
-        "TrustDeclaredType": false,
-        "VerifyOnRead": "small",
-        "VerifyOnReadMaxBytes": 8388608,
-        "AllowDelete": false,
-        "OrphanGraceHours": 72,
-        "DirMode": "0750",
-        "FileMode": "0440",
-        "ReadRoles": "user",
-        "WriteRoles": "user",
-        "AdminRoles": "blob-admin"
-      }
-    ]
-  }
+  "id": "sha256:ab…",
+  "byte_len": 184232,
+  "content_type": "application/pdf",
+  "created": true
 }
 ```
 
-Notes:
+`content_type` is sniffed from the plaintext. The client does not supply a filename.
 
-- `Stores` is an array so one Hydrogen can serve more than one tenant or app. A store name must match `[a-z0-9_-]{1,32}`. Duplicate names or two stores with the same `Root` fail validation at load.
-- `Root` must exist, be a directory, and be writable at startup. If not, the store is marked unavailable and requests return 503. Hydrogen does not create the root itself; Garnet creates it with the right owner (see Phase 7).
-- `AllowDelete` is `false` and not settable to `true` for a store whose `Name` is listed in a `ProtectedStores` array in this section. Argent is protected. This is the CRA guard in config form.
-- `MaxBytes` is enforced while streaming, not after. The existing `WebServer.MaxUploadSize` still governs the multipart upload endpoint; the blob endpoints use their own limit.
-- Add the section to `docs/H/core/configuration.md`, the config dump, and the Test 12 environment-variable check when `BLOB_ARGENT_ROOT` is documented. Add test configs under `tests/configs/` (`hydrogen_test_74_blob_*.json`).
+Order inside the call: link the ciphertext into place, then insert-if-absent the row. The response is success only after the insert commits. A crash between the two leaves an orphan file. The client retries. The retry finds the file and inserts the row.
 
-## Schema (Acuranzo base)
+Every REST call requires a valid JWT. Read is allowed for any such JWT, and the file is streamed only when the caller's database has the row. Write requires a role in `WriteRoles`. Reconcile requires a role in `AdminRoles`. Mail and other in-process C callers do not pass through those role lists. They call the C core.
 
-Numbers are re-checked on disk before each file is written ([PLANNING.md](/docs/PLANNING.md), Numbers and migrations). At the time of writing: last Acuranzo file is `acuranzo_1526.lua`, last caller-facing QueryRef is 180, the highest Acuranzo lookup id seen in the migrations is about 80, with 0–199 allowed (re-check). Acuranzo is 1000–1999, so these stay in 1xxx. Argent files stay in 2xxx and do not move. See [`/elements/002-helium/AGENTS.md`](/elements/002-helium/AGENTS.md) and [GUIDE.md](/docs/He/GUIDE.md).
+### Registry
 
-One file, one change, one file for all eight engines. Every file has a forward, a reverse, and a diagram entry. Macros only from [MACRO_REFERENCE.md](/docs/He/MACRO_REFERENCE.md). Lookup columns are named `*_aNNN` with the lookup id.
+Table `blobs`, one row per plaintext hash, in each database that registers it:
 
-| File | Change |
+| Column | Holds |
 | --- | --- |
-| `acuranzo_1527.lua` | Seed lookup `blob_status` (next free id; keys 1 present, 2 missing, 3 quarantined) |
-| `acuranzo_1528.lua` | Seed lookup `blob_link_status` (next free id; keys 1 active, 2 unlinked) |
-| `acuranzo_1529.lua` | Create `blobs` |
-| `acuranzo_1530.lua` | Create `blob_links` |
-| `acuranzo_1531.lua` onward | One caller-facing QueryRef per file (below), QueryRefs 181 onward |
+| `id` | `sha256:` plus 64 hex. Primary key. 71 characters. Not `VARCHAR_64`. |
+| `byte_len` | Plaintext size |
+| `content_type` | Sniffed type |
+| `created_at` | When this database first registered it |
 
-### `blobs`
+No store name, no filename, no status, no reference count.
 
-| Column | Type | Notes |
+Three caller-facing QueryRefs, fixed in a C header the way Mail Relay fixes its numbers. Not in JSON config. Snapshot on 2026-12-11, re-check before the packet:
+
+| Query | Ref | Job |
 | --- | --- | --- |
-| `blob_hash` | `${VARCHAR_64}` NOT NULL | Primary key. Lowercase hex SHA-256. `${VARCHAR_64}` exists in all seven engine files. `acuranzo_1159` already stores a hash this way |
-| `byte_len` | `${INTEGER_BIG}` NOT NULL | Size in bytes |
-| `content_type` | `${TEXT}` | Sniffed type |
-| `blob_status_aNNN` | `${INTEGER}` NOT NULL | Lookup `blob_status` |
-| `last_verified_at` | `${TIMESTAMP_TZ}` | Set by the verify job. NULL means never verified |
-| `collection` | `${JSON}` | Free for later use. Never secrets |
-| `${COMMON_CREATE}` | | `created_id` and `created_at` are first-seen user and time |
+| Register | 181 | Insert-if-absent of `id`, `byte_len`, `content_type`. A duplicate key is success with `created: false`. |
+| Get | 182 | One row by `id`. |
+| List | 183 | `id` and `byte_len` for the reconcile report. |
 
-Indexes (same file, `${TABLE}_idx_...` naming as `acuranzo_1159`):
+Next free Acuranzo file on that date is **1528**. `acuranzo_1527.lua` is the query-timeout rewrite and has no QueryRef. QueryRef **180** is the last one, in `acuranzo_1526.lua`. No new lookup family.
 
-- `(blob_status_aNNN, last_verified_at)` drives the rolling verify scan.
-- `(created_at)` drives the orphan scan and the grace period.
+### Reconcile
 
-### `blob_links`
+One direction, one database: for each registry row, the file is present, the length is `byte_len + 36`, and the tag verifies. The report lists rows that fail. It does not walk the directory, it does not delete, and it does not understand another database's filenames. A directory walk is a manual check for someone who knows which databases share the folder.
 
-| Column | Type | Notes |
-| --- | --- | --- |
-| `link_id` | `${INTEGER}` NOT NULL | Primary key. Assigned through the existing insert mechanism |
-| `blob_hash` | `${VARCHAR_64}` NOT NULL | Not a SQL foreign key, same as the other pack tables. Checked by the service |
-| `owner_type` | `${VARCHAR_64}` NOT NULL | Free text naming the owning table, for example `argent.attachments`. A lookup would couple the base pack to one consumer, so it is text |
-| `owner_id` | `${INTEGER}` NOT NULL | Owner row id. Open question Q4 asks whether a text owner key is needed |
-| `link_role` | `${VARCHAR_50}` NOT NULL | `primary`, `supporting`, `render`, or anything the owner defines |
-| `link_name` | `${TEXT}` | Original file name. Names live on the link, not the blob, so dedupe never leaks a name between owners |
-| `blob_link_status_aNNN` | `${INTEGER}` NOT NULL | Lookup `blob_link_status`. Unlink is a status change. A link row is **never** deleted |
-| `retain_until` | `${TIMESTAMP_TZ}` | NULL means no retention date. Set by the owner (Argent sets tax year end plus six years) |
-| `legal_hold` | `${INTEGER}` NOT NULL | 0 or 1. Value set by the caller. No engine `DEFAULT` |
-| `collection` | `${JSON}` | |
-| `${COMMON_CREATE}` | | |
+### Lua
 
-Unique `(blob_hash, owner_type, owner_id, link_role)`. Linking the same blob to the same owner and role twice is idempotent: the second call finds the row and, if it was unlinked, sets it active again.
+`H.blob` is filled in only when `scripts.options` contains `{ "blob": { "stores": ["mail"] } }` for that script. The functions take a store name and call the C core. They stat before writing, at any size. They do not use the HTTP token. A string larger than the store's `MaxBytes` fails that call.
 
-Indexes: `(blob_hash)` for the derived refcount and the GC test; `(owner_type, owner_id)` for "show me this record's files".
+### Out of scope
 
-Yugabyte: index choices follow the review in the Garnet Argent design review (Q-G5). No index here is unusual, and `blob_hash` ranges are not scanned.
+- Mail MIME parsing, and Argent leaving `attachments.file_data`. Those callers come later. They use this store.
+- Virus scanning.
+- Key rotation. One key. A bad unlock file is not replaced.
+- Chunks, byte ranges, and a name list on the blob.
+- A caller-supplied QueryRef on the upload. The caller's business insert is their own Conduit call, binding the returned `id`.
+- Deleting published files from the REST API.
 
-### Caller-facing QueryRefs
+## Coverage
 
-Each is one file. Names follow the existing `Get ...` / `Set ...` style. Parameters are bound, never concatenated.
-
-| QueryRef (from 181) | Name | Purpose |
-| --- | --- | --- |
-| 181 | Register Blob | Insert-if-absent into `blobs` (`INSERT ... SELECT ... WHERE NOT EXISTS`, portable across the eight engines). Returns the row either way |
-| 182 | Get Blob | One `blobs` row by hash, with the active link count |
-| 183 | Link Blob | Insert or reactivate a `blob_links` row by the unique key. Returns `link_id` |
-| 184 | Unlink Blob | Set one link to `unlinked`. Refuses nothing, never deletes |
-| 185 | List Blob Links | Links for a hash, or for an owner |
-| 186 | Set Blob Status | Update status and `last_verified_at` after a verify |
-| 187 | List Blobs To Verify | A batch ordered by `last_verified_at` NULLS first, optionally filtered by status |
-| 188 | List Orphan Blobs | Rows with no `blob_links` row at all (active or unlinked), older than a cutoff |
-| 189 | Delete Blob Row | Only used by GC for a never-linked orphan. Refuses a hash with any link row |
-
-The status endpoint (Phase 6) needs counts by status and totals. Those are two more small QueryRefs (190, 191) or one grouped query; decide in Phase 6.
-
-C reaches them through the same path the auth service uses (`execute_auth_query(query_ref, database, params)` in `src/api/auth/auth_service_database.c`, which looks the QueryRef up in the database queue cache). Lua reaches them through `H.query` by QueryRef number only inside the C implementation of `H.blob.*`; a script never sends the SQL.
-
-## Retention and CRA
-
-A CRA audit is expected in 2027. Nothing referenced by a financial record may ever disappear.
-
-1. **No delete endpoint and no Lua delete function** are in this plan. Phase 6 adds an admin-only GC command, and it can only remove a blob that has **never** had a link row and is older than `OrphanGraceHours`. A blob with any link row, active or unlinked, is never removed by Hydrogen.
-2. `AllowDelete` defaults to `false`. A store on the `ProtectedStores` list cannot set it `true` (config validation fails).
-3. `blob_links` rows are never deleted. Unlink changes status. `updated_id` and `updated_at` record who and when.
-4. `retain_until` and `legal_hold` are stored on the link. Even where `AllowDelete` is true, GC refuses a blob with any link carrying a future `retain_until` or `legal_hold = 1`. (Redundant with rule 1 today; it stays correct if rule 1 is relaxed later.)
-5. Quarantined files are kept. A file failing its hash check moves to `quarantine/`, the row goes to status 3, and a human decides.
-6. Retention length is the owner's policy. Argent: tax year end plus six years, set by its tool in `retain_until`.
-
-## Integrity, backup, and audit
-
-### The backup story
-
-Blobs live on `/fvl`, a Vultr File System share. They are **not** in the ydb-agent database dumps (`/fvl/tnt/<tenant>/backups/yugabyte/`, Fc plus brotli, about every 3 hours, replay-verified). Per the Garnet review, the share is copied to Andrew's disks on angrin by the Casually VKE job (about 6-hour cadence). That include list was not confirmed. **Phase 7 confirms** that the Argent blob root is inside it, and that it is not excluded.
-
-What Hydrogen adds:
-
-- **Restore pairing rule.** Blobs are append-only. A newer blob folder with an older database dump is safe: the extra files are orphans. The reverse is not safe: rows pointing at files that the older folder copy lacks show up as `missing` and turn the status endpoint red. Restore both together and run verify.
-- **Periodic verify job** (Phase 6). Each pass reads a batch from `blobs`, checks that the file exists, the size matches `byte_len`, and (for a rolling subset) that the SHA-256 matches, then updates `blob_status` and `last_verified_at`. Plan: a weekly rolling subset and a full pass monthly. Garnet adds a quarterly restore test: pick N random hashes from the Casually copy and re-hash them.
-- **Orphan scan.** Walk the store; report files with no `blobs` row (crash between file and row) and rows whose files are gone. Reports only. It never deletes a file. A file found without a row is registered (hash recomputed first) only on an admin command.
-- **Status endpoint** `GET /api/blob/status` (admin): counts by status, total bytes, last verify time, orphan count, free space, and unavailable stores. The CCC report can read it. Missing or quarantined greater than zero is a fault.
-
-### Audit-log hooks
-
-Three layers, smallest first. The plan builds the first two. The third is a Phase 6 decision.
-
-1. **Hydrogen log.** Every put, ref, unref, verify failure, quarantine, and GC action is one `log_this` line under a new `SR_BLOB` constant (hash, size, store, user id; never bytes or tokens).
-2. **Row history.** `created_id`, `created_at`, `updated_id`, `updated_at` on both tables, plus status changes instead of deletes, give a who-and-when for every link and unlink.
-3. **Caller audit.** Argent's tools write their own hash-chained `audit_log` rows (V2 actions `attach` and `detach`) in the same Lua call, using the `link_id` and hash that `H.blob.ref` returns. No generic Hydrogen audit table in this plan. If Andrew wants one, add an append-only `blob_events` table as its own migration and a store option `EventScript` that Hydrogen submits through `H.scoreboard.submit` for each event. Open question Q6.
-
-## REST API
-
-Service tag `Blob Service`. Thin swagger headers under `src/api/blob/` (the `reporting` pattern: header with `//@ swagger:` annotations, implementation in `src/blob/`), routes added to `handle_api_request_dispatch` in `src/api/api_service.c` beside `reporting/image_scale`. The router matches `service/endpoint` pairs, so the store and hash are **query parameters**, not path segments. All responses use the standard JSON error shape (`success`, `error`, `details`). CORS headers follow `api_add_cors_headers`.
-
-| Endpoint | Method | Purpose |
-| --- | --- | --- |
-| `/api/blob/put?store=` | POST | Upload. Body is either raw bytes (`Content-Type` is the declared type, `X-Blob-Name` optional) or `multipart/form-data` with a `file` field. Response `{success, hash, size, content_type, created}` |
-| `/api/blob/get?store=&hash=` | GET, HEAD | Download or exists. `Range`, `If-None-Match`, `ETag` = the hash, `Content-Length`, `Content-Type`, `Content-Disposition`, `Cache-Control: private, max-age=31536000, immutable`. HEAD returns the same headers and no body. 404 when no row or no file |
-| `/api/blob/info?store=&hash=` | GET | JSON: size, type, status, link count, last verified |
-| `/api/blob/link?store=` | POST | JSON body `{hash, owner_type, owner_id, role, name, retain_until, legal_hold}`. Returns `link_id` |
-| `/api/blob/unlink?store=` | POST | JSON body `{link_id}` |
-| `/api/blob/verify?store=` | POST | Admin. Run a verify pass now. `{limit, full}` |
-| `/api/blob/status` | GET | Admin. Counts and health, all stores |
-
-Behaviour that needs care:
-
-- **Streaming upload.** The helpers `api_buffer_post_data` / `api_parse_json_body` buffer the whole body and stop at `API_MAX_POST_SIZE` (10 MiB), so `put` cannot use them. `put` takes the per-connection state through `con_cls`, checks auth and size headers on the first callback, opens the temp file, and appends every `upload_data` chunk while updating the digest. Multipart goes through `MHD_create_post_processor` as `src/webserver/web_server_upload.c` already does (it writes chunks to a file, counts bytes against `max_upload_size`, and cleans up on error). Share what can be shared; do not copy the G-code logic.
-- **Limits.** `Content-Length` over `MaxBytes` is refused with 413 before any bytes are read. Chunked bodies are cut off at `MaxBytes` and the temp file removed. Free space below `MinFreeBytes` is 507.
-- **Download.** Use `MHD_create_response_from_fd_at_offset64` so a ranged response does not load the file. `src/webserver/web_server_request.c` serves static files with `MHD_create_response_from_fd` today but has **no** `Range` handling, so ranges are new work in this plan. Phase 0 confirms the libmicrohttpd version on angrin and in the VKE image exports the 64-bit offset function. `206` and `416` are implemented by hand. Multiple ranges are refused with the full body, which RFC 7233 allows.
-- **Verification on read.** Re-hashing every download costs a full read. `VerifyOnRead` is `small` by default: files up to `VerifyOnReadMaxBytes` are hashed before the response is queued; larger files and ranged requests rely on the verify job. `always` and `never` are allowed. On a mismatch the file is quarantined, the row set to 3, and the response is 500 with `blob corrupted` (no bytes sent).
-- **Cross-organization read.** For Argent, the file download is allowed only when an active `blob_links` row exists for that hash that the caller's organization owns, unless the caller has the store admin role. The REST layer cannot know "organization", so Phase 4 takes one of two shapes (Q3): a store-level `LinkCheckScript` (a Lua function) or the hash being treated as a capability for any authenticated user of that store. Default for the first release is the second, documented as such, because Argent's own tools never hand a hash to someone else's organization.
-- **Rate and concurrency.** Uploads and downloads run on the web server's thread pool, so each holds a thread for the transfer. `MaxConcurrentUploads` per store (default 4) returns 503 beyond that. No new threads.
-- **Swagger.** `payloads/swagger.json` is regenerated by `payloads/swagger-generate.sh`. Test 22 checks it.
-
-## Lua API
-
-`H.blob` is added to `placeholder_names` in `src/scripting/lua_context.c` and filled by `H_lua_install_blob(L)` in `src/scripting/scripting_api_blob.c`, called next to `H_lua_install_mcp` and `H_lua_install_nats`. Declare it in `scripting_api.h` and `scripting_api_internal.h` like the others. The `scripts.options` parser (`H_lua_parse_script_options`) learns the `blob.stores` list. Functions follow the `result, err` convention in [LUA_GUIDE.md](/docs/H/LUA_GUIDE.md): no raised errors for expected failures.
-
-| Function | Returns | Notes |
-| --- | --- | --- |
-| `H.blob.put(store, data, opts?)` | `{hash, size, content_type, created}` or `nil, err` | `data` is a Lua string up to `LuaMaxBytes`. `opts.content_type` is the declared type. Same write path as REST |
-| `H.blob.get(store, hash, opts?)` | string or `nil, err` | Verified. `opts.offset` and `opts.length` for a slice. Refuses a blob over `LuaMaxBytes` unless a slice is asked for |
-| `H.blob.exists(store, hash)` | `boolean, info` | `info` is `{row, file, status}`. `true` only when the row is present and the file is there |
-| `H.blob.stat(store, hash)` | table or `nil, err` | Size, type, status, active link count, `last_verified_at` |
-| `H.blob.ref(store, hash, link)` | `link_id` or `nil, err` | Link table: `owner_type`, `owner_id`, `role`, `name`, `retain_until`, `legal_hold`. Refuses a hash with no row and no file |
-| `H.blob.unref(store, link_id)` | `boolean` or `nil, err` | Marks the link unlinked |
-| `H.blob.links(store, query)` | array | By hash or by owner |
-
-What Lua does **not** get: delete, the file system path, directory listing, and `H.blob.verify` (an admin script may call it; see Phase 6). `AllowIo` stays false.
-
-The calls block the worker, as `H.query_sync` does. Put and get are local file I/O, and the database calls go through the same queue and timeouts as `H.query` (`Scripting.DefaultQueryTimeout`).
+New files under `src/blob/`, `src/api/blob/`, and `src/config/config_blobs.c` follow [`/docs/H/CURIOSITIES.md`](/docs/H/CURIOSITIES.md): under 100 instrumented lines needs more than 50 percent combined, 100 or more needs more than 75 percent. No new `static` function in `src/`. No new file over 1000 lines. A C phase is not complete while a new file it added is under its fence. `extras/add_coverage.sh` is the check.
 
 ## Phase 0 — Design lock
 
 ### Goal
 
-Andrew approves the locks above or amends them, and the open questions are answered.
+Approve this contract, or amend it in this file. No source edits.
+
+### Entry gate
+
+This document has been read. The pause point says Phase 0 is proposed.
 
 ### Work items
 
-- [ ] 0.1 Andrew reads [Locked decisions](#locked-decisions-proposed) and the open questions and answers each.
-- [ ] 0.2 Confirm the libmicrohttpd version in the build and in the VKE image exports `MHD_create_response_from_fd_at_offset64`. If not, a fallback is a read loop with `MHD_create_response_from_callback`.
-- [ ] 0.3 Confirm hard-link support (`link(2)`) on the Vultr File System share for the Argent root, else use `renameat2(RENAME_NOREPLACE)`. Garnet runs a two-file test on the share, not on production data.
-- [ ] 0.4 Re-check the next free migration file, QueryRef, lookup ids, and test number (74 at the time of writing; Tests 65–69 and 74–88 are free) on disk and write them here.
-- [ ] 0.5 Decide the subsystem letter question (Q1) and the storage of `owner_id` (Q4).
+- [x] 0.1 Confirm the locks section matches what should be built.
+- [x] 0.2 Confirm dump label **X** and that W and the launch list stay untouched.
+- [x] 0.3 Confirm QueryRefs 181–183 and file 1528 are still free on disk. If they are not, amend the snapshot in this file before Phase 3.
+- [x] 0.4 Confirm Test 74 and WebServer port **15750**. Test 73 already uses 15730–15748, and group 7 runs in parallel.
 
 ### Done means
 
-Every locked decision is approved or amended in this file and every open question has an answer.
+The owner has approved Phase 0, and any amendment is written into the locks.
 
 ### Exit gate
 
-Andrew's written approval. Nothing is edited before it.
+Explicit approval. No C compiled for this feature.
 
 ### Status
 
-**Proposed.** Not approved.
+**Complete** (2026-12-11). The owner approved the locks, including dump label **X**. No amendment.
 
-## Phase 1 — Acuranzo schema
+### Accomplished
+
+- Approval on 2026-12-11, with Phase 1 started in that same sitting.
+- Disk check the same day: `acuranzo_1528.lua` is absent. `acuranzo_1526.lua` holds QueryRef 180. `acuranzo_1527.lua` is the timeout rewrite and has no `cfg.QUERY_REF`. QueryRefs 181–183 stay free.
+- No `tests/test_74_*`. Port 15750 is unused. Test 73 holds WebServer 15730–15738 and MCP 15740–15748.
+
+### Lessons learned
+
+- The dump letter is a header constraint. W and the launch list stayed as they were.
+- The migration snapshot was still true at close. Check it again before the Phase 3 packet.
+
+### Handoff
+
+- Phase 1 is also complete. The next sitting starts at Phase 2.
+- Prepare the Helium packet in Phase 3 and leave SchemaTool apply to the owner.
+
+## Phase 1 — Config
 
 ### Goal
 
-`blobs`, `blob_links`, both lookups, and the QueryRefs exist as migrations and are applied.
+Load, dump, and free a `Blobs` section. Defaults match the locks. Invalid stores are rejected or marked down at load. Nothing touches the filesystem except reading the mode strings.
+
+### Entry gate
+
+Phase 0 Status is complete. The owner said go.
 
 ### Work items
 
-- [ ] 1.1 Seed the two lookups, one family per file (`acuranzo_1527.lua`, `acuranzo_1528.lua`).
-- [ ] 1.2 Create `blobs` with its two indexes (`acuranzo_1529.lua`), forward, reverse (`${DROP_CHECK}` then `DROP TABLE`), and diagram.
-- [ ] 1.3 Create `blob_links` with its unique key and two indexes (`acuranzo_1530.lua`). Same three parts.
-- [ ] 1.4 One file per QueryRef 181–189. Each passes on all eight engines: PostgreSQL, YugabyteDB, SQLite, MariaDB, MySQL, DB2, MSSQL, Firebird. Watch the traps in [GUIDE.md](/docs/He/GUIDE.md): MySQL `signed` and `char` casts, DB2 `WITH` and `JOIN`, Firebird `SUM` of `BIGINT` and unbound blobs, SQL Server and `NULLS FIRST`.
-- [ ] 1.5 `payload-generate.sh` (or `mka`). Test 31 (expands SQL, no apply). Test 98 (luacheck, 0 warnings). Test 71 diagrams.
-- [ ] 1.6 Andrew applies and reports. Reverse of tests 32–39 is run when he asks.
+- [x] 1.1 Add `config_blobs.h` and `config_blobs.c`. `AppConfig` gains the section. Wire load, dump, and cleanup beside the other sections. Dump label **X**. Dump redacts `Key`.
+- [x] 1.2 Defaults: `Enabled` false, and the limit table in the locks for a store that is present. Empty `WriteRoles` and `AdminRoles`.
+- [x] 1.3 Reject a bad name, a relative root, a `MaxBytes` outside 1…100 MiB, a `ProbeMinBytes` above `MaxBytes`, a bad mode, or a key that is set and is not 32 bytes after decoding. Two stores with the same root are valid and produce no log line that names both.
+- [x] 1.4 Unity tests for defaults, a full store, a shared root, a bad key, and redacted dump. File names start with `config_blobs_test_`.
+- [x] 1.5 `zsh -ic 'mkt'` because the files are new, then `zsh -ic 'mkp'`.
 
 ### Done means
 
-The migrations apply and reverse on all eight engines and Test 71 shows both tables.
+A JSON `Blobs` section round-trips, secrets stay out of the dump, and the named Unity test passes.
 
 ### Exit gate
 
-Andrew applies and reports the result. The agent does not apply.
+`zsh -ic 'mkt'`, `zsh -ic 'mku config_blobs_test_load_blobs_config'`, `zsh -ic 'mkp'`.
+
+### Status
+
+**Complete** (2026-12-11). `zsh -ic 'mkt'` passed on the new files. After the cppcheck scope edit, `zsh -ic 'mkq'` passed. `zsh -ic 'mku config_blobs_test_load_blobs_config'` passed with 24 tests and 0 failures. `zsh -ic 'mkp'` reported no issues in 2,288 files. Unity gcov on `config_blobs.c` is 98.42% of 253 lines, above the 75% fence. `extras/add_coverage.sh` still needs the blackbox `.gcov`, which appears only after a server run.
+
+Load also rejects the bounds agreed while drafting and left off the 1.3 sentence: `ProbeMinBytes` below 0, `MinFreeBytes` below 0, `MaxConcurrent` outside 1..64, `TempMaxAgeHours` outside 1..168, more than 8 stores, a duplicate name, a non-string mode or key, and a `Key` field that is present but does not decode to 32 bytes, including a failed `${env...}`. A missing `Key` is valid (`KeySet` false). `ProbeMinBytes` equal to `MaxBytes` is valid. `Enabled` false still validates every store. The loader does not `stat` or create the root.
+
+### Accomplished
+
+- [`/elements/001-hydrogen/hydrogen/src/config/config_blobs.h`](/elements/001-hydrogen/hydrogen/src/config/config_blobs.h) and [`/elements/001-hydrogen/hydrogen/src/config/config_blobs.c`](/elements/001-hydrogen/hydrogen/src/config/config_blobs.c). Wired through `config.h`, `config_forward.h`, `hydrogen.h` (`AppConfig.blobs`), `config.c` (load, dump, cleanup), `config_defaults.c`, and `globals.h` (`SR_BLOB` after `SR_CHAT`, outside the primary 24).
+- Dump label **X**. A set key dumps as `*****`. An unset key dumps as `(not set)`. Modes print with `%o`.
+- Defaults: `Enabled` false, MaxBytes 26214400, ProbeMinBytes 1048576, MinFreeBytes 1073741824, MaxConcurrent 4, TempMaxAgeHours 24, DirMode `02775`, FileMode `0440`. Empty role strings are stored as NULL.
+- Unity file [`/elements/001-hydrogen/hydrogen/tests/unity/src/config/config_blobs_test_load_blobs_config.c`](/elements/001-hydrogen/hydrogen/tests/unity/src/config/config_blobs_test_load_blobs_config.c).
+- Dead-code gate after `mkq`: 350 functions, none with a blob name.
+
+### Lessons learned
+
+- cppcheck `variableScope` fires when a loop index is declared above the block that uses it. Write `for (size_t i = 0; ...)`.
+- `PROCESS_SENSITIVE` logs the first five characters of a key plus `...`. A four-character value such as `QQ==` appears in the load log. The error line is `Key must decode to 32 bytes` and carries no key bytes. The dump uses `*****`.
+- A failed `${env.NAME}` leaves the string NULL. A present `Key` is detected from the JSON field.
+- A rebuild that leaves a stale `.gcda` makes libgcov refuse the new run (`overwriting an existing profile data with a different checksum`). Delete that `.gcda` before reading a percentage.
+- `initialize_config_defaults` still skips the Chat initializer. The blobs initializer is called.
+
+### Handoff
+
+- Phase 2 owns path, encryption, and unlock. Keep `stat` and `mkdir` out of `load_blobs_config`. A missing key is a successful load here. Phase 2 marks that store down.
+- `BlobStoreConfig` stores 32 raw key bytes plus `KeySet`.
+- The store cap is `BLOBS_MAX_STORES` (8). Two stores may use the same root. The log must not say that they share.
+- Before Phase 3, re-check file 1528 and QueryRefs 181–183. They were free at this close.
+- Test 74 and port 15750 are still free.
+- `/docs/H/INSTRUCTIONS.md` waits for Phase 9.
+- Unity coverage of `config_blobs.c` is already over the fence. `add_coverage.sh` waits on `build/coverage/src/config/config_blobs.c.gcov`.
+
+## Phase 2 — Path, encryption, unlock
+
+### Goal
+
+Given a root, a key, and a plaintext hash, build the path, encrypt, decrypt, publish by `link`, and open or create the unlock file. No HTTP and no database.
+
+### Entry gate
+
+Phase 1 Status is complete and its Exit gate is green.
+
+### Work items
+
+- [ ] 2.1 Path helpers. `sha256:abcd…` (64 hex) becomes `<Root>/sha256/ab/cd/<60 hex>`. Refuse a bad id. Temp and quarantine paths as locked.
+- [ ] 2.2 Encrypt and decrypt one buffer. Wrong key or a flipped ciphertext byte fails the tag. Overhead is 36 bytes. Magic `HBL1`.
+- [ ] 2.3 Publish: write `<Root>/tmp/<uuid>.part`, `fsync`, `link` into the final path, `fchmod` to the store's file mode. Existing path with the same length and a valid tag: delete the temp and report already present. Existing path with a different length: leave it, return conflict. Bad tag: move the file to quarantine and publish.
+- [ ] 2.4 Unlock: decrypt `<Root>/.blob-unlock` once. Create it when missing. Do not replace it when decryption fails. `mkdir` of `sha256/`, `tmp/`, and `quarantine/` uses `DirMode` and inherits the directory group.
+- [ ] 2.5 Startup sweep deletes `tmp/*.part` older than `TempMaxAgeHours`.
+- [ ] 2.6 Unity tests on a temporary directory, including two publishes of the same plaintext (one file), a bad tag, and a failed unlock. No `static` functions in `src/`.
+- [ ] 2.7 `mkt` if a `src/` file was added, then `mkp`. Coverage fence for every new file.
+
+### Done means
+
+A temp directory holds one ciphertext for two publishes, a wrong key fails the unlock, and a tampered file is quarantined.
+
+### Exit gate
+
+Named `mku` binaries green, `zsh -ic 'mkp'`, coverage fence met.
 
 ### Status
 
 Not started.
 
-## Phase 2 — Config and filesystem core
+### Lessons learned
+
+(filled when the phase is worked)
+
+## Phase 3 — Helium registry packet
 
 ### Goal
 
-A store can write and read a file by hash on disk, atomically, with no database and no HTTP.
+Ship the `blobs` table and QueryRefs 181–183 as an Acuranzo migration. Hand the packet to the owner. Do not apply it.
+
+### Entry gate
+
+Phase 2 Status is complete. Re-check the next free file and QueryRef on disk. If 1528 or 181–183 are taken, stop and amend the locks before writing the file.
 
 ### Work items
 
-- [ ] 2.1 `config_blobs.c/.h`: struct, defaults, validation (names, duplicate roots, protected stores), env substitution, dump, cleanup. Wire into `config.h`, `config_defaults.c`, `config_forward.h`.
-- [ ] 2.2 `src/blob/`: hash validation and path building; streaming SHA-256 (`EVP_Digest*`); temp write, `fsync`, `link` or `renameat2`, directory `fsync`; read with verify; quarantine; free-space check; temp-file sweep for files older than a day.
-- [ ] 2.3 Content-type sniff table and allowlist check.
-- [ ] 2.4 `SR_BLOB` log constant in `globals.h`.
-- [ ] 2.5 Unity tests, one file per function under `tests/unity/src/blob/`. Cover: bad hash, traversal strings, EEXIST dedupe, two writers of the same bytes, truncated temp file, corrupt file on read, ENOSPC (mock), a file just over `MaxBytes`. Use a temp directory, not `/fvl`.
-- [ ] 2.6 `mkt`, then `mkp`.
+- [ ] 3.1 Add the next free `acuranzo_NNNN.lua` (snapshot: `acuranzo_1528.lua`). Columns as in the registry lock. Cross-engine macros. Register is insert-if-absent and safe when two callers race. A duplicate primary key is not an error for the caller.
+- [ ] 3.2 QueryRefs 181, 182, and 183, or the next three free numbers if the snapshot moved. `internal_sql`. No lookup family.
+- [ ] 3.3 Lua header CHANGELOG. `zsh -ic` Test 98 (luacheck) on the new file.
+- [ ] 3.4 Regenerate the payload so a later boot can see the migration.
+- [ ] 3.5 Hand the packet to the owner. Do not run SchemaTool or SchemaHelper apply.
 
 ### Done means
 
-`mku` on the blob tests passes and `mkt` and `mkp` are clean.
+The owner has the packet and has accepted it. Test 98 is green for the new file.
 
 ### Exit gate
 
-`zsh -ic 'mkt'` then `zsh -ic 'mkp'`. Combined coverage meets the gates in [CURIOSITIES.md](/docs/H/CURIOSITIES.md).
+Test 98 green. Owner's written acceptance of the packet. Apply to a live product database is the owner's act, not this phase's command. Phase 4 waits on that acceptance.
 
 ### Status
 
 Not started.
 
-## Phase 3 — Store service with the database
+### Lessons learned
+
+(filled when the phase is worked)
+
+## Phase 4 — Store core
 
 ### Goal
 
-`blob_store_put`, `get`, `exists`, `ref`, `unref`, `stat` work end to end against the database, in C, for REST and Lua to share.
+One C operation publishes the ciphertext and then inserts the registry row, and the inverse reads the row and then decrypts. HTTP is not in this phase. The database is behind a seam so Unity does not need a live engine.
+
+### Entry gate
+
+Phase 3 Status is complete (packet accepted).
 
 ### Work items
 
-- [ ] 3.1 DB wrappers over the nine QueryRefs using the `execute_auth_query` pattern, with an injectable function pointer as `g_auth_service_database_query_fn` does, so Unity can feed canned results.
-- [ ] 3.2 `put`: write file, then Register Blob. A response with no row back is read and treated as present. One retry on a 40001-style failure.
-- [ ] 3.3 `ref` and `unref` through Link Blob and Unlink Blob. `ref` refuses a hash with no row or no file.
-- [ ] 3.4 `stat` and `exists`. `exists` is true only for row plus file.
-- [ ] 3.5 Unity tests, with the database mocked. Cover: crash between file and row (row absent, file present), row present with file missing (status flips to missing on read), double link, relink after unlink, concurrent put of the same bytes.
-- [ ] 3.6 `mkq`, `mkp`.
+- [ ] 4.1 Repository functions for QueryRefs 181 and 182, constants in a header. The seam records call order.
+- [ ] 4.2 Put: hash while streaming to the temp file, publish, then register. Success only after the insert. Insert failure leaves the file in place. A retry registers and returns `created: false`.
+- [ ] 4.3 Probe: stat, verify the tag on a hit, insert when the caller is a writer and the file is valid, return the token fields when the file is absent and `byte_len >= ProbeMinBytes`.
+- [ ] 4.4 Get: row missing means not found, even if the file is on disk. Row present and tag valid returns the plaintext and the sniffed type.
+- [ ] 4.5 Refuse a body over `MaxBytes` while streaming, and refuse when free space is under `MinFreeBytes`. Honor `MaxConcurrent` with a counter the tests can saturate.
+- [ ] 4.6 Unity: new file, duplicate, insert-fails-then-retry, poisoned file, missing row, oversize. `mkt` if a file was added, then `mkp`. Coverage fence.
 
 ### Done means
 
-A Unity test exercises put, ref, unref, and stat against the mocked database and passes.
+The seam shows publish before insert, a second put does not write a second file, and a get without a row returns not found.
 
 ### Exit gate
 
-`mku` on the blob tests, then `mkq` and `mkp`.
+Named `mku` binaries green and `zsh -ic 'mkp'`.
 
 ### Status
 
 Not started.
 
-## Phase 4 — REST endpoints
+### Lessons learned
+
+(filled when the phase is worked)
+
+## Phase 5 — REST
 
 ### Goal
 
-A client can upload, download (with ranges), inspect, link, and unlink over HTTP with a JWT.
+Expose probe, put, get, and info on the API. One call does the file and the row. Roles match the locks.
+
+### Entry gate
+
+Phase 4 Status is complete and its Exit gate is green.
 
 ### Work items
 
-- [ ] 4.1 Swagger headers under `src/api/blob/` and handlers: `put`, `get`, `info`, `link`, `unlink`, `status`. Route in `api_service.c`.
-- [ ] 4.2 Streaming raw and multipart upload with progressive size limit and temp cleanup on abort.
-- [ ] 4.3 Download with `Range`, `If-None-Match`, `HEAD`, `206`, `416`, and the header set above.
-- [ ] 4.4 JWT and role checks per store, 403 for a database mismatch.
-- [ ] 4.5 `test_74_blob.sh`: upload, re-upload (created false), download, HEAD, range, 304, 413, 415, 401, 403, wrong hash, large file. Configs under `tests/configs/`. New `docs/H/tests/test_74_blob.md`. Follow Test 24's layout and Test 73's `HYDROGEN_ENGINES` filter.
-- [ ] 4.6 Swagger regenerated and Test 22 passes. `docs/H/api/blob/` pages. Link check `mkl`.
-- [ ] 4.7 `mkt`, `mkp`, `mks`.
+- [ ] 5.1 Route `/api/blob/` from the API dispatcher to `src/api/blob/`. JWT required. Database name comes from the token's `database` claim. A missing claim is 401.
+- [ ] 5.2 Probe and put call the Phase 4 core. The HTTP token is verified here: HMAC, store, hash, length, expiry at the start of the put. A large put without it is 403. A small put needs no token.
+- [ ] 5.3 Empty `WriteRoles` refuses probe-insert and put with 403. A listed role allows them. Get and info require only a valid JWT plus a registry row. Info returns `id`, `byte_len`, `content_type`, `created_at`. No names.
+- [ ] 5.4 A down store returns 503. Oversize returns 413. Size conflict returns 409. Low disk returns 507.
+- [ ] 5.5 Unity for token accept/reject, role refusal, and the JSON shape. Do not require a live socket. `mkp` after `mkt` if a file was added. Coverage fence.
 
 ### Done means
 
-Test 74 passes on at least SQLite and PostgreSQL and Test 22 stays green.
+The handler tests show a large put rejected without a token, a small put accepted, and info carrying a single object.
 
 ### Exit gate
 
-`tests/test_74_blob.sh`, Test 22, `mkt`, `mkp`, `mks`, `mkl`.
+Named `mku` binaries green and `zsh -ic 'mkp'`.
 
 ### Status
 
 Not started.
 
-## Phase 5 — Lua API
+### Lessons learned
+
+(filled when the phase is worked)
+
+## Phase 6 — Blackbox Test 74
 
 ### Goal
 
-A script that opts in can put, get, stat, ref, and unref blobs without file access.
+One Hydrogen process, one fresh SQLite database, proves the HTTP path against a real archive directory.
+
+### Entry gate
+
+Phase 5 Status is complete. Re-check that port 15750 is free inside test group 7. Test 73 holds 15730–15748.
 
 ### Work items
 
-- [ ] 5.1 `scripting_api_blob.c`, header declarations, install call, placeholder entry, and the `blob.stores` script option.
-- [ ] 5.2 Unity tests in the style of the existing scripting API tests. Cover: no opt-in gives an empty `H.blob`, wrong store, oversize `data`, bad hash, slice reads.
-- [ ] 5.3 Lua blackbox cases added to Test 43 (scripting) or a new section in Test 74. A script uploads, links, reads back, and fails cleanly on a missing hash.
-- [ ] 5.4 `docs/H/LUA_GUIDE.md` section for `H.blob`.
-- [ ] 5.5 `mka` then Test 98. `mkq`, `mkp`.
+- [ ] 6.1 `tests/test_74_blob.sh` and `tests/configs/hydrogen_test_74_sqlite.json`. `WebServer.Port` 15750. `Blobs.Enabled` true. One store, a temporary root, `WriteRoles` set to the role the test user has. Key from the test environment.
+- [ ] 6.2 Subtests: small put, second put of the same bytes returns `created: false` and the directory still has one file, get returns the plaintext, info returns one object, missing JWT is rejected, empty `WriteRoles` on a second config refuses put, probe plus token plus a body at `ProbeMinBytes` succeeds, a tampered ciphertext is not returned as plaintext.
+- [ ] 6.3 Two store names, one root: the second store's put of the same bytes does not add a file.
+- [ ] 6.4 Update the test inventory in [`/docs/H/INSTRUCTIONS.md`](/docs/H/INSTRUCTIONS.md) and [`/docs/H/tests/TESTING.md`](/docs/H/tests/TESTING.md) in this same change. Add `docs/H/tests/test_74_blob.md` in that same change, then link it from those inventories.
+- [ ] 6.5 `zsh -ic 'mks'`. Run Test 74. `TEST_COUNTER` stays library-owned. One `print_result` per `print_subtest`.
 
 ### Done means
 
-A blackbox script round-trips a blob through `H.blob` with `AllowIo` false.
+Test 74 passes, including the single-file check after two puts.
 
 ### Exit gate
 
-Test 43 or Test 74, Test 98, `mkq`, `mkp`.
+`zsh -ic 'mks'` and `tests/test_74_blob.sh` green. Record the pass count and the elapsed time in Status.
 
 ### Status
 
 Not started.
 
-## Phase 6 — Verify, orphans, GC, status
+### Lessons learned
+
+(filled when the phase is worked)
+
+## Phase 7 — Lua `H.blob`
 
 ### Goal
 
-Integrity is checked on a schedule and the result is visible.
+A script with the store opted in can probe, put, and get through the C core. A script without the option cannot see `H.blob`.
+
+### Entry gate
+
+Phase 6 Status is complete and Test 74 is green.
 
 ### Work items
 
-- [ ] 6.1 `blob_verify` in C: batch from List Blobs To Verify, existence, size, optional rehash, status update, quarantine on mismatch.
-- [ ] 6.2 Orphan scan (files without rows, rows without files). Report only.
-- [ ] 6.3 Admin GC for a never-linked orphan older than `OrphanGraceHours`, refused for any link row, `retain_until`, `legal_hold`, protected store, or `AllowDelete` false.
-- [ ] 6.4 `/api/blob/verify` and `/api/blob/status`. `H.blob.verify(store, opts)` for admin scripts.
-- [ ] 6.5 `blob_maintenance.lua` for the Orchestrator: weekly rolling subset, monthly full. Ships in the payload.
-- [ ] 6.6 Decide the audit-event option (Q6). If yes, add `blob_events` as its own migration and the `EventScript` hook.
-- [ ] 6.7 Tests: a deliberately corrupted file is quarantined and shows in status. Missing file turns status red. GC refuses every protected case.
+- [ ] 7.1 Register `H.blob.probe`, `H.blob.put`, `H.blob.get`, and `H.blob.info` when `scripts.options` lists the store. Leave the table unset otherwise.
+- [ ] 7.2 Put hashes, stats, and publishes through the Phase 4 core. No HTTP token. A string over `MaxBytes` returns an error. The database is the script's current database.
+- [ ] 7.3 Unity: allowed store, denied store, duplicate put, get of the plaintext. `mkp`. Coverage fence for the new scripting file.
 
 ### Done means
 
-A corrupted and a deleted test blob both show up in `/api/blob/status`, and GC refuses a linked blob.
+An opted-in script stores a buffer and reads it back, and a second call does not create a second file.
 
 ### Exit gate
 
-Test 74 cases, Unity tests, `mkt`, `mkp`.
+Named `mku` binary green and `zsh -ic 'mkp'`.
 
 ### Status
 
 Not started.
 
-## Phase 7 — Argent example, operations hand-off, docs, close
+### Lessons learned
+
+(filled when the phase is worked)
+
+## Phase 8 — Reconcile report
 
 ### Goal
 
-Argent stores one real attachment through the blob layer, the share is backed up and restorable, and the docs are filed.
+An admin call lists registry rows whose files are missing, the wrong length, or failing the tag. It changes nothing on disk.
+
+### Entry gate
+
+Phase 7 Status is complete.
 
 ### Work items
 
-- [ ] 7.1 One worked example, nothing more (below). Argent's own migrations (`blob_id` or hash on `attachments`, `attachment_links`, the `AddAttachment` tool changes) are a separate Argent amendment, not this plan.
-- [ ] 7.2 **Garnet (operations):** create the Argent blob root on the share with the service owner and group 8122, setgid directories, mode 0750, through `fvl-admin` inside VKE, not over sshfs. Mount it into the Argent pod. Set `BLOB_ARGENT_ROOT`.
-- [ ] 7.3 **Garnet:** confirm the Casually VKE include list covers `/fvl/tnt/t-500foods/argent-data`. Run the two-file `link()` test from 0.3 on the real share if not already done. Schedule the quarterly restore test.
-- [ ] 7.4 **Garnet:** add the blob status to the CCC report and the morning check (faults only).
-- [ ] 7.5 Docs: `docs/H/api/blob/`, `docs/H/core/configuration.md` Blobs section, `docs/He` mention of the base tables, an entry in [plans/README.md](/docs/H/plans/README.md) and `docs/H/TODO.md`. Not done by the author of this plan.
-- [ ] 7.6 When all phases are complete, move this file to `complete/BLOB_PLAN_COMPLETE.md`, fix links, drop it from `TODO.md`, run `mkl`.
+- [ ] 8.1 Repository call for QueryRef 183. Compare each row to the file. Verify the tag when the length matches.
+- [ ] 8.2 `POST /api/blob/{store}/reconcile` requires `AdminRoles`. Empty `AdminRoles` is 403. The body of the response is the failing rows only. No delete, no directory walk.
+- [ ] 8.3 Unity: missing file, wrong length, bad tag, healthy row omitted.
+- [ ] 8.4 Extend Test 74 with one reconcile subtest: delete a ciphertext after put, reconcile reports that id, the other id is absent from the report.
+- [ ] 8.5 `mks` if the script changed, `mkp` if C changed. Re-run Test 74.
 
 ### Done means
 
-One file uploaded over REST and linked from Lua is readable after a Hydrogen restart and after the folder is restored from the Casually copy.
+Reconcile reports the broken row and leaves every file where it was.
 
 ### Exit gate
 
-Andrew's report and Garnet's restore test result.
+Named `mku` green, Test 74 green, `zsh -ic 'mkp'`.
 
 ### Status
 
 Not started.
 
-### Worked example (Argent)
+### Lessons learned
 
-The client uploads once, and Argent's tool links the hash. Lua never sees the bytes.
+(filled when the phase is worked)
 
-```text
-1. POST /api/blob/put?store=argent        body: the PDF bytes, Content-Type: application/pdf
-   -> { "hash": "ab12...", "size": 48213, "created": true }
+## Phase 9 — Docs and indexes
 
-2. Argent.AddAttachment { organization_id, hash: "ab12...", file_name: "2026-11-hydro.pdf", ... }
-```
+### Goal
 
-```lua
--- Inside the Argent.AddAttachment tool (opted in with {"blob": {"stores": ["argent"]}})
-local present = H.blob.exists("argent", params.hash)
-if not present then
-    return nil, "file not uploaded"
-end
-local link_id, err = H.blob.ref("argent", params.hash, {
-    owner_type   = "argent.attachments",
-    owner_id     = attachment_id,
-    role         = "primary",
-    name         = params.file_name,
-    retain_until = retain_until,   -- tax year end plus six years, set by the tool
-    legal_hold   = 0,
-})
-if not link_id then
-    return nil, err
-end
--- then write Argent's own attachments row and its audit_log row with link_id and hash
-```
+An operator can configure a store from the docs, and the indexes link to the new pages.
 
-## Tests
+### Entry gate
 
-| Test | Role |
-| --- | --- |
-| Unity, `tests/unity/src/blob/` and `tests/unity/src/api/blob/` | One file per function, mirrors `src/`. Database and filesystem faults are injected |
-| New `test_74_blob.sh` | Blackbox REST and Lua round trips. Fresh number after Test 73 |
-| Test 22 | Swagger covers the new service |
-| Test 12 | Environment-variable handling for `BLOB_ARGENT_ROOT` |
-| Test 17 | Startup and shutdown with `Blobs` disabled and enabled |
-| Test 24 | Reference for the upload harness only. Its limits are not changed |
-| Test 31 and Test 98 | Migration expansion and luacheck. Run by the agent, no apply |
-| Tests 32–39, Test 71 | Eight-engine apply and reverse, and the diagrams. Andrew runs after he applies |
-| Test 90 to 93, 96 to 98 | Lint (markdown, cppcheck, shellcheck, JSON, HTML if touched, XML if touched, luacheck) |
-| Test 89 | Combined coverage gate |
-| `mkb` | Full suite, only when Andrew asks |
+Phase 8 Status is complete and Test 74 is green.
 
-## Open questions for Andrew
+### Work items
 
-1. **Q1 Subsystem or config only.** This plan adds a `Blobs` config section and no subsystem letter, launch slot, or landing step, since there are no threads. Is that right, or do you want a letter and status metrics like MCP?
-2. **Q2 Extra stores.** One store (Argent) or several from day one (for example Stalwart-adjacent uses)? The design allows an array either way.
-3. **Q3 Authorization.** Are store roles enough for the first release, with the hash treated as a capability for any authenticated store user, or must REST enforce the Argent organization rule (a Lua `LinkCheckScript`) before Argent holds real data? Does the planned Argent permissions layer replace the role strings?
-4. **Q4 Owner key.** `owner_id` is an integer. Do any Acuranzo-based projects key rows by text or UUID? If yes, add `owner_key` text now so the unique key does not change later.
-5. **Q5 Malware.** The Festival mail stack scans with ClamAV on the Outpost host. This plan has no scan on upload. Is a type allowlist plus no execution enough, or should uploads call a scanner?
-6. **Q6 Audit table.** Hydrogen log plus caller audit (recommended) or a generic append-only `blob_events` table as well?
-7. **Q7 Size.** `MaxBytes` default 100 MiB per file in the example. Real invoices and bank statements are small. Is 25 MiB the better ceiling, matching the 25 MiB file cap on two Stalwart tenants?
-8. **Q8 Verify cadence.** Weekly rolling subset and monthly full, with a quarterly restore test. Right, or should the first months run a full pass weekly while the volume is small?
-9. **Q9 Existing `documents`.** Leave `documents.file_data` alone, or plan a later move to blob hashes? Not in this plan either way.
-10. **Q10 Hash for new data.** SHA-256 is fixed here because Hydrogen already links OpenSSL and V2 specifies it. Stalwart uses its own hash for its blobs; there is no need to match it.
+- [ ] 9.1 Operator page for the section, the shared group on the root, the key, the unlock file, and the backup split (directory without the key). Create the page in this phase and link it from the Hydrogen docs index.
+- [ ] 9.2 API page for probe, put, get, info, and reconcile. Absolute links only.
+- [ ] 9.3 Point [`/docs/H/core/subsystems/scripting/lua_api.md`](/docs/H/core/subsystems/scripting/lua_api.md) at `H.blob`. Add the dump label **X** to the config list in [`/docs/H/INSTRUCTIONS.md`](/docs/H/INSTRUCTIONS.md) without adding a launch row.
+- [ ] 9.4 Update [`/docs/H/SITEMAP.md`](/docs/H/SITEMAP.md), [`/docs/H/STRUCTURE.md`](/docs/H/STRUCTURE.md), and [`/docs/H/plans/README.md`](/docs/H/plans/README.md) if a path was added.
+- [ ] 9.5 `zsh -ic 'mkl'`.
 
-## Risks
+### Done means
 
-1. **Streaming POST is new ground.** The existing API helpers buffer the whole body. A mistake leaks temp files or memory under aborted uploads. Mitigation: abort tests with a killed client, and a startup sweep of `tmp/`.
-2. **No range support exists today.** Expect a few rounds on `206` and `416` details.
-3. **Backup is assumed, not verified.** Until Phase 7 confirms the Casually include list and runs one restore, the blobs are as safe as the share itself. Yugabyte is single-replica, so database restore points are the 3-hourly dumps.
-4. **Cross-engine SQL.** Insert-if-absent and `NULLS FIRST` ordering are the likely trouble on DB2, MSSQL, and Firebird. Phase 1 runs on all eight before anything else depends on it.
-5. **Hard links on the share.** If `link(2)` is not supported, `renameat2(RENAME_NOREPLACE)` needs the same check. Phase 0.3 settles it before code is written.
-6. **128 MiB Argent pod.** Chunk size stays at 64 KiB and no path reads a whole file into memory, except a Lua `get` capped at `LuaMaxBytes`.
-7. **Restore pairing.** A database restored to an older dump with a newer blob folder is safe. A newer database with an older blob folder is not. The pairing rule is written down in Phase 7.
+The new pages resolve, and the link check reports no missing links.
+
+### Exit gate
+
+`zsh -ic 'mkl'` green.
+
+### Status
+
+Not started.
+
+### Lessons learned
+
+(filled when the phase is worked)
 
 ## Working log
 
-### 2026-12-08 — Plan written
+### 2026-12-11 — Design, plan rewritten
 
-Andrew asked for a standalone blob plan after the Argent design review showed that Lua cannot write files and that Stalwart's blobs are written by Stalwart, not Yugabyte. Garnet wrote this plan from the Hydrogen, Helium, and Argent sources on angrin. Facts read for it: `docs/H/plans/` is the plans folder; `Scripting.Sandbox.AllowIo` defaults false; `H_lua_install_api` populates `H.*` from `lua_context.c`; `api_service.c` routes `service/endpoint` pairs; `API_MAX_POST_SIZE` is 10 MiB and the API helpers buffer the whole body; `web_server_upload.c` streams multipart to a file; the static file path uses `MHD_create_response_from_fd` with no `Range`; `utils_crypto.c` already uses OpenSSL `SHA256`; `execute_auth_query` is the C path to a QueryRef; the last Acuranzo file is `acuranzo_1526.lua` and the last caller-facing QueryRef is 180; `${VARCHAR_64}` exists in all engine files; Test 73 is the highest numbered blackbox script. Nothing was built, applied, or committed. The two existing docs it follows are [NOTIFICATIONS_PLAN.md](/docs/H/plans/NOTIFICATIONS_PLAN.md) and [ARGENT_PLAN.md](/docs/H/plans/ARGENT_PLAN.md).
+- Replaced the 2026-12-08 draft. That draft used a subsystem-less service as well, but it pinned a database on the store, kept `blob_links` and a reference count, used `0750`/`0440` for a single account, and left encryption, the probe, and filenames open.
+- Settled: shared archive, plaintext SHA-256 as the id, AES-256-GCM on disk, unlock file once at startup, permissive group modes `2775`/`0440`, no UID/GID, no chunks, no name list on the blob, no `MinBytes`, no `LuaMaxBytes`, no `Database` field.
+- Registry row is `id`, `byte_len`, `content_type`, `created_at`, written in the same call as the file, to the caller's database.
+- QueryRef snapshot 181–183 and file 1528. Test 74. Port 15750 because Test 73 holds 15730–15748.
+- Dump label **X** is the one item that came from the code rather than the conversation: A–V are taken, W is Notifications, and `format_section_header` takes a letter. Phase 0 approved **X**. W and the launch list stayed as they were.
+
+### 2026-12-11 — Phases 0 and 1
+
+- The owner approved Phase 0 and said to start Phase 1 in the same sitting.
+- Disk still matches the snapshot: file 1528 is free, QueryRef 180 is in `acuranzo_1526.lua`, `acuranzo_1527.lua` has no QueryRef, Test 74 is absent, and port 15750 is unused. Test 73 holds WebServer 15730–15738 and MCP 15740–15748.
+- Added the `Blobs` config section and `config_blobs_test_load_blobs_config` (24 tests, 0 failures).
+- The first `mkp` reported six `variableScope` warnings. The declarations moved into the blocks that use them. The second `mkp` was clean (2,288 files).
+- `mkt` exited 0 on the new files. `mkq` exited 0 after that edit. The dead-code list stayed at 350 names, with no blob name.
+- Unity gcov: 98.42% of 253 lines in `config_blobs.c`. The blackbox `.gcov` for this file does not exist yet.
