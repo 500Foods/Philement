@@ -462,7 +462,7 @@ Named `mku` binaries green and `zsh -ic 'mkp'`.
 - [`blob_core.c`](/elements/001-hydrogen/hydrogen/src/blob/blob_core.c) puts, probes, and gets. Put hashes into a heap buffer capped at `MaxBytes`, then `blob_publish` encrypts and links, then register runs. The seam sees the file already present. A second put leaves one file and returns created false. An insert error leaves the file. The retry registers and returns created false. Get with an empty row returns not found and does not open the file. A valid row returns the plaintext and the stored content type.
 - Probe of a valid file registers only when the caller is a writer. A miss at or above `ProbeMinBytes` returns the token fields (store, id, byte length, expiry now plus 900 seconds) and does not HMAC them. A bad tag is quarantined and then treated as absent. A size mismatch is left in place.
 - Oversize stops while reading and does not publish. Free space under `MinFreeBytes` is `BLOB_STATUS_LOW_SPACE`. `MaxConcurrent` is a counter put and probe acquire. Get does not take a slot.
-- [`blob_core_test_put.c`](/elements/001-hydrogen/hydrogen/tests/unity/src/blob/blob_core_test_put.c) is 41 tests, 0 failures. `blob_path_test_object_path` (4), `blob_crypto_test_encrypt` (3), and `blob_store_test_publish` (8) also passed. `mkp` is clean on 2,299 files.
+- The 41 tests are split so each file stays under the 1,000-line cap. [`blob_core_test_repo.c`](/elements/001-hydrogen/hydrogen/tests/unity/src/blob/blob_core_test_repo.c) is 13 tests (helpers and the repository seam). [`blob_core_test_put.c`](/elements/001-hydrogen/hydrogen/tests/unity/src/blob/blob_core_test_put.c) is 28 tests (put, get, and probe). The shared fixture is [`blob_core_test_support.h`](/elements/001-hydrogen/hydrogen/tests/unity/src/blob/blob_core_test_support.h). 0 failures. `blob_path_test_object_path` (4), `blob_crypto_test_encrypt` (3), and `blob_store_test_publish` (8) also passed. `mkp` is clean on 2,301 files.
 - Unity gcov: `blob_core.c` 94.94% of 435, `blob_repo.c` 91.27% of 252, `blob_path.c` 90.80% of 87. `blob_store.c` stayed 79.84% of 367. `blob_crypto.c` stayed 94.74% of 95. No blackbox `.gcov` for these files yet.
 
 ### Lessons learned
@@ -690,3 +690,10 @@ Not started.
 - Plaintext is hashed in a heap buffer. It is not written to `tmp/*.part`.
 - `mkt` configured the new files. `mkq` exited 0 after the lint fixes. Unity: path 4, crypto 3, store 8, put 41, all with 0 failures. `mkp` is clean on 2,299 files.
 - Unity gcov: core 94.94% of 435, repo 91.27% of 252, path 90.80% of 87. Store and crypto did not move. The dead-code list grew from 361 to 398. Those names stay off the baseline.
+
+### 2026-12-12 — Blob core tests under the line cap
+
+- `blob_core_test_put.c` was 1,757 lines. Test 99 stops at 1,000.
+- Helpers both files call live in `blob_core_test_support.h` (336 lines). Repository and helper tests are `blob_core_test_repo.c` (13 tests, 695 lines). Put, get, and probe stay in `blob_core_test_put.c` (28 tests, 785 lines).
+- An invalid get passed an uninitialized capture. `blob_repo_capture` frees `data`, and the new stack layout made that a crash. The capture is zeroed first.
+- `mkt` exited 0. Unity: repo 13, put 28, path 4, crypto 3, store 8, all with 0 failures. `mkp` is clean on 2,301 files. The dead-code list stayed at 398.
