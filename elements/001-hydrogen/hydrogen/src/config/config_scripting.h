@@ -59,7 +59,7 @@ typedef struct ScriptingConfig {
     int ClientInvokeDefaultTimeout;   // default wait timeout seconds (15)
     int ClientInvokeMaxTimeout;       // clamp ceiling for timeout_seconds (60)
     int ClientInvokeMaxParamsBytes;   // max params JSON size (256 KiB)
-    int ClientInvokeMaxResultBytes;   // max result_json size (1 MiB)
+    int ClientInvokeMaxResultBytes;   // max result_json size (100 MiB)
 } ScriptingConfig;
 
 /*

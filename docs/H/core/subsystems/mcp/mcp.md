@@ -166,7 +166,7 @@ controls. All live under the `"MCP"` JSON key.
 | `RequiredScopes` | `[]` | Optional scope strings that an OIDC token must contain. Hydrogen JWTs skip this check. |
 | `Database` | `null` | Specific database to load the protocol script from. If unset, uses `Scripting.DefaultDatabase`. |
 | `MaxBodyBytes` | `1048576` | JSON-RPC request body size cap (1 MiB). |
-| `MaxResultBytes` | `262144` | Cap on a single tool result before truncation (256 KiB). |
+| `MaxResultBytes` | `104857600` | Cap on one MCP result before truncation (100 MiB). `Mcp.Server` reads `params._hydrogen.max_result_bytes`. A smaller value lowers the cap. |
 | `RequestTimeoutSeconds` | `30` | Per-RPC timeout. The MHD connection stays suspended this long. Many MCP clients time out around 30–60s, so keep this reasonable. |
 | `ThreadPoolSize` | `4` | Number of MHD worker threads for the MCP daemon. This is the HTTP thread pool, not "one thread per client." |
 | `AllowedOrigins` | `[]` | Exact-match allowlist for a **present** `Origin` header (browser DNS-rebinding mitigation). Empty means only no-`Origin` or same-origin traffic is accepted. Non-browser agents send no `Origin` and are always allowed. |
@@ -255,8 +255,15 @@ params._hydrogen = {
   session_id = "...",    -- current Mcp-Session-Id
   protocol_version = "...",
   auth_kind = "hydrogen_jwt",  -- or "oidc_idp" / "oidc_rp"
+  max_result_bytes = 104857600, -- MCP.MaxResultBytes (100 MiB when unset)
+  client_invoke_max_result_bytes = 104857600, -- scoreboard ceiling, already clamped
 }
 ```
+
+`Mcp.Server` truncates when its estimate exceeds the smaller positive of
+`max_result_bytes` and `client_invoke_max_result_bytes`. The invoke value is
+already clamped to the scoreboard ceiling (100 MiB). A missing or
+non-positive field falls back to 100 MiB.
 
 A client **must not** include `_hydrogen` in a request body. C rejects any
 client-supplied `_hydrogen` with 401 before it reaches Lua, preventing token
@@ -754,16 +761,17 @@ responsible for:
 - Negotiating the protocol version in `initialize`.
 - Shaping `tools/list` responses from `H.mcp.list` rows.
 - Wrapping tool results into `CallToolResult` content blocks.
-- Truncating results that exceed `MaxResultBytes` and setting `isError`.
+- Truncating results that exceed the smaller of `params._hydrogen.max_result_bytes` and `params._hydrogen.client_invoke_max_result_bytes`, and setting `isError`.
 - Returning JSON-RPC `-32601 Method not found` for unknown methods.
 - Ignoring `notifications/*` (fire-and-forget).
 
 The seeded `Mcp.Server` source lives in
-[`acuranzo_1369.lua`](
-elements/002-helium/acuranzo/migrations/acuranzo_1369.lua) (Phase 10) and was
-extended in [`acuranzo_1373.lua`](
-elements/002-helium/acuranzo/migrations/acuranzo_1373.lua) (Phase 15) with
-resource and prompt support. You rarely need to modify it.
+[`acuranzo_1369.lua`](/elements/002-helium/acuranzo/migrations/acuranzo_1369.lua)
+(Phase 10) and was extended in
+[`acuranzo_1373.lua`](/elements/002-helium/acuranzo/migrations/acuranzo_1373.lua)
+(Phase 15) with resource and prompt support.
+[`acuranzo_1532.lua`](/elements/002-helium/acuranzo/migrations/acuranzo_1532.lua)
+reads the result caps from `params._hydrogen`. You rarely need to modify it.
 
 ### Custom Protocol Scripts
 

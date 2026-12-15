@@ -20,6 +20,10 @@
 #define MCP_MAX_ALLOWED_ORIGINS 32
 #define MCP_MAX_REQUIRED_SCOPES 16
 
+/* 100 MiB. Mcp.Server reads this through params._hydrogen.max_result_bytes.
+ * A smaller MCP.MaxResultBytes lowers the cap. Zero means unset. */
+#define MCP_MAX_RESULT_BYTES_DEFAULT (100 * 1024 * 1024)
+
 typedef struct MCPConfig {
     bool Enabled;
     char *Interface;

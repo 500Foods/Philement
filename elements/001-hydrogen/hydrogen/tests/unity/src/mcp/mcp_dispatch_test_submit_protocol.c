@@ -5,6 +5,7 @@
 #include <src/mcp/mcp_rpc.h>
 #include <src/mcp/mcp_stats.h>
 #include <src/config/config_mcp.h>
+#include <src/scripting/scoreboard.h>
 #include <jansson.h>
 #include <string.h>
 
@@ -19,6 +20,7 @@ static const char *wait_body;
 static char last_params[4096];
 
 void test_mcp_dispatch_build_params_injects_hydrogen(void);
+void test_mcp_dispatch_build_params_result_caps(void);
 void test_mcp_dispatch_overload_does_not_enqueue(void);
 void test_mcp_dispatch_timeout_32603(void);
 void test_mcp_dispatch_lua_error_32603(void);
@@ -139,6 +141,47 @@ void test_mcp_dispatch_build_params_injects_hydrogen(void) {
     TEST_ASSERT_EQUAL_STRING("sess-1", json_string_value(json_object_get(h, "session_id")));
     TEST_ASSERT_EQUAL_STRING("hydrogen_jwt", json_string_value(json_object_get(h, "auth_kind")));
     TEST_ASSERT_EQUAL_STRING("2025-06-18", json_string_value(json_object_get(h, "protocol_version")));
+    TEST_ASSERT_EQUAL_INT(MCP_MAX_RESULT_BYTES_DEFAULT,
+                          (int)json_integer_value(json_object_get(h, "max_result_bytes")));
+    TEST_ASSERT_EQUAL_INT(SCOREBOARD_RESULT_JSON_MAX,
+                          (int)json_integer_value(json_object_get(h, "client_invoke_max_result_bytes")));
+    json_decref(root);
+    free(params);
+}
+
+void test_mcp_dispatch_build_params_result_caps(void) {
+    char *params;
+    json_t *root;
+    json_t *h;
+    json_error_t err;
+
+    test_cfg.mcp.MaxResultBytes = 4096;
+    test_cfg.scripting.ClientInvokeMaxResultBytes = 8192;
+    parse_ok("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
+    params = mcp_dispatch_build_params(&env, &auth, "sess-1");
+    TEST_ASSERT_NOT_NULL(params);
+    root = json_loads(params, 0, &err);
+    TEST_ASSERT_NOT_NULL(root);
+    h = json_object_get(root, "_hydrogen");
+    TEST_ASSERT_EQUAL_INT(4096, (int)json_integer_value(json_object_get(h, "max_result_bytes")));
+    TEST_ASSERT_EQUAL_INT(8192,
+                          (int)json_integer_value(json_object_get(h, "client_invoke_max_result_bytes")));
+    json_decref(root);
+    free(params);
+
+    mcp_rpc_envelope_cleanup(&env);
+    test_cfg.mcp.MaxResultBytes = MCP_MAX_RESULT_BYTES_DEFAULT;
+    test_cfg.scripting.ClientInvokeMaxResultBytes = SCOREBOARD_RESULT_JSON_MAX + 1000;
+    parse_ok("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}");
+    params = mcp_dispatch_build_params(&env, &auth, "sess-1");
+    TEST_ASSERT_NOT_NULL(params);
+    root = json_loads(params, 0, &err);
+    TEST_ASSERT_NOT_NULL(root);
+    h = json_object_get(root, "_hydrogen");
+    TEST_ASSERT_EQUAL_INT(MCP_MAX_RESULT_BYTES_DEFAULT,
+                          (int)json_integer_value(json_object_get(h, "max_result_bytes")));
+    TEST_ASSERT_EQUAL_INT(SCOREBOARD_RESULT_JSON_MAX,
+                          (int)json_integer_value(json_object_get(h, "client_invoke_max_result_bytes")));
     json_decref(root);
     free(params);
 }
@@ -343,6 +386,7 @@ void test_mcp_dispatch_protocol_source_and_empty_name(void) {
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_mcp_dispatch_build_params_injects_hydrogen);
+    RUN_TEST(test_mcp_dispatch_build_params_result_caps);
     RUN_TEST(test_mcp_dispatch_overload_does_not_enqueue);
     RUN_TEST(test_mcp_dispatch_timeout_32603);
     RUN_TEST(test_mcp_dispatch_lua_error_32603);

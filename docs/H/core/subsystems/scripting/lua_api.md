@@ -256,7 +256,9 @@ Attaches an inline JSON **body** for the current job so REST clients
 The host encodes the Lua table with jansson (pure 1..n integer keys → JSON
 array; empty table → object). On success, `result_type` is set to `"json"`.
 
-Size is capped by `Scripting.ClientInvokeMaxResultBytes` (default 1 MiB).
+Size is capped by `Scripting.ClientInvokeMaxResultBytes` (default 100 MiB).
+That default matches the scoreboard hard ceiling. A smaller config value
+lowers the cap. A larger config value leaves the ceiling at 100 MiB.
 Encode or store failures are logged; the call does not raise into Lua.
 
 Available only inside a worker job context. The Orchestrator is a no-op caller.

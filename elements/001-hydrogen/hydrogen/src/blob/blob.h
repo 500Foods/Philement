@@ -99,6 +99,7 @@ bool blob_store_is_ready(size_t index);
 #include <src/blob/blob_repo.h>
 
 #define BLOB_CONTENT_TYPE_MAX 500
+#define BLOB_CREATED_AT_MAX 128
 #define BLOB_TOKEN_TTL_SEC 900
 
 typedef enum BlobStatus {
@@ -119,6 +120,7 @@ typedef struct BlobResult {
     char id[BLOB_ID_TEXT_LEN + 1];
     int byte_len;
     char content_type[BLOB_CONTENT_TYPE_MAX + 1];
+    char created_at[BLOB_CREATED_AT_MAX + 1];
     char store[BLOBS_NAME_MAX + 1];
     time_t expires_at;
     unsigned char *plain;
@@ -150,6 +152,7 @@ BlobStatus blob_load_plain(const BlobStoreConfig *store, const char *id, int byt
                            unsigned char **out, size_t *out_len);
 BlobRowKind blob_take_row(const json_t *data, char *id, size_t id_len,
                           int *byte_len, char *content_type, size_t type_len);
+bool blob_copy_created_at(const json_t *data, char *dst, size_t dst_len);
 BlobStatus blob_check_space(const BlobStoreConfig *store);
 BlobStatus blob_accept_body(const BlobReader *body, int max_bytes,
                             unsigned char **out, size_t *out_len,

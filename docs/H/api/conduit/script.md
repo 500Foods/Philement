@@ -39,13 +39,15 @@ Optional knobs under `Scripting` (defaults match Phase 0 design lock):
 | `ClientInvokeDefaultTimeout` | `15` | Default `timeout_seconds` when omitted |
 | `ClientInvokeMaxTimeout` | `60` | Clamp ceiling for `timeout_seconds` |
 | `ClientInvokeMaxParamsBytes` | `262144` (256 KiB) | Max serialized params JSON |
-| `ClientInvokeMaxResultBytes` | `1048576` (1 MiB) | Max `H.set_result_json` body |
+| `ClientInvokeMaxResultBytes` | `104857600` (100 MiB) | Max `H.set_result_json` body |
 
-Both byte caps are operator-tunable in `hydrogen.json` and are the only
-gates on their path — the API POST body ceiling is a separate
-`API_MAX_POST_SIZE` of 10 MiB (`src/api/api_utils.h`), so raising
-`ClientInvokeMaxParamsBytes` to at most 10 MiB needs no binary change,
-and the scoreboard keeps one params copy per job memory-wise.
+Both byte caps are operator-tunable in `hydrogen.json`. The API POST body
+ceiling is a separate `API_MAX_POST_SIZE` of 10 MiB (`src/api/api_utils.h`).
+`ClientInvokeMaxParamsBytes` can be raised up to that POST ceiling with no
+binary change, and the scoreboard keeps one params copy per job.
+`ClientInvokeMaxResultBytes` defaults to 100 MiB, the same value as the
+scoreboard hard ceiling. A smaller config value lowers the cap. A larger
+config value leaves the ceiling at 100 MiB.
 `params_too_large` maps to HTTP 413.
 
 ## Authentication

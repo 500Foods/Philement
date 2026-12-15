@@ -54,7 +54,7 @@ void test_load_mcp_config_null_root(void) {
     TEST_ASSERT_FALSE(config.mcp.AcceptOidcRp);
     TEST_ASSERT_EQUAL(4, config.mcp.ThreadPoolSize);
     TEST_ASSERT_EQUAL(1048576, config.mcp.MaxBodyBytes);
-    TEST_ASSERT_EQUAL(262144, config.mcp.MaxResultBytes);
+    TEST_ASSERT_EQUAL(MCP_MAX_RESULT_BYTES_DEFAULT, config.mcp.MaxResultBytes);
     TEST_ASSERT_EQUAL(0, config.mcp.AllowedOriginCount);
 
     cleanup_mcp_config(&config.mcp);

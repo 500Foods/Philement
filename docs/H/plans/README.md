@@ -83,7 +83,7 @@ Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed,
 
 ### [BLOB PLAN](/docs/H/plans/BLOB_PLAN.md)
 
-Content-addressed archive for attachments and documents. Ciphertext on a shared filesystem, one registry row per database, dedup by the plaintext SHA-256. Config section and REST plus `H.blob`. No launch subsystem and no reference count. Phases 0–9. Phases 0 and 1 complete 2026-12-11. Phase 2 complete 2026-12-12. Phase 3 complete 2026-12-12 (packet accepted, not applied). Phase 4 complete 2026-12-12. Next is Phase 5.
+Content-addressed archive for attachments and documents. Ciphertext on a shared filesystem, one registry row per database, dedup by the plaintext SHA-256. Config section and REST plus `H.blob`. No launch subsystem and no reference count. Phases 0–9. Phases 0 and 1 complete 2026-12-11. Phase 2 complete 2026-12-12. Phase 3 complete 2026-12-12 (packet accepted, not applied). Phase 4 complete 2026-12-12. Phase 5 complete 2026-12-14. Next is Phase 6.
 
 ---
 

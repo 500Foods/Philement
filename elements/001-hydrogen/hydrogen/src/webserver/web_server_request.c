@@ -9,6 +9,7 @@
 #include <src/swagger/swagger.h>
 #include <src/api/api_service.h>
 #include <src/api/api_utils.h>
+#include <src/api/blob/blob_api.h>
 #include <src/api/system/config/config.h>
 #include <src/api/system/prometheus/prometheus.h>
 
@@ -709,6 +710,10 @@ void request_completed(void *cls, struct MHD_Connection *connection,
         // This is an API POST buffer - use the api_utils cleanup
         api_free_post_buffer(con_cls);
         log_this(SR_WEBSERVER, "Cleaned up ApiPostBuffer (API request)", LOG_LEVEL_TRACE, 0);
+    }
+    else if (blob_upload_release(con_cls)) {
+        /* BlobUpload owns the body, the token, and the secret. A raw free leaks them. */
+        log_this(SR_WEBSERVER, "Cleaned up BlobUpload (blob put)", LOG_LEVEL_TRACE, 0);
     }
     else {
         // Unknown context type - log warning but don't crash

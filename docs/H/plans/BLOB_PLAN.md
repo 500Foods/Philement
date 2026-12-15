@@ -24,12 +24,14 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 
 ## Resume
 
-**Pause point (2026-12-12):** Phases 0, 1, 2, 3, and 4 are complete. The owner accepted the registry packet. It is not applied. Next is Phase 5 (REST).
+**Pause point (2026-12-14):** Phases 0–5 are complete. The owner accepted the registry packet. It is not applied. Next is Phase 6 (Test 74).
 
 ### Resume here next session
 
-1. Start Phase 5. Do not apply `acuranzo_1528.lua` through `acuranzo_1531.lua`. Apply stays the owner's act.
-2. `load_blobs_config` stays free of `stat` and `mkdir`. A missing key is a successful load and a down store. Do not baseline the blob names in `build/deadcode/dead_functions.txt`. The server still does not call put, probe, or get.
+1. Start Phase 6. Do not apply `acuranzo_1528.lua` through `acuranzo_1531.lua`. Apply stays the owner's act. `acuranzo_1532.lua` is Mcp.Server. The next free Acuranzo file is 1533. The next caller-facing QueryRef is 184.
+2. Re-check that WebServer port 15750 is free inside test group 7. Test 73 holds 15730–15748.
+3. `WriteRoles` in the Test 74 config is a token the test JWT carries. This phase does not call QueryRef 127.
+4. `load_blobs_config` stays free of `stat` and `mkdir`. Do not baseline the blob names in `build/deadcode/dead_functions.txt`. The dead-code list is 354.
 
 ## Priority
 
@@ -37,7 +39,7 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 | --- | --- |
 | **Band** | P2. Auth Finale stays first. |
 | **Effort** | L. Config, crypto, one Helium packet, REST, Lua, one blackbox. |
-| **Done** | Phases 0–4 of 0–9. Phase 3 packet is accepted and not applied. Next is Phase 5. |
+| **Done** | Phases 0–5 of 0–9. Phase 3 packet is accepted and not applied. Next is Phase 6. |
 
 ## Phase index
 
@@ -48,7 +50,7 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 | 2 | Path, encryption, unlock | Complete | `mku`, `mkt`, `mkp` |
 | 3 | Helium registry packet | Complete | Packet handed over; Test 98 |
 | 4 | Store core | Complete | `mku`, `mkp` |
-| 5 | REST | Not started | `mku`, `mkp` |
+| 5 | REST | Complete | `mku`, `mkp` |
 | 6 | Blackbox Test 74 | Not started | Test 74, `mks` |
 | 7 | Lua `H.blob` | Not started | `mku`, `mkp` |
 | 8 | Reconcile report | Not started | `mku`, Test 74 extended |
@@ -144,7 +146,11 @@ Probe results:
 - `byte_len` over `MaxBytes`: `413`.
 - Path exists and the length is not `byte_len + 36`: `409`. Do not overwrite a file that has a different size.
 
-The token is a stateless HMAC over `store`, hash, `byte_len`, and expiry, signed with the existing API JWT secret. Lifetime is 15 minutes, checked when the `PUT` starts. It is not single-use and it does not lock the hash. A large `PUT` without a matching token is `403`. A small `PUT` needs no token. Two racing uploads: one `link` wins, the other deletes its temp and returns `created: false`.
+The token is a stateless HMAC. The signed text is four fields joined by newlines and no trailing newline: the store name, the `sha256:` id, the decimal `byte_len`, and the decimal expiry. The signature is HMAC-SHA256 over that text with `API.JWTSecret`. The `token` value is the decimal expiry, a dot, and the base64url form of the 32-byte HMAC, with no padding. A probe miss at or above `ProbeMinBytes` adds `token` and `expires_at` to the 404 JSON. `expires_at` is that same expiry as a number. The client sends the `token` string back on the raw `PUT` in one `Blob-Token` header. The check reads the expiry from that string, rebuilds the four lines, and compares the HMAC in constant time. It runs at the start of the put. A mismatch, a bad encoding, or a clock at or past the expiry is 403. Lifetime is 15 minutes (`BLOB_TOKEN_TTL_SEC`, 900 seconds). The token is not single-use and it does not lock the hash. A large `PUT` without a matching token is 403. A small `PUT` needs no token. Two racing uploads: one `link` wins, the other deletes its temp and returns `created: false`.
+
+`WriteRoles` is a comma-separated list of tokens. A grant is one whole token in that list that also appears as a whole token in the JWT `roles` claim. The split matches the one Mail Relay uses after it has resolved a role name. This phase does not call QueryRef 127, so the config lists the claim's own tokens. An empty list refuses `PUT` with 403 and passes writer false into probe, so a hit is 200 with `created: false` and no insert. `GET` and info do not consult `WriteRoles`.
+
+Info returns `id`, `byte_len`, `content_type`, and `created_at` from the QueryRef 182 row. `created_at` is that column's text. There is no new QueryRef and no filename.
 
 A successful put or a probe-hit that inserts returns:
 
@@ -493,11 +499,11 @@ Phase 4 Status is complete and its Exit gate is green.
 
 ### Work items
 
-- [ ] 5.1 Route `/api/blob/` from the API dispatcher to `src/api/blob/`. JWT required. Database name comes from the token's `database` claim. A missing claim is 401.
-- [ ] 5.2 Probe and put call the Phase 4 core. The HTTP token is verified here: HMAC, store, hash, length, expiry at the start of the put. A large put without it is 403. A small put needs no token.
-- [ ] 5.3 Empty `WriteRoles` refuses probe-insert and put with 403. A listed role allows them. Get and info require only a valid JWT plus a registry row. Info returns `id`, `byte_len`, `content_type`, `created_at`. No names.
-- [ ] 5.4 A down store returns 503. Oversize returns 413. Size conflict returns 409. Low disk returns 507.
-- [ ] 5.5 Unity for token accept/reject, role refusal, and the JSON shape. Do not require a live socket. `mkp` after `mkt` if a file was added. Coverage fence.
+- [x] 5.1 Route `/api/blob/` from the API dispatcher to `src/api/blob/`. JWT required. Database name comes from the token's `database` claim. A missing claim is 401.
+- [x] 5.2 Probe and put call the Phase 4 core. The HTTP token is verified here: HMAC, store, hash, length, expiry at the start of the put. A large put without it is 403. A small put needs no token.
+- [x] 5.3 Empty `WriteRoles` refuses `PUT` with 403 and passes writer false into probe, so a hit is 200 with `created: false` and no insert. A listed role allows the insert and the put. Get and info require only a valid JWT plus a registry row. Info returns `id`, `byte_len`, `content_type`, `created_at`. No names.
+- [x] 5.4 A down store returns 503. Oversize returns 413. Size conflict returns 409. Low disk returns 507.
+- [x] 5.5 Unity for token accept/reject, role refusal, and the JSON shape. Do not require a live socket. `mkp` after `mkt` if a file was added. Coverage fence.
 
 ### Done means
 
@@ -509,11 +515,32 @@ Named `mku` binaries green and `zsh -ic 'mkp'`.
 
 ### Status
 
-Not started.
+**Complete** (2026-12-14). The HTTP lock in this file is what the handler implements. Apply of 1528–1531 remains the owner's act.
+
+### Accomplished
+
+- [`blob_token.c`](/elements/001-hydrogen/hydrogen/src/api/blob/blob_token.c) signs and checks the probe token. The signed text is the store, the `sha256:` id, the decimal byte length, and the decimal expiry, joined by newlines with no trailing newline. The `token` value is the decimal expiry, a dot, and the unpadded base64url HMAC-SHA256, keyed with `API.JWTSecret`. Lifetime is 900 seconds. A large put without a matching token is 403. A small put needs no token.
+- [`blob_http.c`](/elements/001-hydrogen/hydrogen/src/api/blob/blob_http.c) serves probe, put, get, and info. [`api_service.c`](/elements/001-hydrogen/hydrogen/src/api/api_service.c) sends every `blob/` path to `handle_blob_request` and requires a Bearer header. Probe POST is the only blob path the JSON buffer accepts. A raw PUT stays on `BlobUpload`. [`web_server_request.c`](/elements/001-hydrogen/hydrogen/src/webserver/web_server_request.c) calls `blob_upload_release` before the unknown-magic free.
+- Empty `WriteRoles` makes PUT 403. A probe hit with writer false is 200, `created: false`, and does not insert. Get and info ignore `WriteRoles`. Info is one object: `id`, `byte_len`, `content_type`, `created_at`. [`blob_copy_created_at`](/elements/001-hydrogen/hydrogen/src/blob/blob_core.c) copies that column off the QueryRef 182 row before the row is released. No new QueryRef.
+- Status map: missing or bad JWT 401, no role or bad token 403, unknown store and a get miss 404, empty body and bad probe JSON 400, wrong method 405, size conflict 409, oversize 413, low disk 507, busy 503 `"busy"`, down store 503 `"unavailable"`.
+- Unity: `blob_token_test_accept` 6 tests, `blob_http_test_serve` 34 tests, both 0 failures. `blob_core_test_put` 28 and `blob_core_test_repo` 13 still pass after the `created_at` copy. `mkq` exited 0. The dead-code list fell from 398 to 354. Those names stay off `tests/.deadcode-baseline.txt`. `mkp` is clean on 2,306 files.
+- Unity gcov, no blackbox `.gcov` for these files yet: `blob_http.c` 78.86% of 440, `blob_token.c` 92.38% of 223, `blob_core.c` 95.14% of 453.
 
 ### Lessons learned
 
-(filled when the phase is worked)
+- The HTTP lock wins where work item 5.3 used to say an empty role list returns 403 for a probe hit. The hit is 200 with `created: false`. PUT is the call that returns 403.
+- The API JSON buffer stops at 10 MiB. Blob `MaxBytes` can be 100 MiB, so only probe POST uses that buffer. The PUT body is `BlobUpload`, and `request_completed` has to release that magic or the nested buffer leaks.
+- `blob_api_serve` checks the method before the database claim. GET on a probe path is 405.
+- The MHD queue and the handler need a connection object. The Unity link already provides weak MHD stand-ins, so a dummy connection covers the queue, the 401 paths, and a small put. The JWT-success half of `blob_api_put_first` and `blob_api_handle_immediate` still needs a signed token. The file stays above the 75 percent fence without a socket.
+- `created_at` is already on QueryRef 182. Copy it into `BlobResult` before `json_decref`. A missing column leaves the field empty and does not fail get.
+- The dead-code list shrank because REST calls the store core. That drop is the point of this phase. Do not add the names to the baseline.
+
+### Handoff
+
+- Phase 6 is Test 74, one Hydrogen process and one fresh SQLite database. Re-check that port 15750 is free. Test 73 holds WebServer 15730–15738 and MCP 15740–15748. Group 7 runs in parallel.
+- `WriteRoles` in that config is a token the test JWT carries, often `"1"`. Do not call QueryRef 127 to turn a name into an id.
+- Apply of 1528, 1529, 1530, and 1531 is still the owner's act. Test 74 is the first blackbox that hits a live engine. `acuranzo_1532.lua` is already Mcp.Server. The next free Acuranzo file is 1533. The next caller-facing QueryRef is 184. Phase 6 adds no migration.
+- `load_blobs_config` still does not `stat` or `mkdir`. Do not baseline the dead blob names. The list is 354.
 
 ## Phase 6 — Blackbox Test 74
 
@@ -697,3 +724,11 @@ Not started.
 - Helpers both files call live in `blob_core_test_support.h` (336 lines). Repository and helper tests are `blob_core_test_repo.c` (13 tests, 695 lines). Put, get, and probe stay in `blob_core_test_put.c` (28 tests, 785 lines).
 - An invalid get passed an uninitialized capture. `blob_repo_capture` frees `data`, and the new stack layout made that a crash. The capture is zeroed first.
 - `mkt` exited 0. Unity: repo 13, put 28, path 4, crypto 3, store 8, all with 0 failures. `mkp` is clean on 2,301 files. The dead-code list stayed at 398.
+
+### 2026-12-14 — Phase 5
+
+- The owner approved the token wire format and said to pin it, implement Phase 5, and stop. The pin was already in the HTTP lock. REST landed in `src/api/blob/`.
+- A large put without `Blob-Token` is 403 and does not register. A small put is 200. An empty `WriteRoles` makes PUT 403, and a probe hit in that case is 200 with `created: false`.
+- `mkt` configured the new files. `mkq` after the cppcheck scope fixes exited 0 in 2m 21s. Unity: token 6, HTTP 34, put 28, repo 13, all with 0 failures. `mkp` is clean on 2,306 files.
+- Unity gcov: `blob_http.c` 78.86% of 440, `blob_token.c` 92.38% of 223, `blob_core.c` 95.14% of 453. No blackbox `.gcov` for these files yet. The dead-code list fell from 398 to 354. Those names stay off the baseline.
+- Nothing was applied. 1528–1531 remain the owner's act. 1532 is Mcp.Server. Next is Phase 6.

@@ -22,6 +22,8 @@ char *mcp_dispatch_load_protocol_source(const MCPConfig *cfg);
 
 const char *mcp_dispatch_auth_kind_name(McpAuthKind kind);
 int mcp_dispatch_worker_cap(void);
+int mcp_dispatch_max_result_bytes(void);
+int mcp_dispatch_invoke_result_bytes(void);
 char *mcp_dispatch_build_params(const McpRpcEnvelope *env, const McpAuthResult *auth,
                                 const char *session_id);
 char *mcp_dispatch_submit_job(const char *script_name, const char *params_json);

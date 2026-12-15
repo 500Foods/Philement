@@ -164,7 +164,7 @@ typedef struct {
 
     // LUA_CLIENT Phase 1: inline JSON body for HTTP invoke responses.
     // Set by H.set_result_json. strdup'd; owned; freed on entry destroy.
-    // Max length SCOREBOARD_RESULT_JSON_MAX (1 MiB). NULL means unset;
+    // Max length SCOREBOARD_RESULT_JSON_MAX (100 MiB). NULL means unset;
     // HTTP layer maps unset completed jobs to result {}.
     char*               result_json;
 
@@ -174,8 +174,8 @@ typedef struct {
     char*               submitted_by;
 } ScoreboardEntry;
 
-/* Hard cap for result_json (LUA_CLIENT Phase 0: 1 MiB). */
-#define SCOREBOARD_RESULT_JSON_MAX (1024 * 1024)
+/* Hard cap for result_json. Config can only shrink this. */
+#define SCOREBOARD_RESULT_JSON_MAX (100 * 1024 * 1024)
 
 /*
  * The scoreboard itself.

@@ -114,6 +114,23 @@ int mcp_dispatch_worker_cap(void) {
     return 2;
 }
 
+int mcp_dispatch_max_result_bytes(void) {
+    if (app_config && app_config->mcp.MaxResultBytes > 0) {
+        return app_config->mcp.MaxResultBytes;
+    }
+    return MCP_MAX_RESULT_BYTES_DEFAULT;
+}
+
+int mcp_dispatch_invoke_result_bytes(void) {
+    int cap = SCOREBOARD_RESULT_JSON_MAX;
+
+    if (app_config && app_config->scripting.ClientInvokeMaxResultBytes > 0
+        && app_config->scripting.ClientInvokeMaxResultBytes < cap) {
+        cap = app_config->scripting.ClientInvokeMaxResultBytes;
+    }
+    return cap;
+}
+
 char *mcp_dispatch_build_params(const McpRpcEnvelope *env, const McpAuthResult *auth,
                                 const char *session_id) {
     json_t *root;
@@ -168,6 +185,10 @@ char *mcp_dispatch_build_params(const McpRpcEnvelope *env, const McpAuthResult *
     json_object_set_new(hydrogen, "auth_kind",
                         json_string(mcp_dispatch_auth_kind_name(auth ? auth->kind
                                                                      : MCP_AUTH_KIND_NONE)));
+    json_object_set_new(hydrogen, "max_result_bytes",
+                        json_integer(mcp_dispatch_max_result_bytes()));
+    json_object_set_new(hydrogen, "client_invoke_max_result_bytes",
+                        json_integer(mcp_dispatch_invoke_result_bytes()));
     json_object_set_new(root, "_hydrogen", hydrogen);
 
     out = json_dumps(root, JSON_COMPACT);

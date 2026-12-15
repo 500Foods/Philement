@@ -15,6 +15,7 @@
  // Local includes
  #include "api_service.h"
  #include "api_utils.h"
+ #include "blob/blob_api.h"
  #include "system/version/version.h"
  #include "system/system_service.h"
  #include "system/upload/upload.h"
@@ -451,7 +452,12 @@ bool is_api_request(const char *url) {
     if (strncmp(path, "conduit/script/", 15) == 0) {
         return true;
     }
-    
+
+    /* /api/blob/{store}/... — presence only. The handler checks the JWT. */
+    if (strncmp(path, "blob/", 5) == 0) {
+        return true;
+    }
+
     return false;
 }
 
@@ -505,7 +511,12 @@ bool is_api_request(const char *url) {
             return true;
         }
     }
-    
+
+    /* Probe is a small JSON body. A raw blob PUT is not buffered here. */
+    if (blob_api_is_probe_path(path)) {
+        return true;
+    }
+
     return false;
 }
 
@@ -925,6 +936,10 @@ enum MHD_Result handle_api_request_dispatch(struct MHD_Connection *connection,
     else if (strcmp(path, "reporting/image_scale") == 0) {
         return handle_reporting_image_scale_request(connection, url, method, upload_data,
                                                      upload_data_size, con_cls);
+    }
+    else if (strncmp(path, "blob/", 5) == 0) {
+        return handle_blob_request(connection, url, method, upload_data,
+                                   upload_data_size, con_cls, path);
     }
 
     // Endpoint not found

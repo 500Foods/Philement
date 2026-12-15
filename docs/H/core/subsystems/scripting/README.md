@@ -63,7 +63,7 @@ The `Scripting` configuration section is section `Q` of the Hydrogen configurati
 | `ClientInvokeDefaultTimeout` | integer | `15` | Default wait timeout (seconds) for `POST /api/conduit/script` |
 | `ClientInvokeMaxTimeout` | integer | `60` | Clamp ceiling for client `timeout_seconds` |
 | `ClientInvokeMaxParamsBytes` | integer | `262144` | Max params JSON size (256 KiB) |
-| `ClientInvokeMaxResultBytes` | integer | `1048576` | Max `H.set_result_json` body (1 MiB) |
+| `ClientInvokeMaxResultBytes` | integer | `104857600` | Max `H.set_result_json` body (100 MiB). A larger value does not raise the scoreboard ceiling. |
 
 ### Example Configuration
 

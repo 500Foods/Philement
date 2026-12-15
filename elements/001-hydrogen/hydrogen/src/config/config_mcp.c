@@ -25,7 +25,7 @@ void mcp_config_apply_defaults(MCPConfig *config) {
     config->RequiredScopeCount = 0;
     config->Database = NULL;
     config->MaxBodyBytes = 1048576;
-    config->MaxResultBytes = 262144;
+    config->MaxResultBytes = MCP_MAX_RESULT_BYTES_DEFAULT;
     config->RequestTimeoutSeconds = 30;
     config->ThreadPoolSize = 4;
     config->AllowedOriginCount = 0;

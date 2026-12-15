@@ -20,7 +20,7 @@
 #define CONDUIT_SCRIPT_PARAMS_MAX_BYTES  (256 * 1024)
 #define CONDUIT_SCRIPT_TIMEOUT_DEFAULT_S 15
 #define CONDUIT_SCRIPT_TIMEOUT_MAX_S     60
-#define CONDUIT_SCRIPT_RESULT_MAX_BYTES  (1024 * 1024)
+#define CONDUIT_SCRIPT_RESULT_MAX_BYTES  SCOREBOARD_RESULT_JSON_MAX
 
 /* Effective limits from app_config when set; else Phase 0 defaults. */
 int conduit_script_params_max_bytes(void);

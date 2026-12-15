@@ -11,7 +11,7 @@
  * Get returns plaintext only when this database has the row and the
  * tag verifies. A bad tag on get is not quarantined: get has no
  * replacement bytes, and deleting the file would drop the only copy.
- * The token fields are not signed here. HTTP signing is later.
+ * The token fields are not signed here. HTTP signing is src/api/blob/.
  */
 
 #include <src/hydrogen.h>
@@ -461,6 +461,34 @@ BlobRowKind blob_take_row(const json_t *data, char *id, size_t id_len,
     return BLOB_ROW_OK;
 }
 
+bool blob_copy_created_at(const json_t *data, char *dst, size_t dst_len) {
+    json_t *row;
+    json_t *value;
+    char text[BLOB_CREATED_AT_MAX + 1];
+    int wrote;
+
+    if (!dst || dst_len == 0) {
+        return false;
+    }
+    dst[0] = '\0';
+    if (!json_is_array(data) || json_array_size(data) == 0) {
+        return false;
+    }
+    row = json_array_get(data, 0);
+    value = blob_json_field(row, "created_at");
+    if (json_is_string(value)) {
+        return blob_copy_text(dst, dst_len, json_string_value(value));
+    }
+    if (!json_is_integer(value)) {
+        return false;
+    }
+    wrote = snprintf(text, sizeof(text), "%lld", (long long)json_integer_value(value));
+    if (wrote < 1 || (size_t)wrote >= sizeof(text)) {
+        return false;
+    }
+    return blob_copy_text(dst, dst_len, text);
+}
+
 BlobStatus blob_require_open(size_t index, const BlobStoreConfig *store) {
     if (!store || !store->Root || store->Root[0] != '/') {
         return BLOB_STATUS_ERROR;
@@ -674,6 +702,9 @@ BlobStatus blob_get(size_t store_index, const BlobStoreConfig *store,
     }
     kind = blob_take_row(cap.data, row_id, sizeof(row_id), &byte_len,
                          content_type, sizeof(content_type));
+    if (kind == BLOB_ROW_OK) {
+        blob_copy_created_at(cap.data, out->created_at, sizeof(out->created_at));
+    }
     json_decref(cap.data);
     if (kind == BLOB_ROW_NONE) {
         out->status = BLOB_STATUS_NOT_FOUND;

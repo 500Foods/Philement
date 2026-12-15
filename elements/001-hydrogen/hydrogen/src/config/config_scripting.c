@@ -45,7 +45,7 @@ bool load_scripting_config(json_t* root, AppConfig* config) {
     scripting->ClientInvokeDefaultTimeout = 15;
     scripting->ClientInvokeMaxTimeout = 60;
     scripting->ClientInvokeMaxParamsBytes = 256 * 1024;
-    scripting->ClientInvokeMaxResultBytes = 1024 * 1024;
+    scripting->ClientInvokeMaxResultBytes = 100 * 1024 * 1024;
 
     // Process main scripting section
     success = PROCESS_SECTION(root, "Scripting");
