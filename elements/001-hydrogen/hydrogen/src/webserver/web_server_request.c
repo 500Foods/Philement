@@ -660,6 +660,19 @@ enum MHD_Result handle_request(void *cls, struct MHD_Connection *connection,
         // Handle regular uploads if no registered handler
         return handle_upload_request(connection, upload_data, upload_data_size, con_cls);
     }
+    // Blob object writes are PUT. A registered endpoint receives the body.
+    // A PUT with no endpoint stays on the unsupported-method path below.
+    else if (strcmp(method, "PUT") == 0) {
+        if (upload_data && upload_data_size && *upload_data_size > 0) {
+            __sync_add_and_fetch(&http_request_bytes_received, *upload_data_size);
+        }
+
+        const WebServerEndpoint* put_endpoint = get_endpoint_for_url(url);
+        if (put_endpoint) {
+            return put_endpoint->handler(cls, connection, url, method, version,
+                                         upload_data, upload_data_size, con_cls);
+        }
+    }
 
     // Handle unsupported methods
     const char *page = "<html><body>Method not supported</body></html>";

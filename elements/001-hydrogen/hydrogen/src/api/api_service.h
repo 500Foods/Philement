@@ -102,7 +102,9 @@ enum MHD_Result handle_api_request_dispatch(struct MHD_Connection *connection,
 bool is_api_endpoint(const char *url, char *service, char *endpoint);
 
 /*
- * Check if a URL is an API endpoint
+ * Check if a URL is an API endpoint.
+ * Accepts a long remainder, including /api/blob/{store}/{64 hex}.
+ * is_api_endpoint still rejects those URLs because its log buffers are 32 bytes.
  *
  * @param url The URL to check
  * @return true if URL is an API endpoint, false otherwise

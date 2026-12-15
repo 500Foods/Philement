@@ -400,13 +400,44 @@ bool is_api_endpoint(const char *url, char *service, char *endpoint) {
 }
 
 bool is_api_request(const char *url) {
-    if (!url) {
+    const char *prefix;
+    size_t prefix_len;
+    const char *path;
+    const char *slash;
+
+    if (!url || !app_config || !app_config->api.prefix || !app_config->api.prefix[0]) {
         return false;
     }
 
-    // Use is_api_endpoint but with dummy buffers since we don't need the values
-    char service[32], endpoint[32];
-    return is_api_endpoint(url, service, endpoint);
+    /*
+     * is_api_endpoint copies the service and the remainder into 32-byte
+     * log buffers and rejects a remainder of 32 characters or more.
+     * Routing cannot use that cap: /api/blob/{store}/{64 hex} is longer.
+     */
+    prefix = app_config->api.prefix;
+    prefix_len = strlen(prefix);
+    if (prefix_len > 0 && prefix[prefix_len - 1] == '/') {
+        prefix_len--;
+    }
+    if (strncmp(url, prefix, prefix_len) != 0) {
+        return false;
+    }
+    if (url[prefix_len] != '\0' && url[prefix_len] != '/') {
+        return false;
+    }
+
+    path = url + prefix_len;
+    while (*path == '/') {
+        path++;
+    }
+    if (*path == '\0') {
+        return false;
+    }
+    slash = strchr(path, '/');
+    if (!slash || slash == path || slash[1] == '\0') {
+        return false;
+    }
+    return true;
 }
 
 // ============================================================================

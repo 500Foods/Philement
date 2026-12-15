@@ -130,8 +130,7 @@ static void test_handle_request_integration_note(void) {
 }
 
 static void test_handle_request_unsupported_method(void) {
-    // Test unsupported HTTP methods (lines 234-240)
-    // Methods other than GET, POST, OPTIONS should return 400 Bad Request
+    // PUT with no registered endpoint, and other methods, return 400.
     struct MockMHDConnection mock_conn = {0};
     void *con_cls = NULL;
     size_t upload_size = 0;

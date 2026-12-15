@@ -124,6 +124,7 @@ Test 01 builds the targets. Test 10 runs the Unity executables, which call proje
 - **[test_71_database_diagrams.sh](/docs/H/tests/test_71_database_diagrams.md)**: Database diagram generation
 - **[test_72_schemahelper.sh](/docs/H/tests/test_72_schemahelper.md)**: SchemaHelper fixture validation and luacheck (no live DB required)
 - **[test_73_argent_mcp.sh](/docs/H/tests/test_73_argent_mcp.md)**: Argent MCP tools and validation variants (8 engines, WebServer 1573x, MCP 1574x)
+- **[test_74_blob.sh](/docs/H/tests/test_74_blob.md)**: Blob REST probe, put, get, and info (WebServer port 15750)
 
 ### Static Analysis & Code Quality Tests
 
@@ -169,7 +170,7 @@ These WebServer ports are already assigned and should be left as they are:
 - 41 is 5410. 44 is 5444. 45 is 5450–5458. 60 is 5600. 64 is 5640.
 - 43 is 15430–15447. 46 is 15460–15467. 47 is 15470–15478, with the MCP listener on 1548x.
 - 58 is 15800–15835. 59 is 15900. 62 is 5621–5623, and the local broker listens on 5620.
-- 63 is 15630–15639. 73 is 15730–15738, with the MCP listener on 1574x.
+- 63 is 15630–15639. 73 is 15730–15738, with the MCP listener on 1574x. 74 is 15750.
 
 A new test takes a free port inside its tens-digit group, written to `WebServer.Port` in its config.
 

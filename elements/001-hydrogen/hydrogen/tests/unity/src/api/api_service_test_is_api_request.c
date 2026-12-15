@@ -30,6 +30,7 @@ void test_is_api_request_trailing_slash(void);
 void test_is_api_request_multiple_slashes(void);
 void test_is_api_request_no_service(void);
 void test_is_api_request_no_endpoint(void);
+void test_is_api_request_blob_object_path(void);
 
 void setUp(void) {
     // Initialize test config
@@ -122,6 +123,17 @@ void test_is_api_request_no_endpoint(void) {
     TEST_ASSERT_FALSE(result);
 }
 
+/* A blob id is 64 hex characters. The log splitter rejects that length. */
+void test_is_api_request_blob_object_path(void) {
+    bool object = is_api_request(
+        "/api/blob/mail/4a4f82179e57007f45e742e53733f1c1516ba197c4809a5ad8e6777fe9bed9a9");
+    bool info = is_api_request(
+        "/api/blob/mail/4a4f82179e57007f45e742e53733f1c1516ba197c4809a5ad8e6777fe9bed9a9/info");
+
+    TEST_ASSERT_TRUE(object);
+    TEST_ASSERT_TRUE(info);
+}
+
 int main(void) {
     UNITY_BEGIN();
 
@@ -137,6 +149,7 @@ int main(void) {
     RUN_TEST(test_is_api_request_multiple_slashes);
     RUN_TEST(test_is_api_request_no_service);
     RUN_TEST(test_is_api_request_no_endpoint);
+    RUN_TEST(test_is_api_request_blob_object_path);
 
     return UNITY_END();
 }
