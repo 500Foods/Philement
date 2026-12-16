@@ -5,6 +5,7 @@
 # Validates that required and optional environment variables are properly configured
 
 # CHANGELOG
+# 1.4.9 - 2026-12-15 - Whitelist the Test 74 blob shell names
 # 1.4.8 - 2026-11-09 - HYDROGEN_ENGINES range note covers 30-73
 # 1.4.7 - 2026-10-30 - CONDUIT_* readiness timeouts are read in conduit_server.sh
 # 1.4.6 - 2026-09-21 - Added FIREBIRD_DB_USER and FIREBIRD_DB_PASS env vars (Test 37, 40)
@@ -41,7 +42,7 @@ TEST_NAME="Shell Variables"
 TEST_ABBR="ZSH"
 TEST_NUMBER="03"
 TEST_COUNTER=0
-TEST_VERSION="1.4.8"
+TEST_VERSION="1.4.9"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "${HYDROGEN_ROOT}/tests/lib/framework.sh"
@@ -165,6 +166,10 @@ declare -a ENV_WHITELIST=(
     "TERMINAL_WS_HELPERS_GUARD" "TERMINAL_WS_HELPERS_NAME" "TERMINAL_WS_HELPERS_VERSION"     
     # First found in tests/test_27_reporting_image_scale.sh
     "CURL_MAX_TIME" "FAIL_COUNT" "IMAGES_DIR" "PASS_COUNT" "RESULT_DIR" "TOTAL_COUNT"
+    # First found in tests/test_74_blob.sh
+    "BLOB_ROOT" "CONFIG_EMPTY" "CONFIG_TEMPLATE" "CONFIG_WRITER"
+    "HYDROGEN_TEST_BLOB_KEY" "PNG_FILE" "PNG_HEX" "PNG_SIZE"
+    "SQLITE_COPY" "THREEMF_FILE" "THREEMF_HEX" "THREEMF_SIZE"
     # First found in tests/test_31_migration.sh
     "SHARED_DATABASE" "SHARED_DIR"
     # First found in tests/test_40_auth.sh

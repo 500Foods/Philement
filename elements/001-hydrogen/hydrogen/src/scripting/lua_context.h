@@ -68,6 +68,12 @@ typedef struct {
     int max_runtime_seconds;
     bool has_instruction_hook_interval;
     int instruction_hook_interval;
+    /*
+     * scripts.options blob.stores. Empty means H.blob stays unset.
+     * Names are the store allow-list for this state.
+     */
+    int blob_count;
+    char blob_stores[BLOBS_MAX_STORES][BLOBS_NAME_MAX + 1];
 } H_LuaScriptOptions;
 
 void H_lua_script_options_clear(H_LuaScriptOptions* opt);
@@ -75,7 +81,8 @@ void H_lua_script_options_clear(H_LuaScriptOptions* opt);
 /*
  * Parse scripts.options JSON into *opt. Malformed / NULL → clear *opt
  * and return false (caller may warn). Valid "{}" returns true with
- * all flags false / limits unset.
+ * all flags false / limits unset. blob.stores fills blob_stores.
+ * A bad store name is skipped. The rest of the object still parses.
  */
 bool H_lua_parse_script_options(const char* options_json, H_LuaScriptOptions* opt);
 

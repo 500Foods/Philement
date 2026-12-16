@@ -48,6 +48,7 @@ Each major subsystem has its own detailed configuration guide:
 - [SMTP Relay Configuration](/docs/H/core/reference/smtp_configuration.md) - Email handling
 - [Database Configuration](/docs/H/core/reference/database_configuration.md) - Database connections
 - [System Resources](/docs/H/core/reference/resources_configuration.md) - Resource management
+- [Blob stores](/docs/H/api/blob/blob_operator.md) - Shared archive, key, unlock file, and backup split
 
 ## Using Environment Variables
 

@@ -291,6 +291,7 @@ S. Webhooks
 T. MCP
 U. Chat (config-only today: no launch or landing)
 V. NATS
+X. Blobs (config-only: no launch or landing)
 
 W is reserved for Subscribers. That letter is not in `config.h` yet.
 Subscribers is still an unapproved plan. The finished NATS plan is

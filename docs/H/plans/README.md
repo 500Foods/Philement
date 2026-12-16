@@ -81,10 +81,6 @@ Phase 0 approved the same day. Phases 1–3 applied 2026-10-07.
 Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed, 0 failed). Phase 11 closed 2026-10-08 on the forward load plus Test 73 `test_73_20261008_085126` (178/178 on all eight engines). The reverse half of tests 32–39 was not run. Phase 12 closed 2026-10-08 on Test 73 1.0.4 `test_73_20261008_145836` (276/276 on all eight engines). Phase 13 closed 2026-10-08. Andrew reported that all Unity tests pass and `mkp` passes. He did not quote a count. Phase 14 closed 2026-10-08 on Test 73 1.0.5 `test_73_20261008_173729` (300/300 on all eight engines, harness 22/22, 314.196s). Phase 15 closed 2026-10-08 on Test 73 1.0.7 diagnostics `test_73_20261008_221958` (321/321 on all eight engines, harness 22 pass, 0 fail, 328.966s). Every engine log shows argent AVAIL = LOAD = APPLY = 2069. Work item 15.4 is checked. The full Test 31 harness was not run. Tests 32–39 were not in this report. Phase 16 opened 2026-10-08 and is waiting on Andrew. No new migration. The agent does not apply.
 `H.http.request` allowlist is `GET`, `POST`, `PUT`, `DELETE`, `PROPFIND`, `REPORT`, `MKCALENDAR`, and `PROPPATCH`. `H.http.get` and `H.http.post` call that path.
 
-### [BLOB PLAN](/docs/H/plans/BLOB_PLAN.md)
-
-Content-addressed archive for attachments and documents. Ciphertext on a shared filesystem, one registry row per database, dedup by the plaintext SHA-256. Config section and REST plus `H.blob`. No launch subsystem and no reference count. Phases 0–9. Phases 0 and 1 complete 2026-12-11. Phase 2 complete 2026-12-12. Phase 3 complete 2026-12-12 (packet accepted, not applied). Phase 4 complete 2026-12-12. Phase 5 complete 2026-12-14. Next is Phase 6.
-
 ---
 
 ## Completed plans
@@ -94,6 +90,7 @@ Full index: [`complete/README.md`](/docs/H/plans/complete/README.md). Highlights
 | Plan | File |
 | ------ | ------ |
 | Auth endpoints | [AUTH_PLAN_COMPLETE.md](/docs/H/plans/complete/AUTH_PLAN_COMPLETE.md) |
+| Blob archive | [BLOB_PLAN_COMPLETE.md](/docs/H/plans/complete/BLOB_PLAN_COMPLETE.md) |
 | OIDC RP (historical) | [OIDC-PLAN_COMPLETE.md](/docs/H/plans/complete/OIDC-PLAN_COMPLETE.md) |
 | Keycloak SSO ops | [KEYCLOAK_PLAN_COMPLETE.md](/docs/H/plans/complete/KEYCLOAK_PLAN_COMPLETE.md) |
 | OIDC IdP MVP | [OIDC_IDP_COMPLETE.md](/docs/H/plans/complete/OIDC_IDP_COMPLETE.md) |

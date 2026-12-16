@@ -527,6 +527,8 @@ This document provides a comprehensive overview of the Hydrogen project's file o
 - [docs/api/reporting/reporting_endpoints.md](/docs/H/api/reporting/reporting_endpoints.md) - Reporting image_scale
 - [docs/api/mcp/mcp_endpoints.md](/docs/H/api/mcp/mcp_endpoints.md) - MCP Streamable HTTP + status
 - [docs/api/nats/nats_endpoints.md](/docs/H/api/nats/nats_endpoints.md) - JWT NATS status and instances
+- [docs/api/blob/blob_operator.md](/docs/H/api/blob/blob_operator.md) - Blob store setup, key, unlock file, and backup split
+- [docs/api/blob/blob_endpoints.md](/docs/H/api/blob/blob_endpoints.md) - Probe, put, get, info, and reconcile
 
 </details>
 
@@ -782,6 +784,7 @@ This document provides a comprehensive overview of the Hydrogen project's file o
 - [docs/H/plans/complete/SCHEMAHELPER_COMPLETE.md](/docs/H/plans/complete/SCHEMAHELPER_COMPLETE.md) - SchemaHelper v1 implementation plan (complete)
 - [docs/H/plans/complete/SCHEMA_V2_PLAN_COMPLETE.md](/docs/H/plans/complete/SCHEMA_V2_PLAN_COMPLETE.md) - SchemaTool / SchemaHelper v2 plan (complete 2026-10-07)
 - [docs/H/plans/complete/MSSQL_COMPLETE.md](/docs/H/plans/complete/MSSQL_COMPLETE.md) - MS SQL Server engine plan (closed 2026-10-07)
+- [docs/H/plans/complete/BLOB_PLAN_COMPLETE.md](/docs/H/plans/complete/BLOB_PLAN_COMPLETE.md) - Blob archive (Phases 0–9, closed 2026-12-15)
 
 </details>
 

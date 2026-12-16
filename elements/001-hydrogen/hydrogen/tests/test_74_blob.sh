@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
 # Test: Blob REST
-# One Hydrogen process and one fresh SQLite copy prove probe, put, get, and
-# info against a real archive directory. A second launch on the same port
-# uses empty WriteRoles and must refuse PUT.
+# One Hydrogen process and one fresh SQLite copy prove probe, put, get,
+# info, and reconcile against a real archive directory. A second launch
+# on the same port uses empty WriteRoles and must refuse PUT.
 
 # FUNCTIONS
 # blob_result()
@@ -21,6 +21,7 @@
 # blob_put_file()
 
 # CHANGELOG
+# 1.0.2 - 2026-12-15 - Reconcile reports the deleted PNG and omits the 3MF
 # 1.0.1 - 2026-12-14 - Read created false; jq // treats false as empty
 # 1.0.0 - 2026-12-14 - Initial blackbox for blob probe, put, get, and info
 
@@ -31,7 +32,7 @@ TEST_NAME="Blob REST"
 TEST_ABBR="BLB"
 TEST_NUMBER="74"
 TEST_COUNTER=0
-TEST_VERSION="1.0.1"
+TEST_VERSION="1.0.2"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "$(dirname "${BASH_SOURCE[0]}")/lib/framework.sh"
@@ -480,6 +481,28 @@ if [[ "${EXIT_CODE}" -eq 0 ]]; then
         fi
     else
         blob_result 1 "Could not flip a byte in the ciphertext"
+    fi
+fi
+
+if [[ "${EXIT_CODE}" -eq 0 ]]; then
+    print_subtest "${TEST_NUMBER}" "${TEST_COUNTER}" "Reconcile reports the deleted ciphertext"
+    png_path=$(blob_object_path "${PNG_HEX}")
+    rm -f "${png_path}"
+    status=$(blob_http POST "http://127.0.0.1:${WEB_PORT}/api/blob/mail/reconcile" "${RESULT_DIR}/reconcile.json" \
+        -H "Authorization: Bearer ${JWT_TOKEN}")
+    missing=$(jq -r --arg id "sha256:${PNG_HEX}" --argjson n "${PNG_SIZE}" \
+        'if type == "array" then [.[] | select(.id == $id and .problem == "missing" and .byte_len == $n)] | length else -1 end' \
+        "${RESULT_DIR}/reconcile.json" 2>/dev/null || true)
+    other=$(jq -r --arg id "sha256:${THREEMF_HEX}" \
+        'if type == "array" then [.[] | select(.id == $id)] | length else -1 end' \
+        "${RESULT_DIR}/reconcile.json" 2>/dev/null || true)
+    total=$(jq -r 'if type == "array" then length else -1 end' "${RESULT_DIR}/reconcile.json" 2>/dev/null || true)
+    count=$(blob_object_count)
+    if [[ "${status}" == "200" && "${missing}" == "1" && "${other}" == "0" && "${total}" == "1" && "${count}" == "1" ]]; then
+        blob_result 0 "Reconcile reported the missing PNG and left the 3MF"
+    else
+        print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "status=${status} missing=${missing} other=${other} total=${total} files=${count}"
+        blob_result 1 "Reconcile did not report only the deleted ciphertext"
     fi
 fi
 

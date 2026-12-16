@@ -9,6 +9,7 @@
 # validate_migration()
 
 # CHANGELOG
+# 1.15.0 - 2026-12-15 - YugabyteDB expands and lints with the PostgreSQL macro file
 # 1.14.0 - 2026-11-09 - Add yugabytedb to ENGINES; emit fresh| when sqruff is absent; fix indent
 # 1.13.0 - 2026-11-09 - Fail a migration whose JSON_INGEST_START, JSON_INGEST_SCHEMA_START, or JIS payload is not an object
 # 1.12.0 - 2026-10-16 - Include courses in the suite; skip it until its migrations exist
@@ -32,7 +33,7 @@ TEST_NAME="Migrations"
 TEST_ABBR="MGR"
 TEST_NUMBER="31"
 TEST_COUNTER=0
-TEST_VERSION="1.14.0"
+TEST_VERSION="1.15.0"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "$(dirname "${BASH_SOURCE[0]}")/lib/framework.sh"
@@ -109,6 +110,15 @@ check_json_payloads() {
     } > "${diags_file}"
     echo "${diags_file}"
     return 1
+}
+
+# YugabyteDB has no database_yugabytedb.lua. Lookup 30 keeps it on the PostgreSQL dialect.
+migration_macro_engine() {
+    if [[ "${1}" == "yugabytedb" ]]; then
+        printf '%s\n' "postgresql"
+        return 0
+    fi
+    printf '%s\n' "${1}"
 }
 
 # Function to validate a single migration
@@ -197,8 +207,11 @@ validate_migration() {
         return 0
     fi
 
-    # Use sqruff config file for the specific engine (copied to hydrogen root)
-    local config_file=".sqruff_${engine}"
+    # Use sqruff config file for the specific engine (copied to hydrogen root).
+    # YugabyteDB SQL is PostgreSQL, so it uses .sqruff_postgresql.
+    local lint_engine
+    lint_engine="$(migration_macro_engine "${engine}")"
+    local config_file=".sqruff_${lint_engine}"
     if [[ ! -f "${config_file}" ]]; then
         echo "✅ ${design} ${engine} ${migration} SKIPPED (config missing)" > "${cache_file}"
         echo "fresh|"
@@ -251,8 +264,9 @@ if [[ ! -f "${SHARED_DATABASE}/database.lua" ]]; then
     exit 1
 fi
 for engine in "${ENGINES[@]}"; do
-    if [[ ! -f "${SHARED_DATABASE}/database_${engine}.lua" ]]; then
-        echo "Missing ${SHARED_DATABASE}/database_${engine}.lua" >&2
+    macro_engine="$(migration_macro_engine "${engine}")"
+    if [[ ! -f "${SHARED_DATABASE}/database_${macro_engine}.lua" ]]; then
+        echo "Missing ${SHARED_DATABASE}/database_${macro_engine}.lua" >&2
         exit 1
     fi
 done

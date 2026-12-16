@@ -116,6 +116,8 @@ Hydrogen is currently designed for technical users who:
 - [**OIDC RP Endpoints**](/docs/H/api/auth/oidc_rp.md) - Hydrogen as Keycloak client
 - [**MCP Endpoints**](/docs/H/api/mcp/mcp_endpoints.md) - Streamable HTTP listen, PRM, `/api/mcp/status`
 - [**NATS Endpoints**](/docs/H/api/nats/nats_endpoints.md) - JWT `GET /api/nats/status` and `GET /api/nats/instances`
+- [**Blob stores**](/docs/H/api/blob/blob_operator.md) - Shared archive, key, unlock file, and backup split
+- [**Blob endpoints**](/docs/H/api/blob/blob_endpoints.md) - Probe, put, get, info, and reconcile
 - [**System Information**](/docs/H/core/system_info.md) - System monitoring and reporting
 
 ### Implementation Notes
@@ -125,6 +127,7 @@ Hydrogen is currently designed for technical users who:
 - [**Conduit**](/docs/H/plans/complete/CONDUIT_COMPLETE.md) - Implementation plan for Conduit Service endpoints
 - [**Auth Finale**](/docs/H/plans/AUTH_FINALE.md) - Remaining OIDC / Keycloak / auth work (active)
 - [**NATS**](/docs/H/plans/complete/NATS_PLAN_COMPLETE.md) - Cross-instance result-cache invalidation (Phases 0–12 complete 2026-10-06)
+- [**Blob archive**](/docs/H/plans/complete/BLOB_PLAN_COMPLETE.md) - Content-addressed ciphertext store (Phases 0–9 complete 2026-12-15)
 - [**Notifications / Subscribers**](/docs/H/plans/NOTIFICATIONS_PLAN.md) - Web Push backend plan (Phase 0 draft; after NATS)
 - [**Firebird**](/docs/H/plans/FIREBIRD.md) - Firebird engine; replace CockroachDB slot; Firebase teardown
 - [**MSSQL**](/docs/H/plans/complete/MSSQL_COMPLETE.md) - MS SQL Server engine (Lookup 030 key 5). Linux container under Podman. Phases 0-9 complete 2026-10-07

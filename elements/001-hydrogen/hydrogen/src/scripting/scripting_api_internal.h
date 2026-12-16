@@ -202,7 +202,8 @@ void H_lua_mcp_push_decoded_json_field(lua_State* L, json_t* row, const char* ke
 void H_lua_mcp_push_row(lua_State* L, json_t* row);
 char* H_lua_mcp_parent_hydrogen_json(lua_State* L);
 char* H_lua_mcp_build_tool_params(lua_State* L, int args_idx, char** err_out);
-char* H_lua_mcp_load_tool_source(const char* group, const char* script);
+char* H_lua_mcp_load_tool_source(const char* group, const char* script,
+                                 char** options_out);
 int H_lua_mcp_list(lua_State* L);
 int H_lua_mcp_call(lua_State* L);
 int H_lua_mcp_call_async(lua_State* L);

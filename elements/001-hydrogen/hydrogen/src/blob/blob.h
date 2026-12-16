@@ -179,4 +179,25 @@ BlobStatus blob_probe(size_t store_index, const BlobStoreConfig *store,
 BlobStatus blob_get(size_t store_index, const BlobStoreConfig *store,
                     const char *database, const char *id, BlobResult *out);
 
+#define BLOB_PROBLEM_MISSING "missing"
+#define BLOB_PROBLEM_LENGTH "wrong length"
+#define BLOB_PROBLEM_TAG "bad tag"
+
+typedef struct BlobReconcileRow {
+    char id[BLOB_ID_TEXT_LEN + 1];
+    int byte_len;
+    char problem[16];
+} BlobReconcileRow;
+
+typedef struct BlobReconcileReport {
+    BlobStatus status;
+    BlobReconcileRow *rows;
+    size_t count;
+} BlobReconcileReport;
+
+void blob_reconcile_free(BlobReconcileReport *report);
+void blob_reconcile_take_list(BlobRepoResult *result, void *user_data);
+BlobStatus blob_reconcile(size_t store_index, const BlobStoreConfig *store,
+                          const char *database, BlobReconcileReport *out);
+
 #endif /* HYDROGEN_BLOB_H */

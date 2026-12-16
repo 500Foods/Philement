@@ -107,6 +107,20 @@ Both routes live on the WebServer API port. Disabled NATS is still HTTP 200.
 
 See [NATS endpoints](/docs/H/api/nats/nats_endpoints.md) and the [NATS subsystem guide](/docs/H/core/subsystems/nats/nats.md).
 
+### 10. Blob endpoints (JWT Required)
+
+Config section `Blobs`. Not a launch subsystem. Success bodies have no `success` flag.
+
+| Endpoint | Method | Auth | Description |
+| --- | --- | --- | --- |
+| `/api/blob/{store}/probe` | POST | Yes | Stat a hash. A miss at or above `ProbeMinBytes` returns a put token |
+| `/api/blob/{store}/{64 hex}` | PUT | Yes | Store plaintext. `WriteRoles` required. `Blob-Token` at or above `ProbeMinBytes` |
+| `/api/blob/{store}/{64 hex}` | GET | Yes | Plaintext for a row in the JWT database |
+| `/api/blob/{store}/{64 hex}/info` | GET | Yes | `id`, `byte_len`, `content_type`, `created_at` |
+| `/api/blob/{store}/reconcile` | POST | Yes | Failing rows only. `AdminRoles` required |
+
+See [Blob endpoints](/docs/H/api/blob/blob_endpoints.md) and [Blob stores](/docs/H/api/blob/blob_operator.md).
+
 ## Request Patterns
 
 ### Standard REST Request

@@ -112,6 +112,11 @@ This file serves as a sitemap for all Markdown (.md) files in the repository, or
 
 - [oidc_rp.md](/docs/H/api/auth/oidc_rp.md): OIDC Relying Party endpoints (`/api/auth/oidc/start`, `/callback`, `/handoff`)
 
+### Folder: /docs/api/blob
+
+- [blob_operator.md](/docs/H/api/blob/blob_operator.md): Blob store setup, key, unlock file, and backup split
+- [blob_endpoints.md](/docs/H/api/blob/blob_endpoints.md): Probe, put, get, info, and reconcile
+
 ### Folder: /docs/api/oidc
 
 - [oidc_endpoints.md](/docs/H/api/oidc/oidc_endpoints.md): OIDC Identity Provider endpoints (`/.well-known`, `/oauth/*`)
@@ -188,6 +193,7 @@ Completed plans (historical). See also [/docs/H/TODO.md](/docs/H/TODO.md) for ac
 - [AUTH_PLAN_REVIEW_COMPLETE.md](/docs/H/plans/complete/AUTH_PLAN_REVIEW_COMPLETE.md)
 - [AUTH_PLAN_SECURITY_COMPLETE.md](/docs/H/plans/complete/AUTH_PLAN_SECURITY_COMPLETE.md)
 - [AUTH_PLAN_TESTS_COMPLETE.md](/docs/H/plans/complete/AUTH_PLAN_TESTS_COMPLETE.md)
+- [BLOB_PLAN_COMPLETE.md](/docs/H/plans/complete/BLOB_PLAN_COMPLETE.md): Blob archive (Phases 0–9, closed 2026-12-15)
 - [CAP_PLAN_QUERY-COMPLETE.md](/docs/H/plans/complete/CAP_PLAN_QUERY-COMPLETE.md)
 - [CHAT_FINALE_BEACHHEAD_COMPLETE.md](/docs/H/plans/complete/CHAT_FINALE_BEACHHEAD_COMPLETE.md)
 - [CHAT_FINALE_COMPLETE.md](/docs/H/plans/complete/CHAT_FINALE_COMPLETE.md)

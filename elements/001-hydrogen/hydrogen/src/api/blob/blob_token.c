@@ -135,6 +135,10 @@ bool blob_api_parse(const char *path, BlobApiRoute *out) {
         out->kind = BLOB_API_PROBE;
         return true;
     }
+    if (strcmp(rest, "reconcile") == 0) {
+        out->kind = BLOB_API_RECONCILE;
+        return true;
+    }
     if (strlen(rest) == BLOB_ID_HEX_LEN && blob_api_hex64(rest)) {
         wrote = snprintf(out->id, sizeof(out->id), "%s%s", BLOB_ID_PREFIX, rest);
         if (wrote < 0 || (size_t)wrote >= sizeof(out->id) || !blob_id_ok(out->id)) {
@@ -164,11 +168,36 @@ bool blob_api_is_probe_path(const char *path) {
     return blob_api_parse(path, &route) && route.kind == BLOB_API_PROBE;
 }
 
+bool blob_api_object_put_url(const char *url, const char *prefix) {
+    BlobApiRoute route;
+    size_t prefix_len;
+    const char *path;
+
+    if (!url || !prefix || prefix[0] == '\0') {
+        return false;
+    }
+    prefix_len = strlen(prefix);
+    if (prefix[prefix_len - 1] == '/') {
+        prefix_len--;
+    }
+    if (prefix_len == 0 || strncmp(url, prefix, prefix_len) != 0) {
+        return false;
+    }
+    if (url[prefix_len] != '\0' && url[prefix_len] != '/') {
+        return false;
+    }
+    path = url + prefix_len;
+    while (*path == '/') {
+        path++;
+    }
+    return blob_api_parse(path, &route) && route.kind == BLOB_API_OBJECT;
+}
+
 bool blob_api_method_ok(BlobApiKind kind, const char *method) {
     if (!method) {
         return false;
     }
-    if (kind == BLOB_API_PROBE) {
+    if (kind == BLOB_API_PROBE || kind == BLOB_API_RECONCILE) {
         return strcmp(method, "POST") == 0;
     }
     if (kind == BLOB_API_INFO) {

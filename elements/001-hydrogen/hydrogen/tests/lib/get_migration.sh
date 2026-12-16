@@ -4,6 +4,7 @@
 # Generate SVG database diagram from migration JSON
 
 # CHANGELOG
+# 1.3.0 - 2026-12-15 - YugabyteDB reads database_postgresql.lua
 # 1.2.0 - 2026-10-16 - Require database.lua and database_<engine>.lua from the shared set
 # 1.1.0 - 2026-10-16 - Load database.lua from elements/002-helium/helium
 # 1.0.0 - 2025-12-05 - Added HYDROGEN_ROOT and HELIUM_ROOT environment variable checks
@@ -40,7 +41,13 @@ if [[ ! -f "${SHARED_DIR}/database.lua" && ! -f "${DESIGN_DIR}/database.lua" ]];
     echo "Error: database.lua not found in ${SHARED_DIR} or ${DESIGN_DIR}" >&2
     exit 1
 fi
-if [[ ! -f "${SHARED_DIR}/database_${1}.lua" && ! -f "${DESIGN_DIR}/database_${1}.lua" ]]; then
+# YugabyteDB has no macro file of its own. It uses the PostgreSQL dialect.
+if [[ "${1}" == "yugabytedb" ]]; then
+    if [[ ! -f "${SHARED_DIR}/database_postgresql.lua" && ! -f "${DESIGN_DIR}/database_postgresql.lua" ]]; then
+        echo "Error: database_postgresql.lua not found in ${SHARED_DIR} or ${DESIGN_DIR}" >&2
+        exit 1
+    fi
+elif [[ ! -f "${SHARED_DIR}/database_${1}.lua" && ! -f "${DESIGN_DIR}/database_${1}.lua" ]]; then
     echo "Error: database_${1}.lua not found in ${SHARED_DIR} or ${DESIGN_DIR}" >&2
     exit 1
 fi

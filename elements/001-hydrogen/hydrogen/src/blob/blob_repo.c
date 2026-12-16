@@ -2,8 +2,8 @@
  * Blob registry seam.
  *
  * Register and get build the typed JSON parameters and hand them to
- * the executor. The default executor submits QueryRef 181 or 182 to
- * the caller's database queue. A unique-violation from the DB2 or
+ * the executor. The default executor submits QueryRef 181, 182, or
+ * 183 to the caller's database queue. A unique-violation from the DB2 or
  * Firebird MERGE is success with created false, not a failed put.
  * The key is never logged. Query text is not logged.
  */
@@ -246,6 +246,24 @@ bool blob_repo_get(const char *database, const char *id,
         return false;
     }
     return blob_repo_execute_json(database, BLOB_QREF_GET, params, callback, user_data);
+}
+
+bool blob_repo_list(const char *database, blob_repo_callback_fn callback,
+                    void *user_data) {
+    json_t *params;
+
+    if (!callback || !database || database[0] == '\0') {
+        blob_repo_invoke(callback, user_data, BLOB_REPO_INVALID_ARGS,
+                         "Blob list arguments are not usable", NULL, 0);
+        return false;
+    }
+    params = blob_repo_params();
+    if (!params) {
+        blob_repo_invoke(callback, user_data, BLOB_REPO_INVALID_ARGS,
+                         "Failed to build query parameters", NULL, 0);
+        return false;
+    }
+    return blob_repo_execute_json(database, BLOB_QREF_LIST, params, callback, user_data);
 }
 
 bool blob_repo_fetch_live(const char *database, int query_ref,

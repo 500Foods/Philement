@@ -26,6 +26,7 @@
 // Local includes
 #include "lua_context.h"
 #include "scripting_api.h"
+#include "scripting_api_blob.h"
 #include "scoreboard.h"
 
 // External allocator shared with the database migration engine.
@@ -78,6 +79,9 @@ lua_State* H_lua_create_context_ex(const char* options_json) {
     H_lua_open_sandboxed_libraries_ex(L, &opt);
 
     H_lua_install_api(L);
+    if (opt.blob_count > 0) {
+        H_lua_install_blob(L, &opt);
+    }
 
     return L;
 }
@@ -154,6 +158,48 @@ bool H_lua_parse_script_options(const char* options_json, H_LuaScriptOptions* op
         if (v && json_is_integer(v) && json_integer_value(v) > 0) {
             opt->has_instruction_hook_interval = true;
             opt->instruction_hook_interval = (int)json_integer_value(v);
+        }
+    }
+
+    {
+        json_t *blob = json_object_get(root, "blob");
+        json_t *stores;
+
+        if (blob && json_is_object(blob)) {
+            stores = json_object_get(blob, "stores");
+        } else {
+            stores = NULL;
+        }
+        if (stores && json_is_array(stores)) {
+            size_t i;
+
+            for (i = 0; i < json_array_size(stores) &&
+                    opt->blob_count < BLOBS_MAX_STORES; i++) {
+                json_t *item = json_array_get(stores, i);
+                const char *name;
+                size_t n;
+                bool seen = false;
+                int j;
+
+                if (!json_is_string(item)) {
+                    continue;
+                }
+                name = json_string_value(item);
+                if (!blobs_store_name_ok(name)) {
+                    continue;
+                }
+                n = strlen(name);
+                for (j = 0; j < opt->blob_count; j++) {
+                    if (strcmp(opt->blob_stores[j], name) == 0) {
+                        seen = true;
+                    }
+                }
+                if (seen || n >= sizeof(opt->blob_stores[0])) {
+                    continue;
+                }
+                memcpy(opt->blob_stores[opt->blob_count], name, n + 1);
+                opt->blob_count++;
+            }
         }
     }
 

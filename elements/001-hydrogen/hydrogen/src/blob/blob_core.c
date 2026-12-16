@@ -11,6 +11,9 @@
  * Get returns plaintext only when this database has the row and the
  * tag verifies. A bad tag on get is not quarantined: get has no
  * replacement bytes, and deleting the file would drop the only copy.
+ * Reconcile lists this database's rows, stats each file, and decrypts
+ * only when the length is byte_len plus the overhead. It does not
+ * rename, unlink, or quarantine.
  * The token fields are not signed here. HTTP signing is src/api/blob/.
  */
 
@@ -723,5 +726,197 @@ BlobStatus blob_get(size_t store_index, const BlobStoreConfig *store,
     out->plain = plain;
     out->plain_len = plain_len;
     out->status = BLOB_STATUS_OK;
+    return BLOB_STATUS_OK;
+}
+
+typedef struct BlobReconcileAccum {
+    bool called;
+    bool bad;
+    BlobRepoStatus status;
+    BlobReconcileRow *rows;
+    size_t count;
+    size_t cap;
+} BlobReconcileAccum;
+
+void blob_reconcile_free(BlobReconcileReport *report) {
+    if (!report) {
+        return;
+    }
+    free(report->rows);
+    report->rows = NULL;
+    report->count = 0;
+}
+
+void blob_reconcile_take_list(BlobRepoResult *result, void *user_data) {
+    BlobReconcileAccum *acc = user_data;
+    size_t n;
+    size_t i;
+
+    if (!acc) {
+        return;
+    }
+    acc->called = true;
+    acc->status = BLOB_REPO_QUERY_ERROR;
+    if (!result) {
+        acc->bad = true;
+        return;
+    }
+    acc->status = result->status;
+    if (result->status != BLOB_REPO_OK) {
+        acc->bad = true;
+        return;
+    }
+    if (!result->data || json_is_null(result->data)) {
+        return;
+    }
+    if (!json_is_array(result->data)) {
+        acc->bad = true;
+        return;
+    }
+    n = json_array_size(result->data);
+    for (i = 0; i < n; i++) {
+        json_t *row = json_array_get(result->data, i);
+        json_t *id_value = blob_json_field(row, "id");
+        json_t *len_value = blob_json_field(row, "byte_len");
+        const char *id_text;
+        int byte_len = 0;
+
+        if (!json_is_string(id_value) || !blob_json_int(len_value, &byte_len) ||
+            byte_len < 1 || byte_len > BLOBS_MAX_BYTES_CEILING) {
+            acc->bad = true;
+            return;
+        }
+        id_text = json_string_value(id_value);
+        if (!blob_id_ok(id_text)) {
+            acc->bad = true;
+            return;
+        }
+        if (acc->count == acc->cap) {
+            size_t next = acc->cap == 0 ? 8 : acc->cap * 2;
+            BlobReconcileRow *grown = realloc(acc->rows, next * sizeof(*grown));
+
+            if (!grown) {
+                acc->bad = true;
+                return;
+            }
+            acc->rows = grown;
+            acc->cap = next;
+        }
+        memset(&acc->rows[acc->count], 0, sizeof(acc->rows[acc->count]));
+        if (!blob_copy_text(acc->rows[acc->count].id, sizeof(acc->rows[acc->count].id), id_text)) {
+            acc->bad = true;
+            return;
+        }
+        acc->rows[acc->count].byte_len = byte_len;
+        acc->count++;
+    }
+}
+
+BlobStatus blob_reconcile(size_t store_index, const BlobStoreConfig *store,
+                          const char *database, BlobReconcileReport *out) {
+    BlobReconcileAccum acc;
+    BlobStatus open_status;
+    size_t i;
+    size_t kept = 0;
+
+    if (!out) {
+        return BLOB_STATUS_ERROR;
+    }
+    memset(out, 0, sizeof(*out));
+    open_status = blob_require_open(store_index, store);
+    if (open_status != BLOB_STATUS_OK) {
+        out->status = open_status;
+        return open_status;
+    }
+    if (!database || database[0] == '\0') {
+        out->status = BLOB_STATUS_ERROR;
+        return BLOB_STATUS_ERROR;
+    }
+    memset(&acc, 0, sizeof(acc));
+    blob_repo_list(database, blob_reconcile_take_list, &acc);
+    if (!acc.called || acc.bad || acc.status != BLOB_REPO_OK) {
+        free(acc.rows);
+        out->status = BLOB_STATUS_ERROR;
+        return BLOB_STATUS_ERROR;
+    }
+    for (i = 0; i < acc.count; i++) {
+        char path[PATH_MAX];
+        struct stat st;
+        const char *problem = NULL;
+        BlobReconcileRow *row = &acc.rows[i];
+
+        if (!blob_object_path(store->Root, row->id, path, sizeof(path))) {
+            free(acc.rows);
+            out->status = BLOB_STATUS_ERROR;
+            return BLOB_STATUS_ERROR;
+        }
+        if (lstat(path, &st) != 0) {
+            if (errno != ENOENT) {
+                log_this(SR_BLOB, "Blobs store \"%s\" reconcile could not stat a row",
+                         LOG_LEVEL_ERROR, 1, blob_store_label(store));
+                free(acc.rows);
+                out->status = BLOB_STATUS_ERROR;
+                return BLOB_STATUS_ERROR;
+            }
+            problem = BLOB_PROBLEM_MISSING;
+        } else if (!S_ISREG(st.st_mode)) {
+            log_this(SR_BLOB, "Blobs store \"%s\" reconcile found a row that is not a file",
+                     LOG_LEVEL_ERROR, 1, blob_store_label(store));
+            free(acc.rows);
+            out->status = BLOB_STATUS_ERROR;
+            return BLOB_STATUS_ERROR;
+        } else if (st.st_size != (off_t)row->byte_len + (off_t)BLOB_OVERHEAD) {
+            problem = BLOB_PROBLEM_LENGTH;
+        } else {
+            size_t expect = (size_t)row->byte_len + BLOB_OVERHEAD;
+            unsigned char *cipher = NULL;
+            unsigned char *plain = NULL;
+            size_t got = 0;
+            bool tag_ok;
+
+            if (!blob_read_exact(path, expect, &cipher)) {
+                log_this(SR_BLOB, "Blobs store \"%s\" reconcile could not read a row",
+                         LOG_LEVEL_ERROR, 1, blob_store_label(store));
+                free(acc.rows);
+                out->status = BLOB_STATUS_ERROR;
+                return BLOB_STATUS_ERROR;
+            }
+            plain = malloc((size_t)row->byte_len);
+            if (!plain) {
+                free(cipher);
+                free(acc.rows);
+                out->status = BLOB_STATUS_ERROR;
+                return BLOB_STATUS_ERROR;
+            }
+            tag_ok = blob_decrypt(store->Key, cipher, expect, plain, (size_t)row->byte_len, &got) &&
+                     got == (size_t)row->byte_len;
+            explicit_bzero(plain, (size_t)row->byte_len);
+            free(plain);
+            free(cipher);
+            if (!tag_ok) {
+                problem = BLOB_PROBLEM_TAG;
+            }
+        }
+        if (!problem) {
+            continue;
+        }
+        if (!blob_copy_text(row->problem, sizeof(row->problem), problem)) {
+            free(acc.rows);
+            out->status = BLOB_STATUS_ERROR;
+            return BLOB_STATUS_ERROR;
+        }
+        if (kept != i) {
+            acc.rows[kept] = *row;
+        }
+        kept++;
+    }
+    if (kept == 0) {
+        free(acc.rows);
+        out->status = BLOB_STATUS_OK;
+        return BLOB_STATUS_OK;
+    }
+    out->status = BLOB_STATUS_OK;
+    out->rows = acc.rows;
+    out->count = kept;
     return BLOB_STATUS_OK;
 }

@@ -16,6 +16,7 @@
 #include "scripting_invoke.h"
 #include "worker_pool.h"
 #include "scoreboard.h"
+#include "scripting.h"
 
 #include <src/database/dbqueue/dbqueue.h>
 #include <src/database/database_pending.h>
@@ -359,10 +360,14 @@ char* H_lua_mcp_build_tool_params(lua_State* L, int args_idx, char** err_out) {
     return out;
 }
 
-char* H_lua_mcp_load_tool_source(const char* group, const char* script) {
+char* H_lua_mcp_load_tool_source(const char* group, const char* script,
+                                 char** options_out) {
     const char* database;
     int timeout;
 
+    if (options_out) {
+        *options_out = NULL;
+    }
     if (H_lua_mcp_fetch_source_hook) {
         return H_lua_mcp_fetch_source_hook(group, script);
     }
@@ -374,7 +379,8 @@ char* H_lua_mcp_load_tool_source(const char* group, const char* script) {
     if (app_config && app_config->mcp.RequestTimeoutSeconds > 0) {
         timeout = app_config->mcp.RequestTimeoutSeconds;
     }
-    return scripting_fetch_mcp_script_source(group, script, database, timeout);
+    return scripting_fetch_mcp_script_source_with_options(
+        group, script, database, timeout, options_out);
 }
 
 int H_lua_mcp_call(lua_State* L) {
@@ -384,6 +390,7 @@ int H_lua_mcp_call(lua_State* L) {
     char* err;
     char* source;
     char* params_json;
+    char* options_json;
     lua_State* child;
     int rc;
     const char* captured;
@@ -412,16 +419,19 @@ int H_lua_mcp_call(lua_State* L) {
         free(err);
         return 2;
     }
-    source = H_lua_mcp_load_tool_source(group, script);
+    options_json = NULL;
+    source = H_lua_mcp_load_tool_source(group, script, &options_json);
     free(group);
     free(script);
     if (!source) {
         free(params_json);
+        free(options_json);
         lua_pushnil(L);
         lua_pushstring(L, "not found");
         return 2;
     }
-    child = H_lua_create_context();
+    child = H_lua_create_context_ex(options_json);
+    free(options_json);
     if (!child) {
         free(source);
         free(params_json);
@@ -472,6 +482,7 @@ int H_lua_mcp_call_async(lua_State* L) {
     char* err;
     char* source;
     char* params_json;
+    char* options_json;
     char* job_id;
     H_Handle* h;
 
@@ -507,11 +518,13 @@ int H_lua_mcp_call_async(lua_State* L) {
         h->error = err;
         return 1;
     }
-    source = H_lua_mcp_load_tool_source(group, script);
+    options_json = NULL;
+    source = H_lua_mcp_load_tool_source(group, script, &options_json);
     free(group);
     free(script);
     if (!source) {
         free(params_json);
+        free(options_json);
         h = H_Handle_new(L, H_HK_MCP);
         if (!h) {
             lua_pushnil(L);
@@ -528,6 +541,11 @@ int H_lua_mcp_call_async(lua_State* L) {
     }
     free(source);
     free(params_json);
+    if (job_id && options_json && scripting_scoreboard) {
+        (void)scoreboard_set_options_json(scripting_scoreboard, job_id,
+                                          options_json);
+    }
+    free(options_json);
     h = H_Handle_new(L, H_HK_MCP);
     if (!h) {
         free(job_id);

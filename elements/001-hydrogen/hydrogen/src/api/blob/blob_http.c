@@ -249,6 +249,71 @@ void blob_api_do_put(const BlobStoreConfig *store, size_t index, const BlobApiCa
     blob_result_free(&result);
 }
 
+void blob_api_do_reconcile(const BlobStoreConfig *store, size_t index,
+                           const BlobApiCall *call, BlobApiResponse *out) {
+    BlobReconcileReport report;
+    json_t *rows;
+    size_t i;
+
+    if (!out) {
+        return;
+    }
+    memset(&report, 0, sizeof(report));
+    if (!store || !call) {
+        blob_api_fail(out, MHD_HTTP_INTERNAL_SERVER_ERROR, "error");
+        return;
+    }
+    if (!blob_api_role_listed(store->AdminRoles, call->roles)) {
+        blob_api_fail(out, MHD_HTTP_FORBIDDEN, "forbidden");
+        return;
+    }
+    if (blob_reconcile(index, store, call->database, &report) != report.status) {
+        blob_reconcile_free(&report);
+        blob_api_fail(out, MHD_HTTP_INTERNAL_SERVER_ERROR, "error");
+        return;
+    }
+    if (report.status != BLOB_STATUS_OK) {
+        blob_api_from_status(out, report.status);
+        blob_reconcile_free(&report);
+        return;
+    }
+    rows = json_array();
+    if (!rows) {
+        blob_reconcile_free(&report);
+        blob_api_fail(out, MHD_HTTP_INTERNAL_SERVER_ERROR, "error");
+        return;
+    }
+    for (i = 0; i < report.count; i++) {
+        const BlobReconcileRow *row = &report.rows[i];
+        json_t *obj = json_object();
+
+        if (!obj) {
+            json_decref(rows);
+            blob_reconcile_free(&report);
+            blob_api_fail(out, MHD_HTTP_INTERNAL_SERVER_ERROR, "error");
+            return;
+        }
+        if (json_object_set_new(obj, "id", json_string(row->id)) != 0 ||
+            json_object_set_new(obj, "byte_len", json_integer(row->byte_len)) != 0 ||
+            json_object_set_new(obj, "problem", json_string(row->problem)) != 0) {
+            json_decref(obj);
+            json_decref(rows);
+            blob_reconcile_free(&report);
+            blob_api_fail(out, MHD_HTTP_INTERNAL_SERVER_ERROR, "error");
+            return;
+        }
+        if (json_array_append_new(rows, obj) != 0) {
+            json_decref(rows);
+            blob_reconcile_free(&report);
+            blob_api_fail(out, MHD_HTTP_INTERNAL_SERVER_ERROR, "error");
+            return;
+        }
+    }
+    out->status = MHD_HTTP_OK;
+    out->json = rows;
+    blob_reconcile_free(&report);
+}
+
 void blob_api_serve(const BlobsConfig *blobs, const BlobApiCall *call, BlobApiResponse *out) {
     BlobApiRoute route;
     size_t index = 0;
@@ -281,6 +346,10 @@ void blob_api_serve(const BlobsConfig *blobs, const BlobApiCall *call, BlobApiRe
     }
     store = &blobs->Stores[index];
     now = call->now > 0 ? call->now : time(NULL);
+    if (route.kind == BLOB_API_RECONCILE) {
+        blob_api_do_reconcile(store, index, call, out);
+        return;
+    }
     if (route.kind == BLOB_API_PROBE) {
         blob_api_do_probe(store, index, call, now, out);
         return;
@@ -463,7 +532,7 @@ bool blob_api_immediate(BlobApiKind kind, const char *method) {
     if (!method) {
         return false;
     }
-    if (kind == BLOB_API_PROBE) {
+    if (kind == BLOB_API_PROBE || kind == BLOB_API_RECONCILE) {
         return strcmp(method, "POST") == 0;
     }
     if (kind == BLOB_API_INFO || kind == BLOB_API_OBJECT) {

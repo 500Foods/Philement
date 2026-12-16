@@ -70,7 +70,8 @@
         "MaxBytes": 26214400,
         "ProbeMinBytes": 1048576,
         "MinFreeBytes": 0,
-        "WriteRoles": "1"
+        "WriteRoles": "1",
+        "AdminRoles": "1"
       },
       {
         "Name": "share",
@@ -79,7 +80,8 @@
         "MaxBytes": 26214400,
         "ProbeMinBytes": 1048576,
         "MinFreeBytes": 0,
-        "WriteRoles": "1"
+        "WriteRoles": "1",
+        "AdminRoles": "1"
       }
     ]
   }

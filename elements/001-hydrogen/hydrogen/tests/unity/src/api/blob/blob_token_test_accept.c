@@ -156,11 +156,26 @@ static void test_parse_and_method(void) {
     TEST_ASSERT_EQUAL_STRING("mail", route.store);
     TEST_ASSERT_TRUE(blob_api_is_probe_path("blob/mail/probe"));
 
+    TEST_ASSERT_TRUE(blob_api_parse("blob/mail/reconcile", &route));
+    TEST_ASSERT_EQUAL_INT(BLOB_API_RECONCILE, route.kind);
+    TEST_ASSERT_EQUAL_STRING("mail", route.store);
+    TEST_ASSERT_EQUAL_STRING("", route.id);
+    TEST_ASSERT_FALSE(blob_api_is_probe_path("blob/mail/reconcile"));
+    TEST_ASSERT_FALSE(blob_api_parse("blob/mail/reconcile/extra", &route));
+
     snprintf(path, sizeof(path), "blob/mail/%s", g_hex);
     TEST_ASSERT_TRUE(blob_api_parse(path, &route));
     TEST_ASSERT_EQUAL_INT(BLOB_API_OBJECT, route.kind);
     TEST_ASSERT_EQUAL_STRING(g_id, route.id);
     TEST_ASSERT_FALSE(blob_api_is_probe_path(path));
+    snprintf(path, sizeof(path), "/api/blob/mail/%s", g_hex);
+    TEST_ASSERT_TRUE(blob_api_object_put_url(path, "/api"));
+    TEST_ASSERT_TRUE(blob_api_object_put_url(path, "/api/"));
+    TEST_ASSERT_FALSE(blob_api_object_put_url("/api/conduit/auth_queries", "/api"));
+    TEST_ASSERT_FALSE(blob_api_object_put_url("/api/blob/mail/probe", "/api"));
+    TEST_ASSERT_FALSE(blob_api_object_put_url(NULL, "/api"));
+    TEST_ASSERT_FALSE(blob_api_object_put_url(path, NULL));
+    TEST_ASSERT_FALSE(blob_api_object_put_url(path, ""));
 
     snprintf(path, sizeof(path), "blob/mail/%s/info", g_hex);
     TEST_ASSERT_TRUE(blob_api_parse(path, &route));
@@ -183,6 +198,9 @@ static void test_parse_and_method(void) {
 
     TEST_ASSERT_TRUE(blob_api_method_ok(BLOB_API_PROBE, "POST"));
     TEST_ASSERT_FALSE(blob_api_method_ok(BLOB_API_PROBE, "GET"));
+    TEST_ASSERT_TRUE(blob_api_method_ok(BLOB_API_RECONCILE, "POST"));
+    TEST_ASSERT_FALSE(blob_api_method_ok(BLOB_API_RECONCILE, "GET"));
+    TEST_ASSERT_FALSE(blob_api_method_ok(BLOB_API_RECONCILE, "PUT"));
     TEST_ASSERT_TRUE(blob_api_method_ok(BLOB_API_OBJECT, "GET"));
     TEST_ASSERT_TRUE(blob_api_method_ok(BLOB_API_OBJECT, "PUT"));
     TEST_ASSERT_FALSE(blob_api_method_ok(BLOB_API_OBJECT, "POST"));

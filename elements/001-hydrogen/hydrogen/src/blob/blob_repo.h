@@ -2,7 +2,7 @@
  * Blob registry seam.
  *
  * QueryRef 181 inserts a row. QueryRef 182 reads one row.
- * QueryRef 183 is the reconcile list and is not called here.
+ * QueryRef 183 lists id and byte_len for reconcile. It has no parameters.
  * The executor is replaceable so Unity does not need a live engine.
  * The database name is the caller's, not a field on the store.
  */
@@ -22,6 +22,7 @@
 
 #define BLOB_QREF_REGISTER 181
 #define BLOB_QREF_GET 182
+#define BLOB_QREF_LIST 183
 
 typedef enum BlobRepoStatus {
     BLOB_REPO_OK = 0,
@@ -111,5 +112,7 @@ bool blob_repo_register(const char *database, const char *id, int byte_len,
                         blob_repo_callback_fn callback, void *user_data);
 bool blob_repo_get(const char *database, const char *id,
                    blob_repo_callback_fn callback, void *user_data);
+bool blob_repo_list(const char *database, blob_repo_callback_fn callback,
+                    void *user_data);
 
 #endif /* HYDROGEN_BLOB_REPO_H */

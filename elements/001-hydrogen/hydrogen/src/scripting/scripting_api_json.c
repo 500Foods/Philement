@@ -18,6 +18,7 @@
 // Local includes
 #include "scripting_api.h"
 #include "scripting_api_internal.h"
+#include "scripting_api_blob.h"
 
 // Forward declarations for the recursive JSON-to-Lua helpers.
 void push_json_value_as_lua(lua_State* L, json_t* val);
@@ -321,6 +322,7 @@ void H_lua_inject_job_params(lua_State* L, const char* params_json) {
     if (!params_json || params_json[0] == '\0') {
         lua_newtable(L);
         lua_setglobal(L, "params");
+        H_lua_blob_snapshot_database(L, NULL);
         return;
     }
     json_error_t err;
@@ -331,6 +333,7 @@ void H_lua_inject_job_params(lua_State* L, const char* params_json) {
                  LOG_LEVEL_ALERT, 1, err.text);
         lua_newtable(L);
         lua_setglobal(L, "params");
+        H_lua_blob_snapshot_database(L, NULL);
         return;
     }
     if (!json_is_object(root) && !json_is_array(root)) {
@@ -340,9 +343,11 @@ void H_lua_inject_job_params(lua_State* L, const char* params_json) {
         json_decref(root);
         lua_newtable(L);
         lua_setglobal(L, "params");
+        H_lua_blob_snapshot_database(L, NULL);
         return;
     }
     push_json_value_as_lua(L, root);
+    H_lua_blob_snapshot_database(L, root);
     json_decref(root);
     lua_setglobal(L, "params");
 }

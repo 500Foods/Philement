@@ -1,7 +1,7 @@
 /*
  * Blob REST.
  *
- * Probe, put, get, and info. The HMAC token is checked here.
+ * Probe, put, get, info, and reconcile. The HMAC token is checked here.
  * The core does not sign it. Unity calls the helpers without a socket.
  */
 
@@ -25,7 +25,8 @@ typedef enum BlobApiKind {
     BLOB_API_NONE = 0,
     BLOB_API_PROBE,
     BLOB_API_OBJECT,
-    BLOB_API_INFO
+    BLOB_API_INFO,
+    BLOB_API_RECONCILE
 } BlobApiKind;
 
 typedef struct BlobApiRoute {
@@ -74,6 +75,7 @@ bool blob_api_canonical(const char *store, const char *id, int byte_len,
                         time_t expires_at, char *out, size_t out_len);
 bool blob_api_parse(const char *path, BlobApiRoute *out);
 bool blob_api_is_probe_path(const char *path);
+bool blob_api_object_put_url(const char *url, const char *prefix);
 bool blob_api_method_ok(BlobApiKind kind, const char *method);
 bool blob_api_find_store(const BlobsConfig *blobs, const char *name, size_t *index);
 bool blob_api_whole_token(const char *list, const char *token);
@@ -99,6 +101,8 @@ void blob_api_do_get(const BlobStoreConfig *store, size_t index, const BlobApiCa
                      const char *id, bool info, BlobApiResponse *out);
 void blob_api_do_put(const BlobStoreConfig *store, size_t index, const BlobApiCall *call,
                      const char *id, time_t now, BlobApiResponse *out);
+void blob_api_do_reconcile(const BlobStoreConfig *store, size_t index,
+                           const BlobApiCall *call, BlobApiResponse *out);
 enum MHD_Result blob_api_queue(struct MHD_Connection *connection, BlobApiResponse *response);
 enum MHD_Result blob_api_finish(struct MHD_Connection *connection, BlobApiResponse *response);
 bool blob_api_immediate(BlobApiKind kind, const char *method);

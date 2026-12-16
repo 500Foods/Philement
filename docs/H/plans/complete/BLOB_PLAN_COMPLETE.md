@@ -24,15 +24,14 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 
 ## Resume
 
-**Pause point (2026-12-14):** Phases 0–6 are complete. The owner applied `acuranzo_1528.lua` through `acuranzo_1531.lua`. Next is Phase 7 (Lua `H.blob`).
+**Pause point (2026-12-15):** Phases 0–9 are complete. This file is the archive at [`/docs/H/plans/complete/BLOB_PLAN_COMPLETE.md`](/docs/H/plans/complete/BLOB_PLAN_COMPLETE.md). The owner applied `acuranzo_1528.lua` through `acuranzo_1531.lua`. QueryRef 183 is called. There is no next phase.
 
 ### Resume here next session
 
-1. Start Phase 7. Do not apply a migration. The owner already applied 1528–1531. `acuranzo_1532.lua` is Mcp.Server. The next free Acuranzo file is 1533. The next caller-facing QueryRef is 184.
-2. `load_blobs_config` stays free of `stat` and `mkdir`. Do not baseline the blob names in `build/deadcode/dead_functions.txt`. The dead-code list is 354.
-3. Test 74 is [`tests/test_74_blob.sh`](/elements/001-hydrogen/hydrogen/tests/test_74_blob.sh) on WebServer port 15750. `find_hydrogen_binary` prefers `hydrogen_coverage`. After a C edit, rebuild that binary (`cmake --build build --target coverage` from `HYDROGEN_ROOT`) before re-running Test 74.
-4. `WriteRoles` matches whole tokens in the JWT `roles` claim. Do not call QueryRef 127.
-5. Read the Phase 6 Handoff before editing. `scripts.options` does not parse `blob` yet, and `H_lua_install_api` must not gain a `blob` placeholder. Confirm which database name Lua passes into `blob_put` before writing that call. [`lua_api.md`](/docs/H/core/subsystems/scripting/lua_api.md) waits for Phase 9.
+1. Do not reopen this plan. Operator page: [`blob_operator.md`](/docs/H/api/blob/blob_operator.md). API page: [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md). `H.blob` is in [`lua_api.md`](/docs/H/core/subsystems/scripting/lua_api.md).
+2. Do not apply a migration. `acuranzo_1532.lua` is Mcp.Server. The next free Acuranzo file is 1533. The next caller-facing QueryRef is 184.
+3. `load_blobs_config` stays free of `stat` and `mkdir`. Do not baseline blob names. The dead-code list is 353.
+4. Test 74 stays version 1.0.2 on WebServer port 15750. Dump label **X** is config-only. There is no launch row.
 
 ## Priority
 
@@ -40,7 +39,7 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 | --- | --- |
 | **Band** | P2. Auth Finale stays first. |
 | **Effort** | L. Config, crypto, one Helium packet, REST, Lua, one blackbox. |
-| **Done** | Phases 0–6 of 0–9. The owner applied 1528–1531. Next is Phase 7. |
+| **Done** | Phases 0–9 of 0–9. Closed 2026-12-15. The owner applied 1528–1531. QueryRef 183 is called. |
 
 ## Phase index
 
@@ -53,9 +52,9 @@ Follow [`/docs/PLANNING.md`](/docs/PLANNING.md).
 | 4 | Store core | Complete | `mku`, `mkp` |
 | 5 | REST | Complete | `mku`, `mkp` |
 | 6 | Blackbox Test 74 | Complete | Test 74, `mks` |
-| 7 | Lua `H.blob` | Not started | `mku`, `mkp` |
-| 8 | Reconcile report | Not started | `mku`, Test 74 extended |
-| 9 | Docs and indexes | Not started | `mkl` |
+| 7 | Lua `H.blob` | Complete | `mku`, `mkp` |
+| 8 | Reconcile report | Complete | `mku`, Test 74, `mkp` |
+| 9 | Docs and indexes | Complete | `mkl` |
 
 ## Locks
 
@@ -200,6 +199,8 @@ One direction, one database: for each registry row, the file is present, the len
 ### Lua
 
 `H.blob` is filled in only when `scripts.options` contains `{ "blob": { "stores": ["mail"] } }` for that script. The functions take a store name and call the C core. They stat before writing, at any size. They do not use the HTTP token. A string larger than the store's `MaxBytes` fails that call.
+
+The database name is the JWT `database` claim, the same string REST copies into `blob_put`, `blob_probe`, and `blob_get` after the token check. A script does not pass a database argument. Conduit injects that claim as `params._hydrogen.database` before the chunk runs, and MCP copies the parent `_hydrogen` object into the child. `H.blob` reads that host-injected value. A script assignment to the live `params` table does not retarget the registry. `Scripting.DefaultDatabase` is the database that holds the script row. A missing claim fails the call.
 
 ### Out of scope
 
@@ -610,7 +611,7 @@ Phase 7 notes, checked against the tree on 2026-12-14:
 - [`H_lua_install_api`](/elements/001-hydrogen/hydrogen/src/scripting/lua_context.c) installs every host table on every state. Its placeholder list has no `blob` name. Adding one would create an empty `H.blob` for every script. Work item 7.1 leaves the table unset when the options list no store. A call that names a store outside that list is the denied-store case, and the table is still present when some other store is listed.
 - [`blob_api_find_store`](/elements/001-hydrogen/hydrogen/src/api/blob/blob_api.h) resolves the name. The three core calls run [`blob_require_open`](/elements/001-hydrogen/hydrogen/src/blob/blob.h). A down store returns `BLOB_STATUS_DOWN`. An opted-in probe passes `writer` true, so a hit inserts the row. The HTTP path with an empty role list is the caller that passes writer false.
 - [`blob_commit`](/elements/001-hydrogen/hydrogen/src/blob/blob_store.c) already `lstat`s the object. A matching file comes back `BLOB_PUBLISH_PRESENT`, and `blob_put` still registers the row. Lua keeps that path. It does not add a second writer.
-- [`H_lua_job_context`](/elements/001-hydrogen/hydrogen/src/scripting/lua_context.h) has no database field. Script rows load through [`orchestrator_resolve_database`](/elements/001-hydrogen/hydrogen/src/scripting/orchestrator.c): `Scripting.DefaultDatabase`, or the only configured connection. A Conduit invoke also stores the JWT `database` claim on `params._hydrogen.database` in [`conduit_script_claims_to_hydrogen`](/elements/001-hydrogen/hydrogen/src/api/conduit/script/script.c). Confirm which of those names `blob_put` receives before editing. An empty database is `BLOB_STATUS_ERROR`.
+- The owner locked the database on 2026-12-14. [`blob_http.c`](/elements/001-hydrogen/hydrogen/src/api/blob/blob_http.c) copies `jwt.claims->database` into the core after `extract_and_validate_jwt`. Lua passes that same claim. [`conduit_script_claims_to_hydrogen`](/elements/001-hydrogen/hydrogen/src/api/conduit/script/script.c) stores it on `params._hydrogen.database` before the chunk runs. MCP copies the parent `_hydrogen` object into the child. `H.blob` reads the host-injected value and takes no database argument. A later write to the live `params` table does not retarget the row. [`orchestrator_resolve_database`](/elements/001-hydrogen/hydrogen/src/scripting/orchestrator.c) still names only the database that holds the script row. A job with no claim fails the call. `blob_put` already treats an empty database as `BLOB_STATUS_ERROR`. [`H_lua_job_context`](/elements/001-hydrogen/hydrogen/src/scripting/lua_context.h) has no database field, so the claim has to be snapshotted from the injected JSON.
 - The Lua result uses the REST fields: `id`, `byte_len`, `content_type`, `created`. Info adds `created_at`. Get returns the plaintext. Call `blob_result_free` after the Lua string owns its copy. The default `MaxBytes` is 25 MiB, so the Lua string and the C buffer sit in the job together. The script memory ceiling can stop the job before the store ceiling does.
 - A new file under `src/scripting/` needs a header prototype and `mkt`, then `mkp`. No `static` function. The Unity file is `<source>_test_<function>.c`, with a unique basename, under the 1,000-line cap. The coverage fence is the combined gate in [`/docs/H/CURIOSITIES.md`](/docs/H/CURIOSITIES.md). A scripting test that does not match the llm or mail-notify path branches gets the default Unity mocks. Do not `#define` a macro that branch already passes. The core fixture in `blob_core_test_support.h` is the pattern for a temp root and a 32-byte key.
 - The dead-code list is 354. A function that `H_lua_install_api` calls is live. Leave an uncalled name off `tests/.deadcode-baseline.txt`.
@@ -628,9 +629,9 @@ Phase 6 Status is complete and Test 74 is green.
 
 ### Work items
 
-- [ ] 7.1 Register `H.blob.probe`, `H.blob.put`, `H.blob.get`, and `H.blob.info` when `scripts.options` lists the store. Leave the table unset otherwise.
-- [ ] 7.2 Put hashes, stats, and publishes through the Phase 4 core. No HTTP token. A string over `MaxBytes` returns an error. The database is the script's current database.
-- [ ] 7.3 Unity: allowed store, denied store, duplicate put, get of the plaintext. `mkp`. Coverage fence for the new scripting file.
+- [x] 7.1 Register `H.blob.probe`, `H.blob.put`, `H.blob.get`, and `H.blob.info` when `scripts.options` lists the store. Leave the table unset otherwise.
+- [x] 7.2 Put hashes, stats, and publishes through the Phase 4 core. No HTTP token. A string over `MaxBytes` returns an error. The database is the JWT `database` claim, the same string REST passes to the core. The script does not pass a database argument. A missing claim fails the call.
+- [x] 7.3 Unity: allowed store, denied store, duplicate put, get of the plaintext. `mkp`. Coverage fence for the new scripting file.
 
 ### Done means
 
@@ -642,11 +643,52 @@ Named `mku` binary green and `zsh -ic 'mkp'`.
 
 ### Status
 
-Not started.
+**Complete** (2026-12-15). `zsh -ic 'mku scripting_api_blob_test_put'`: 20 tests, 0 failures. `zsh -ic 'mku lua_context_test_script_options'`: 9 tests, 0 failures. `zsh -ic 'mkp'` (Test 91): 2,309 files, 2 pass, 0 fail, 7.238s, started 2026-12-15 00:15:43. No new file number, QueryRef, or lookup id. QueryRef 183 stays unused.
+
+The first `mkt` failed one Unity file on a missing prototype for `H_lua_inject_job_params`. The test includes [`scripting_api.h`](/elements/001-hydrogen/hydrogen/src/scripting/scripting_api.h). `mkq` then exited 0 in 2m 59s. The dead-code list fell from 354 to 353. No blob name is on that list. Unity gcov of `scripting_api_blob.c` is 95.62% of 297 lines. The blackbox `.gcov` for this file does not exist. For a file the blackbox has never hit, that Unity figure is the combined coverage, and it clears the fence in [`/docs/H/CURIOSITIES.md`](/docs/H/CURIOSITIES.md) (100 or more instrumented lines, more than 75 percent). `extras/add_coverage.sh` still exits 1 until the blackbox file exists.
+
+### Accomplished
+
+- [`scripting_api_blob.c`](/elements/001-hydrogen/hydrogen/src/scripting/scripting_api_blob.c) and [`scripting_api_blob.h`](/elements/001-hydrogen/hydrogen/src/scripting/scripting_api_blob.h). `H.blob.probe`, `put`, `get`, and `info` are installed only when `blob_count` is at least 1. The placeholder list in `H_lua_install_api` has no `blob` name. An empty list leaves `H.blob` unset.
+- [`H_LuaScriptOptions`](/elements/001-hydrogen/hydrogen/src/scripting/lua_context.h) holds `blob_count` and `blob_stores`. [`H_lua_parse_script_options`](/elements/001-hydrogen/hydrogen/src/scripting/lua_context.c) walks `blob.stores`, skips a non-string, a name that fails `blobs_store_name_ok`, a duplicate, and a name that does not fit, and stops at 8. [`H_lua_create_context_ex`](/elements/001-hydrogen/hydrogen/src/scripting/lua_context.c) calls `H_lua_install_blob` when the count is positive. `H_lua_create_context()` still passes NULL, so mail relay and the orchestrator do not install the table.
+- The database claim is snapshotted in [`H_lua_inject_job_params`](/elements/001-hydrogen/hydrogen/src/scripting/scripting_api_json.c) into a registry light-userdata key before `params` is published. A later write to `params._hydrogen.database` does not change the row. A missing, empty, or non-string claim returns "database claim missing". A claim of 256 characters or more returns "error" and is not truncated. There is no fallback to `Scripting.DefaultDatabase`.
+- Put calls `blob_put` with `expected_id` NULL. Probe calls `blob_probe` with `writer` true. Get and info call `blob_get`. Success for put and probe is `id`, `byte_len`, `content_type`, and `created`. Info is `id`, `byte_len`, `content_type`, and `created_at`, and it does not include `created`. Get returns the plaintext bytes and then the content type. `blob_result_free` runs after the Lua string owns its copy. Errors are nil plus a string. A store outside the script's list is "store denied" before config lookup. An allowed name that is not configured is "not found". A body over `MaxBytes` is "too large". `ProbeMinBytes` is not consulted.
+- MCP loads options with the source. [`H_lua_mcp_call`](/elements/001-hydrogen/hydrogen/src/scripting/scripting_api_mcp.c) creates the child with `H_lua_create_context_ex`. The async path stores the options on the scoreboard. The fetch hook still returns source only and leaves options NULL.
+- Unity [`scripting_api_blob_test_put.c`](/elements/001-hydrogen/hydrogen/tests/unity/src/scripting/scripting_api_blob_test_put.c) (20 tests): an allowed put uses the claim, a second put is `created` false and one file, get returns the plaintext, and a denied store makes no seam call. [`lua_context_test_script_options.c`](/elements/001-hydrogen/hydrogen/tests/unity/src/scripting/lua_context_test_script_options.c) covers the parser and the unset table.
+- Commands that passed: `zsh -ic 'mkq'` (2m 59s, dead-code list 353), `zsh -ic 'mku scripting_api_blob_test_put'` (20/0, run again after the missing-claim case gained a JSON `true`), `zsh -ic 'mku lua_context_test_script_options'` (9/0), `zsh -ic 'mkp'` (2,309 files, 2/2, 7.238s).
 
 ### Lessons learned
 
-(filled when the phase is worked)
+- Do not add `blob` to the `H_lua_install_api` placeholder list. That list creates an empty table on every state. Install from `H_lua_create_context_ex` only when `blob_count` is greater than 0.
+- `H_lua_job_context` has no database field. The claim is copied from the injected JSON into the Lua registry inside `H_lua_inject_job_params`, which is the one function both the worker and the MCP child use. Reading the live `params` table would let the script retarget the row.
+- `json_loads` is called with flags 0. Jansson then rejects a primitive root (`true`, a number, a string) as a parse error before the "root must be object or array" arm. That arm, and the snapshot call inside it, stay unexecuted. The empty and parse-fail arms already snapshot NULL. Do not pass `JSON_DECODE_ANY` to reach the arm. That would change params injection for every script.
+- A store name longer than `BLOBS_NAME_MAX` cannot be on the allow-list. The call returns "store denied" before `blob_api_find_store`. An id longer than `BLOB_ID_TEXT_LEN` is "error".
+- `byte_len` is checked after the allow-list, so a denied store still says "store denied", and before `blob_probe`, so a value above `INT_MAX` is not cast. Size against `MaxBytes` is left to the core.
+- The Unity test does not include `blob_core_test_support.h`. Its static helpers have to be called from the file that includes them. The blob test keeps a small seam of its own. It also does not call `malloc`, `open`, `read`, `write`, or `close`. The test translation unit sees `USE_MOCK_SYSTEM` through `hydrogen.h`, and the project objects do not.
+- The first `mkt` failed because the test called `H_lua_inject_job_params` without a visible prototype. The declaration is in `scripting_api.h`.
+- Registry keys are `static const char` with no parameter list. The static-function gate matches `static` followed by `(`. File-scope state of that shape stays legal.
+- `mkt` wipes `.gcda`. A Unity percentage read after that, for a file the new tests did not relink, is not the combined number. The options lines in `scripting_api_mcp.c` look uncovered in this sitting because the MCP tests use the fetch hook and were not re-run. The new file's 95.62% is the number that matters for this fence.
+- Two stores can share one root and one 32-byte key. `blob_stores_open` on the second decrypts the unlock file the first created. The Unity fixture uses `MaxBytes` of 1 MiB and `ProbeMinBytes` of 1. The product default stays 1048576.
+
+### Handoff
+
+- Phase 8 is the reconcile report. Start it in a new conversation. QueryRef 183 is already List in `acuranzo_1531.lua`. The core does not call it yet. Do not add a migration. `acuranzo_1532.lua` is Mcp.Server. The next free Acuranzo file is 1533. The next caller-facing QueryRef is 184.
+- Do not apply a migration. The owner applied 1528–1531. The agent does not run SchemaTool or SchemaHelper.
+- `load_blobs_config` still does not `stat` or `mkdir`. Do not baseline blob names. The dead-code list is 353.
+- Test 74 stays [`tests/test_74_blob.sh`](/elements/001-hydrogen/hydrogen/tests/test_74_blob.sh) version 1.0.1 on WebServer port 15750. Group 7 runs in parallel. Test 73 holds WebServer 15730–15738 and MCP 15740–15748. `find_hydrogen_binary` prefers `hydrogen_coverage`. After a C edit, rebuild `cmake --build build --target coverage` from `HYDROGEN_ROOT` before Test 74. `jq` `//` treats JSON false as empty. The script uses `.created | tostring`.
+- `AdminRoles` is the reconcile gate. Empty `AdminRoles` is 403. The report lists failing rows only. No delete and no directory walk. `WriteRoles` stays on the REST write path and is not read by `H.blob`.
+- [`lua_api.md`](/docs/H/core/subsystems/scripting/lua_api.md), SITEMAP, and STRUCTURE wait for Phase 9.
+- `H.blob` is present only when `scripts.options` lists at least one store, `{ "blob": { "stores": ["mail"] } }`. The database is the snapshotted JWT claim. A missing claim fails the call. Probe passes `writer` true. There is no HTTP `Blob-Token`.
+
+Phase 8 notes, checked against the tree on 2026-12-15:
+
+- [`blob_repo.h`](/elements/001-hydrogen/hydrogen/src/blob/blob_repo.h) defines `BLOB_QREF_REGISTER` 181 and `BLOB_QREF_GET` 182. There is no list constant. The header comment says QueryRef 183 is not called. [`acuranzo_1531.lua`](/elements/002-helium/acuranzo/migrations/acuranzo_1531.lua) is already applied. Its SQL is `SELECT id, byte_len FROM blobs ORDER BY id`, with no parameters and no store name. `query_type_a28` is `TYPE_INTERNAL_SQL`. Do not add a migration. Add the constant beside 181 and 182, and follow `blob_repo_get`.
+- [`blob_api_parse`](/elements/001-hydrogen/hydrogen/src/api/blob/blob_token.c) accepts `blob/{store}/probe`, `blob/{store}/{64 hex}`, and `blob/{store}/{64 hex}/info`. `blob/mail/reconcile` fails the parse, so the handler answers 404. The new kind sits beside `BLOB_API_PROBE`. It is POST, and [`blob_api_immediate`](/elements/001-hydrogen/hydrogen/src/api/blob/blob_http.c) must treat it as immediate so it does not enter the PUT upload buffer. [`blob_api_method_ok`](/elements/001-hydrogen/hydrogen/src/api/blob/blob_token.c) returns false for a kind it does not know.
+- `AdminRoles` is loaded, dumped, and blanked to NULL when the string is empty. Nothing reads it. [`blob_api_role_listed`](/elements/001-hydrogen/hydrogen/src/api/blob/blob_token.c) is the matcher `WriteRoles` already uses: a NULL or empty list is false, JWT roles are comma-separated whole tokens, and a token longer than 63 characters does not match. Reuse it. Do not call QueryRef 127. Test 74 sets `WriteRoles` to `"1"` and does not set `AdminRoles`. The mailadmin JWT carries role `"1"`.
+- Do not call `blob_probe`, `blob_get`, or `blob_load_plain` for the check. `blob_probe` moves a bad tag or a non-regular file into `quarantine/` and then reports not found. `blob_load_plain` returns `BLOB_STATUS_ERROR` for a missing file, a short file, and a bad tag, and it does not say which. Reconcile `lstat`s, compares the size with `byte_len + BLOB_OVERHEAD` (36), and calls `blob_decrypt` only when the length matches. It does not rename, unlink, or write. The list is this database's rows. The file check uses the named store's root. Mail and share share one root in Test 74, so the same rows are visible from either store. The report does not walk `sha256/` and does not list a file that has no row.
+- The plan does not name the JSON keys or the success status. The other blob JSON successes are HTTP 200. Confirm the body before editing. The SQL returns only `id` and `byte_len`, and the three Unity cases have to be distinguishable. A healthy row is absent. An empty list is a successful report. The owner agreed the body later the same day, before the edit. The Phase 8 close records it. This sentence stays as the pre-edit reading.
+- Test 74 is version 1.0.1, 21 subtests, WebServer port 15750. The tamper subtest flips the last byte of the PNG ciphertext and needs that file on disk. Put the new subtest after that one and before `blob_stop_current "writer"`: unlink the PNG, POST reconcile, and assert that id is reported and the 3MF id is absent. Unlink does not need `chmod`. The file mode is 0440, and the tamper helper already ran `chmod u+w` because it writes the file. The empty-`WriteRoles` check compares the file count with itself, so a count of 1 is fine. Do not start a third Hydrogen process for the 403. Unity covers empty `AdminRoles`. Bump `TEST_VERSION` and the version sentence in [`/docs/H/tests/test_74_blob.md`](/docs/H/tests/test_74_blob.md). `find_hydrogen_binary` prefers `hydrogen_coverage`. Rebuild `cmake --build build --target coverage` from `HYDROGEN_ROOT` after the C edit. `jq` for the body. One `print_result` per `print_subtest`.
+- A new `.c` under `src/` needs `mkt`, then `mkp`. An edit to a file CMake already knows can use `mkq`. The dead-code list is 353. Do not baseline new names. The coverage fence is in [`/docs/H/CURIOSITIES.md`](/docs/H/CURIOSITIES.md). [`lua_api.md`](/docs/H/core/subsystems/scripting/lua_api.md), SITEMAP, and STRUCTURE wait for Phase 9. Phase 8 does not add `H.blob.reconcile`.
 
 ## Phase 8 — Reconcile report
 
@@ -660,11 +702,11 @@ Phase 7 Status is complete.
 
 ### Work items
 
-- [ ] 8.1 Repository call for QueryRef 183. Compare each row to the file. Verify the tag when the length matches.
-- [ ] 8.2 `POST /api/blob/{store}/reconcile` requires `AdminRoles`. Empty `AdminRoles` is 403. The body of the response is the failing rows only. No delete, no directory walk.
-- [ ] 8.3 Unity: missing file, wrong length, bad tag, healthy row omitted.
-- [ ] 8.4 Extend Test 74 with one reconcile subtest: delete a ciphertext after put, reconcile reports that id, the other id is absent from the report.
-- [ ] 8.5 `mks` if the script changed, `mkp` if C changed. Re-run Test 74.
+- [x] 8.1 Repository call for QueryRef 183. Compare each row to the file. Verify the tag when the length matches.
+- [x] 8.2 `POST /api/blob/{store}/reconcile` requires `AdminRoles`. Empty `AdminRoles` is 403. The body of the response is the failing rows only. No delete, no directory walk.
+- [x] 8.3 Unity: missing file, wrong length, bad tag, healthy row omitted.
+- [x] 8.4 Extend Test 74 with one reconcile subtest: delete a ciphertext after put, reconcile reports that id, the other id is absent from the report.
+- [x] 8.5 `mks` if the script changed, `mkp` if C changed. Re-run Test 74.
 
 ### Done means
 
@@ -676,11 +718,52 @@ Named `mku` green, Test 74 green, `zsh -ic 'mkp'`.
 
 ### Status
 
-Not started.
+**Complete** (2026-12-15). No new file number, QueryRef, or lookup id. QueryRef 183 was already List in `acuranzo_1531.lua`. `blob_repo_list` calls it. The payload was not regenerated.
+
+The owner agreed the body before the edit: HTTP 200, a JSON array of the failing rows, each object `id`, `byte_len`, and `problem`. `problem` is `missing`, `wrong length`, or `bad tag`. A clean store is `[]`. The plan text had left the keys unpinned. That earlier note stays in the Phase 7 Handoff.
+
+Variances. The Test 74 subtest runs after the tamper subtest and before `blob_stop_current "writer"`. It unlinks the PNG. The 3MF id is absent. Empty `AdminRoles` is covered by Unity. Test 74 does not start a third process. The empty-`WriteRoles` server keeps `AdminRoles` `"1"`.
+
+`zsh -ic 'mku blob_core_test_reconcile'`: 9 tests, 0 failures. `zsh -ic 'mku blob_http_test_reconcile'`: 5 tests, 0 failures. `zsh -ic 'mku blob_token_test_accept'`: 6 tests, 0 failures. `zsh -ic 'mkp'` (Test 91): 2,311 files, 2 pass, 0 fail, 10.624s, started 2026-12-15 00:53:25. `zsh -ic 'mks'` (Test 92): 223 scripts, 3 pass, 0 fail, 35.016s. Test 74 version 1.0.2: 22 tests, 22 pass, 0 fail, 3.587s, started 2026-12-15 00:54:58, on `hydrogen_coverage`.
+
+The first `mkt` failed two warnings in `blob_http_test_reconcile.c` (`-Wdiscarded-qualifiers` on `AdminRoles = ""`, `-Wpointer-sign` on `blob_plaintext_id`). Configure had finished. `mkq` then exited 0 in 3m 4s. The dead-code list stayed 353 of 3455. No blob name is on that list.
+
+Combined gcov after the existing blob Unity binaries were re-run and Test 74 had written its blackbox `.gcda`: `blob_core.c` 92.93% of 580, `blob_repo.c` 90.73% of 259, `blob_http.c` 83.74% of 486, `blob_token.c` 92.44% of 225. Each file is over the 75 percent fence in [`/docs/H/CURIOSITIES.md`](/docs/H/CURIOSITIES.md). This is the blob Unity set plus Test 74. It is not a full-suite number.
+
+### Accomplished
+
+- [`blob_repo.h`](/elements/001-hydrogen/hydrogen/src/blob/blob_repo.h) defines `BLOB_QREF_LIST` 183 beside 181 and 182. [`blob_repo_list`](/elements/001-hydrogen/hydrogen/src/blob/blob_repo.c) submits that QueryRef with an empty parameter object. NULL, an empty database, or a NULL callback returns false and does not call the executor.
+- [`blob_reconcile`](/elements/001-hydrogen/hydrogen/src/blob/blob_core.c) lists this database's rows, `lstat`s each file, and calls `blob_decrypt` only when the size is `byte_len + 36`. A missing file is `missing`. A regular file of the wrong size is `wrong length` and is not read. A matching length whose tag fails is `bad tag`. A healthy row is omitted. The call does not rename, unlink, quarantine, or write. A non-regular file, an `lstat` errno other than `ENOENT`, or a read that fails after the length matched fails the whole call with `BLOB_STATUS_ERROR`. A bad id or a `byte_len` outside 1..`BLOBS_MAX_BYTES_CEILING` fails the call before any file IO.
+- [`blob_api_do_reconcile`](/elements/001-hydrogen/hydrogen/src/api/blob/blob_http.c) checks `AdminRoles` with `blob_api_role_listed` before the core. Empty or unmatched roles are 403 `"forbidden"` and make no repository call. A listed role on a down store is 503 `"unavailable"`. Success is HTTP 200 and the JSON array. [`blob_api_parse`](/elements/001-hydrogen/hydrogen/src/api/blob/blob_token.c) accepts `blob/{store}/reconcile` as POST and as an immediate request. `blob_api_is_probe_path` stays probe-only, so reconcile has no buffered body. `api_service.c` was not edited.
+- Unity [`blob_core_test_reconcile.c`](/elements/001-hydrogen/hydrogen/tests/unity/src/blob/blob_core_test_reconcile.c) (9 tests) and [`blob_http_test_reconcile.c`](/elements/001-hydrogen/hydrogen/tests/unity/src/api/blob/blob_http_test_reconcile.c) (5 tests). The four-row core test keeps report order, leaves the three ciphertext files at their original sizes, and finds `quarantine/` empty. The HTTP test covers 403, 405, 404, 503, an empty array, and one `missing` object with the healthy id absent.
+- [`hydrogen_test_74_sqlite.json`](/elements/001-hydrogen/hydrogen/tests/configs/hydrogen_test_74_sqlite.json) sets `AdminRoles` to `"1"` on `mail` and `share`. [`test_74_blob.sh`](/elements/001-hydrogen/hydrogen/tests/test_74_blob.sh) is version 1.0.2. The new subtest deletes the PNG ciphertext and requires one report object for that id. [`test_74_blob.md`](/docs/H/tests/test_74_blob.md) records the same case.
+- Commands that passed: `zsh -ic 'mkq'` (3m 4s, dead-code list 353), the three `mku` runs above, `zsh -ic 'mkp'` (2,311 files, 2/2, 10.624s), `cmake --build build --target coverage`, Test 74 (22/22, 3.587s), `zsh -ic 'mks'` (223 scripts, 3/3, 35.016s). After `mkt` had wiped `.gcda`, `mku blob_core_test_put` (28/0), `mku blob_core_test_repo` (13/0), and `mku blob_http_test_serve` (34/0) were re-run so the combined percentages above include the older blob tests.
 
 ### Lessons learned
 
-(filled when the phase is worked)
+- Store open creates `quarantine/` in `blob_ensure_store_dirs`. "Nothing was moved" means that directory is empty. A check for a missing directory fails on a healthy store.
+- Do not call `blob_probe` or `blob_load_plain`. Probe quarantines a bad tag. `blob_load_plain` returns one error for a missing file, a short file, and a bad tag.
+- A non-regular path and an unexpected `lstat` errno fail the call. They are not a fourth `problem` string, and the file is left in place. `chmod 000` on the ciphertext makes `lstat` succeed and `open` fail. That is `BLOB_STATUS_ERROR`, and the row is not reported as `bad tag`.
+- The role check runs before `blob_reconcile`. A 403 does not touch QueryRef 183. A down store with a listed role is 503.
+- `json_array_append_new` decrefs the value when the append fails. The HTTP builder decrefs the object on a `json_object_set_new` failure and does not decref it again when the append fails.
+- The test translation unit sees `USE_MOCK_SYSTEM` through `hydrogen.h`. Do not call `malloc`, `open`, `read`, `write`, or `close` from the test `.c`. `AdminRoles` is `char *`, so a string literal needs a `static char` buffer. `blob_plaintext_id` and `blob_encrypt` take `const unsigned char *`.
+- `mkt` wipes `.gcda`. A percentage read from only the new tests, after that wipe, is not the fence. The first read was 70.27%, 57.47%, and 71.19%. Re-running the existing blob Unity binaries plus Test 74 is what cleared 75 percent. The lines that stay `#####` are allocation failures: a NULL accumulator, a NULL query result, `realloc` failure, `blob_copy_text` failure, a failed object path, a failed plaintext allocation, and the JSON builder's NULL returns. Do not add malloc-fault tests for them.
+- The dead-code count stayed 353 while the denominator grew from 3450 to 3455. `blob_repo_list`, `blob_reconcile`, `blob_reconcile_take_list`, `blob_reconcile_free`, and `blob_api_do_reconcile` are called from the binary. Do not baseline them.
+- `BlobReconcileAccum` is a file-scope typedef. `blob_reconcile_take_list` is non-static because the repository callback cannot be `static`. The new tests do not include `blob_core_test_support.h`.
+
+### Handoff
+
+- Phase 9 is docs and indexes. Start it in a new conversation. Do not change C, Lua, Helium, or Test 74. Do not apply a migration. Do not add `H.blob.reconcile`.
+- The owner applied 1528–1531. `acuranzo_1532.lua` is Mcp.Server. The next free Acuranzo file is 1533. The next caller-facing QueryRef is 184. QueryRef 183 is called.
+- `load_blobs_config` still does not `stat` or `mkdir`. The dead-code list is 353. Do not baseline blob names.
+- Test 74 is version 1.0.2, 22 pass, 0 fail, 3.587s, WebServer port 15750. Group 7 runs in parallel. Test 73 holds WebServer 15730–15738 and MCP 15740–15748.
+- Reconcile request: `POST /api/blob/{store}/reconcile`, JWT, no body. `AdminRoles` matches whole tokens in the `roles` claim, the same matcher as `WriteRoles`. Empty `AdminRoles` is 403 `"forbidden"`. Success is HTTP 200 and a JSON array. Each object is `id`, `byte_len`, `problem`. `problem` is exactly `missing`, `wrong length`, or `bad tag`. A clean store is `[]`. The call does not delete and does not walk `sha256/`.
+- `H.blob` is `probe`, `put`, `get`, and `info`, installed only when `scripts.options` is `{ "blob": { "stores": ["mail"] } }` and `blob_count` is at least 1. The database is the snapshotted JWT `database` claim. Probe passes `writer` true. There is no HTTP `Blob-Token` and no `WriteRoles` check on that path. Info returns `created_at` and does not include `created`.
+- Operator page: the `Blobs` section, root mode 2775, file mode 0440, the 32-byte key from the environment, the unlock file `.blob-unlock` at the root, with plaintext `hydrogen-blob-unlock-v1`, and the backup split (the directory without the key). Link it from [`/docs/H/README.md`](/docs/H/README.md). The plan does not pin the filename. Neighbor pages are [`/docs/H/api/oidc/OIDC_IDP_OPERATOR.md`](/docs/H/api/oidc/OIDC_IDP_OPERATOR.md) and [`/docs/H/core/configuration.md`](/docs/H/core/configuration.md).
+- API page: probe, put, get, info, and reconcile. Neighbor is [`/docs/H/api/nats/nats_endpoints.md`](/docs/H/api/nats/nats_endpoints.md). Absolute links only.
+- Point [`lua_api.md`](/docs/H/core/subsystems/scripting/lua_api.md) at `H.blob`. Add dump label **X** (`Blobs`) to the configuration list in [`/docs/H/INSTRUCTIONS.md`](/docs/H/INSTRUCTIONS.md), after V and before the W reservation. Do not add a launch row. The session copy of that file is a symlink.
+- Update [`/docs/H/SITEMAP.md`](/docs/H/SITEMAP.md) and [`/docs/H/STRUCTURE.md`](/docs/H/STRUCTURE.md) when a path is added. The blob paragraph in [`/docs/H/plans/README.md`](/docs/H/plans/README.md) still says the next phase is Phase 6. Correct that sentence in Phase 9. Leave the plan in this folder until Phase 9 closes.
+- The exit gate is `zsh -ic 'mkl'`.
 
 ## Phase 9 — Docs and indexes
 
@@ -694,11 +777,11 @@ Phase 8 Status is complete and Test 74 is green.
 
 ### Work items
 
-- [ ] 9.1 Operator page for the section, the shared group on the root, the key, the unlock file, and the backup split (directory without the key). Create the page in this phase and link it from the Hydrogen docs index.
-- [ ] 9.2 API page for probe, put, get, info, and reconcile. Absolute links only.
-- [ ] 9.3 Point [`/docs/H/core/subsystems/scripting/lua_api.md`](/docs/H/core/subsystems/scripting/lua_api.md) at `H.blob`. Add the dump label **X** to the config list in [`/docs/H/INSTRUCTIONS.md`](/docs/H/INSTRUCTIONS.md) without adding a launch row.
-- [ ] 9.4 Update [`/docs/H/SITEMAP.md`](/docs/H/SITEMAP.md), [`/docs/H/STRUCTURE.md`](/docs/H/STRUCTURE.md), and [`/docs/H/plans/README.md`](/docs/H/plans/README.md) if a path was added.
-- [ ] 9.5 `zsh -ic 'mkl'`.
+- [x] 9.1 Operator page for the section, the shared group on the root, the key, the unlock file, and the backup split (directory without the key). Create the page in this phase and link it from the Hydrogen docs index.
+- [x] 9.2 API page for probe, put, get, info, and reconcile. Absolute links only.
+- [x] 9.3 Point [`/docs/H/core/subsystems/scripting/lua_api.md`](/docs/H/core/subsystems/scripting/lua_api.md) at `H.blob`. Add the dump label **X** to the config list in [`/docs/H/INSTRUCTIONS.md`](/docs/H/INSTRUCTIONS.md) without adding a launch row.
+- [x] 9.4 Update [`/docs/H/SITEMAP.md`](/docs/H/SITEMAP.md), [`/docs/H/STRUCTURE.md`](/docs/H/STRUCTURE.md), and [`/docs/H/plans/README.md`](/docs/H/plans/README.md) if a path was added.
+- [x] 9.5 `zsh -ic 'mkl'`.
 
 ### Done means
 
@@ -710,11 +793,33 @@ The new pages resolve, and the link check reports no missing links.
 
 ### Status
 
-Not started.
+**Complete** (2026-12-15). Docs only. No C, Lua, Helium, or Test 74 change. No new file number, QueryRef, or lookup id. The plan file moved to [`/docs/H/plans/complete/BLOB_PLAN_COMPLETE.md`](/docs/H/plans/complete/BLOB_PLAN_COMPLETE.md).
+
+`zsh -ic 'mkl'` (Test 04) after that move: 367 files, 3178 links, 3178 found, exit 0.
+
+### Accomplished
+
+- [`blob_operator.md`](/docs/H/api/blob/blob_operator.md): the `Blobs` section, root mode `2775`, file mode `0440`, the 32-byte key, `.blob-unlock` with plaintext `hydrogen-blob-unlock-v1`, and the backup split (the directory without the key). Linked from [`/docs/H/README.md`](/docs/H/README.md) and from [`/docs/H/core/configuration.md`](/docs/H/core/configuration.md).
+- [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md): probe, put, get, info, and reconcile. Absolute links only. [`/docs/H/core/API_OVERVIEW.md`](/docs/H/core/API_OVERVIEW.md) lists the five routes.
+- [`lua_api.md`](/docs/H/core/subsystems/scripting/lua_api.md) documents `H.blob.probe`, `put`, `get`, and `info`. There is no `H.blob.reconcile`. [`/docs/H/INSTRUCTIONS.md`](/docs/H/INSTRUCTIONS.md) lists dump label **X** (`Blobs`) after V. The launch list is unchanged. W stays reserved.
+- [`/docs/H/SITEMAP.md`](/docs/H/SITEMAP.md) and [`/docs/H/STRUCTURE.md`](/docs/H/STRUCTURE.md) list the new pages and this archive. [`/docs/H/plans/README.md`](/docs/H/plans/README.md) and [`/docs/H/plans/complete/README.md`](/docs/H/plans/complete/README.md) list the plan under completed plans. [`test_74_blob.md`](/docs/H/tests/test_74_blob.md) points here.
 
 ### Lessons learned
 
-(filled when the phase is worked)
+- `MinFreeBytes` is checked on put. A probe does not return 507. A put whose plaintext hash does not match the path is 500 `{"error":"error"}`. 409 is the size conflict.
+- `created_at` is the registry timestamp string. The info page names the field and does not pin a clock format.
+- A new markdown file has to be linked from a page the link check already crawls. The Hydrogen docs index and SITEMAP both link the two new pages.
+- Angle brackets in a markdown paragraph are HTML. The unlock file is named `.blob-unlock` in the store root.
+- [`INSTRUCTIONS.md`](/docs/H/INSTRUCTIONS.md) is the file the session rule symlink points at. The configuration list gained **X**. The subsystem order did not.
+- The first link check, before this file moved, was 367 files and 3171/3171. The status line is the check after the move.
+
+### Handoff
+
+- The plan is finished. Do not reopen it. Do not apply a migration.
+- The owner applied 1528–1531. `acuranzo_1532.lua` is Mcp.Server. The next free Acuranzo file is 1533. The next caller-facing QueryRef is 184. QueryRef 183 is called.
+- `load_blobs_config` still does not `stat` or `mkdir`. The dead-code list is 353. Do not baseline blob names.
+- Test 74 stays version 1.0.2, 22 pass, 0 fail, WebServer port 15750.
+- Operator page: [`blob_operator.md`](/docs/H/api/blob/blob_operator.md). API page: [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md). `H.blob` is probe, put, get, and info. Reconcile stays HTTP.
 
 ## Working log
 
@@ -780,4 +885,36 @@ Not started.
 - Four failures, then a green run. A pinned `LOGINID` overrode the request login id. `is_api_request` rejected a 64-hex path through the 32-byte log helper. `handle_request` did not dispatch PUT. `jq //` treated `created: false` as empty.
 - `mkq` after each C edit exited 0 (2m 38s, then 2m 33s). The dead-code list stayed 354. `mkp` is clean on 2,306 files (9.311s, then 6.655s). Unity: `api_service_test_is_api_request` 13/0, `web_server_request_test_handle_request` 5/0. The `coverage` target was rebuilt after each C edit.
 - Test 74 version 1.0.1: 21 tests, 21 pass, 0 fail, 3.174s. `mks`: 223 scripts, 3 pass, 0 fail, 28.934s. Next is Phase 7.
-- The Phase 6 Handoff now records the Phase 7 reading: `scripts.options` ignores a `blob` key, `H_lua_install_api` has no `blob` placeholder, and the database name for `blob_put` is still a choice between `orchestrator_resolve_database` and `params._hydrogen.database`.
+- The Phase 6 Handoff now records the Phase 7 reading: `scripts.options` ignores a `blob` key, and `H_lua_install_api` has no `blob` placeholder.
+- The Phase 6 Handoff records the Phase 7 reading: `scripts.options` ignores a `blob` key, and `H_lua_install_api` has no `blob` placeholder.
+
+### 2026-12-14 — Lua database
+
+- The owner locked the database for Phase 7. `H.blob` uses the JWT `database` claim, the same string REST copies into the core from `jwt.claims->database`. The script does not pass a database argument. Conduit injects the claim as `params._hydrogen.database`. A missing claim fails the call. `Scripting.DefaultDatabase` stays the database that holds the script row.
+
+### 2026-12-15 — Phase 7
+
+- `H.blob.probe`, `put`, `get`, and `info` land in `src/scripting/scripting_api_blob.c`. The table is installed only when `scripts.options` lists a store. The `H_lua_install_api` placeholder list does not gain `blob`.
+- The database is the JWT `database` claim, snapshotted in `H_lua_inject_job_params` before the live `params` table is published. A missing claim fails. `Scripting.DefaultDatabase` is not a fallback. No migration. QueryRef 183 stays unused.
+- The first `mkt` failed on a missing prototype. `mkq` then exited 0 in 2m 59s. The dead-code list is 353, with no blob name. Unity: `scripting_api_blob_test_put` 20/0, `lua_context_test_script_options` 9/0. `mkp` is clean on 2,309 files (7.238s). Unity gcov of the new file is 95.62% of 297 lines. No blackbox `.gcov` yet.
+- A JSON primitive such as `true` is a parse error under `json_loads` flags 0, so the "root must be object or array" arm stays unexecuted. Next is Phase 8.
+
+### 2026-12-15 — Phase 8 reading
+
+- The Phase 7 Handoff now records the Phase 8 reading. QueryRef 183 is the applied list in `acuranzo_1531.lua` (`id`, `byte_len`, no parameters). `blob_repo.h` has no list constant. `blob/mail/reconcile` is not a parsed route. `AdminRoles` is loaded and unread.
+- `blob_probe` quarantines a bad tag. `blob_load_plain` returns one error for a missing file, a short file, and a bad tag. Reconcile has to `lstat` and decrypt only on a length match, and it must not move the file.
+- Test 74's tamper subtest still needs the PNG. The reconcile subtest belongs after that subtest: unlink the PNG, and the 3MF id stays out of the report. The JSON keys are not pinned. Confirm them before editing.
+
+### 2026-12-15 — Phase 8
+
+- The owner agreed the report before the edit: HTTP 200, a JSON array of `{id, byte_len, problem}`, with `problem` one of `missing`, `wrong length`, or `bad tag`. A clean store is `[]`. The Phase 7 reading had left the keys unpinned. That note stays as the pre-edit reading.
+- `blob_repo_list` calls QueryRef 183 with an empty parameter object. `blob_reconcile` stats each listed file and decrypts only when the length is `byte_len + 36`. It does not rename, unlink, or quarantine. `POST /api/blob/{store}/reconcile` checks `AdminRoles` first. Empty `AdminRoles` is 403. No migration. No `H.blob.reconcile`.
+- The first `mkt` failed on a string literal assigned to `AdminRoles` and on a pointer-sign cast in the HTTP Unity file. `mkq` then exited 0 in 3m 4s. The dead-code list stayed 353 of 3455, with no blob name. The first reconcile Unity run expected `quarantine/` to be absent. Store open creates that directory. The check is that the directory is empty. Re-run: `blob_core_test_reconcile` 9/0, `blob_http_test_reconcile` 5/0, `blob_token_test_accept` 6/0.
+- `mkp` is clean on 2,311 files (10.624s, 2026-12-15 00:53:25). `mks` is 223 scripts, 3/3, 35.016s. Test 74 version 1.0.2: 22 tests, 22 pass, 0 fail, 3.587s, started 2026-12-15 00:54:58. The subtest unlinks the PNG after tamper and requires the 3MF id to be absent. One file remains.
+- `mkt` had wiped `.gcda`. Combined coverage after the older blob Unity binaries and Test 74: `blob_core.c` 92.93% of 580, `blob_repo.c` 90.73% of 259, `blob_http.c` 83.74% of 486, `blob_token.c` 92.44% of 225. The remaining misses are allocation floors. Next is Phase 9.
+
+### 2026-12-15 — Phase 9
+
+- Operator page [`blob_operator.md`](/docs/H/api/blob/blob_operator.md) and API page [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md). `H.blob` is in [`lua_api.md`](/docs/H/core/subsystems/scripting/lua_api.md). Dump label **X** is in the configuration list. No launch row.
+- SITEMAP, STRUCTURE, the Hydrogen docs index, the configuration guide, and the API overview link the new pages. This file moved to `docs/H/plans/complete/BLOB_PLAN_COMPLETE.md`. The active plans index no longer lists it.
+- No C, Lua, Helium, or Test 74 change. No migration. `zsh -ic 'mkl'` after the move: 367 files, 3178/3178, exit 0. The plan is closed.

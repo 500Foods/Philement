@@ -409,11 +409,7 @@ bool is_api_request(const char *url) {
         return false;
     }
 
-    /*
-     * is_api_endpoint copies the service and the remainder into 32-byte
-     * log buffers and rejects a remainder of 32 characters or more.
-     * Routing cannot use that cap: /api/blob/{store}/{64 hex} is longer.
-     */
+    /* Blob ids are 64 hex. is_api_endpoint's 32-byte remainder cannot route them. */
     prefix = app_config->api.prefix;
     prefix_len = strlen(prefix);
     if (prefix_len > 0 && prefix[prefix_len - 1] == '/') {
