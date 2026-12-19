@@ -78,23 +78,15 @@ bool oidc_process_revocation_request(const char *token, const char *token_type_h
 
     log_this(SR_OIDC, "Processing revocation request", LOG_LEVEL_STATE, 0);
 
-    bool try_refresh = true;
-    bool try_access = true;
+    /* A hint selects one store. Anything else tries refresh, then access.
+     * RFC 7009: unknown tokens still succeed after client authentication. */
     if (token_type_hint && strcmp(token_type_hint, "access_token") == 0) {
-        try_refresh = false;
+        (void)oidc_revoke_try_access(ctx, token);
     } else if (token_type_hint && strcmp(token_type_hint, "refresh_token") == 0) {
-        try_access = false;
+        (void)oidc_revoke_try_refresh(ctx, token, client_id);
+    } else if (!oidc_revoke_try_refresh(ctx, token, client_id)) {
+        (void)oidc_revoke_try_access(ctx, token);
     }
 
-    if (try_refresh && oidc_revoke_try_refresh(ctx, token, client_id)) {
-        return true;
-    }
-
-    if (try_access && oidc_revoke_try_access(ctx, token)) {
-        /* Access JWTs remain valid until exp; success acknowledges the request. */
-        return true;
-    }
-
-    /* Unknown token: still success per RFC 7009. */
     return true;
 }

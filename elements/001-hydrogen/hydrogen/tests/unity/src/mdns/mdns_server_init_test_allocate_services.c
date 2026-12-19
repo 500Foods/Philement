@@ -108,7 +108,7 @@ void test_mdns_server_init_services_multiple_services_with_txt(void) {
     char type2[] = "_ssh._tcp.local";
     char txt2_1[] = "txtvers=1";
     
-    mdns_server_service_t input_services[] = {
+    const mdns_server_service_t input_services[] = {
         {
             .name = name1,
             .type = type1,

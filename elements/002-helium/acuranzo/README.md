@@ -490,4 +490,5 @@ The 500 Courses migrations now live in [`/elements/002-helium/courses/`](/elemen
 | [1530](/elements/002-helium/acuranzo/migrations/acuranzo_1530.lua) | queries | 1.0.0 | 2026-12-12 | 4 | ✗ | QueryRef #182 - Get Blob |
 | [1531](/elements/002-helium/acuranzo/migrations/acuranzo_1531.lua) | queries | 1.0.0 | 2026-12-12 | 4 | ✗ | QueryRef #183 - List Blobs |
 | [1532](/elements/002-helium/acuranzo/migrations/acuranzo_1532.lua) | scripts | 1.0.0 | 2026-12-14 | 4 | ✗ | Mcp.Server reads result caps from params._hydrogen |
-| **457** | | | | **2737** | **457** | |
+| [1533](/elements/002-helium/acuranzo/migrations/acuranzo_1533.lua) | scripts | 1.0.0 | 2026-12-17 | 4 | ✗ | Orchestrator tick and prune logs move from info to debug |
+| **458** | | | | **2741** | **458** | |

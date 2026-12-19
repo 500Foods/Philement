@@ -658,6 +658,11 @@ ApiBufferResult api_buffer_post_data(
     void **con_cls,
     ApiPostBuffer **buffer_out
 ) {
+    if (!con_cls || !upload_data_size || !buffer_out) {
+        log_this(SR_API, "Invalid API POST buffer arguments", LOG_LEVEL_ERROR, 0);
+        return API_BUFFER_ERROR;
+    }
+
     // First call - initialize the POST buffer
     if (*con_cls == NULL) {
         ApiPostBuffer *buffer = calloc(1, sizeof(ApiPostBuffer));

@@ -26,6 +26,9 @@
 # shellcheck disable=SC2312 # Several diagnostic command substitutions intentionally swallow the inner exit code; helpers either fall back gracefully or || true the outer call
 
 # CHANGELOG
+# 2.9.0 - 2026-12-18 - Count Orchestrator ticks after the settle sleep. A slow
+#                      engine can log its first tick during that sleep, after
+#                      the pre-sleep poll has already stopped.
 # 2.8.0 - 2026-09-08 - Fix PID nameref collision; validate PIDs; verify shutdown
 # 2.7.0 - 2026-08-24 - Added RSS sampling (get_orch_rss_kb) + ORCH_RSS_* / ORCH_PRUNED markers
 #                      during the tick-settle window to catch scoreboard growth regressions
@@ -462,10 +465,6 @@ scripting_run_engine_parallel() {
         echo "ORCH_LUA_STARTED" >> "${result_file}"
     fi
 
-    local tick_count
-    tick_count=$(scripting_count_log_matches "${log_file}" "Orchestrator: tick")
-    echo "ORCH_TICKS=${tick_count}" >> "${result_file}"
-
     # Capture RSS after the orchestrator has been running for a few ticks so
     # the warm-up allocations (script cache, prepared statements, etc.) are
     # above the baseline. Then observe for an additional settle period and
@@ -487,6 +486,13 @@ scripting_run_engine_parallel() {
       echo "ORCH_RSS_FINAL_KB=${rss_final_kb}"
       echo "ORCH_RSS_DELTA_KB=${rss_delta_kb}"
     } >> "${result_file}"
+
+    # The poll above stops tick_settle+10s after READY. Under the parallel
+    # suite a YugabyteDB orchestrator logged its first tick about 21s after
+    # READY, during this sleep. Count after the sleep so that tick counts.
+    local tick_count
+    tick_count=$(scripting_count_log_matches "${log_file}" "Orchestrator: tick")
+    echo "ORCH_TICKS=${tick_count}" >> "${result_file}"
 
     # Check for prune_terminal log line (verifies the Orchestrator is
     # invoking the bounded scoreboard path). At least one prune log

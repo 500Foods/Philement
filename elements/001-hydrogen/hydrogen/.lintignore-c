@@ -27,6 +27,7 @@ check-level=exhaustive
 template={file}:{line}:{column}: {severity}: {message} ({id})
 
 # Suppress specific warnings
+suppress=simplecppPortabilityNoEofNewline
 suppress=unusedStructMember
 suppress=knownConditionTrueFalse:src/api/conduit/chat/chat_storage.c
 suppress=constVariablePointer

@@ -502,11 +502,14 @@ char* firebird_rewrite_dateadd_params(const char* sql, bool* oom) {
                                 if (!c || (!isalnum(c) && c != '_')) {
                                     unit_pos = q;
                                     unit_len = n;
+                                    /* Tentative. TO and the closing ')' can still reject it. */
+                                    matched = 1;
                                     break;
                                 }
                             }
                         }
-                        if (unit_pos) {
+                        if (matched) {
+                            int accepted = 0;
                             q = unit_pos + unit_len;
                             while (*q == ' ' || *q == '\t' || *q == '\n' || *q == '\r') {
                                 q++;
@@ -515,6 +518,7 @@ char* firebird_rewrite_dateadd_params(const char* sql, bool* oom) {
                                 (q[1] == 'O' || q[1] == 'o')) {
                                 unsigned char c = (unsigned char)q[2];
                                 if (!c || (!isalnum(c) && c != '_')) {
+                                    accepted = 1;
                                     q += 2;
                                     while (*q == ' ' || *q == '\t' || *q == '\n' || *q == '\r') {
                                         q++;
@@ -533,10 +537,13 @@ char* firebird_rewrite_dateadd_params(const char* sql, bool* oom) {
                                         }
                                         expr_end++;
                                     }
-                                    if (depth == 0 && *expr_end == ')') {
-                                        matched = 1;
+                                    if (!(depth == 0 && *expr_end == ')')) {
+                                        accepted = 0;
                                     }
                                 }
+                            }
+                            if (!accepted) {
+                                matched = 0;
                             }
                         }
                     }
