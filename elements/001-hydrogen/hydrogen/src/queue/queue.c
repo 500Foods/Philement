@@ -499,7 +499,10 @@ bool queue_enqueue(Queue* queue, const char* data, size_t size, int priority) {
     return true;
 } 
 
-// Remove and return the next message using conditional waiting
+// Remove and return the next message using conditional waiting.
+// A NULL stop waits until a message exists. A non-NULL stop returns
+// NULL once the queue is empty and *stop is non-zero. The caller
+// must queue_wake() after setting *stop so this wait returns.
 //
 // The dequeue operation implements a careful balance between:
 // 1. Blocking behavior - Threads sleep when queue is empty to reduce CPU usage
@@ -511,7 +514,8 @@ bool queue_enqueue(Queue* queue, const char* data, size_t size, int priority) {
 // - Reduces CPU usage compared to polling
 // - Automatically handles spurious wakeups
 // - Maintains mutex ordering to prevent deadlocks
-char* queue_dequeue(Queue* queue, size_t* size, int* priority) {
+char* queue_dequeue_cancellable(Queue* queue, size_t* size, int* priority,
+                                const volatile sig_atomic_t* stop) {
     if (!queue || !size || !priority) {
         return NULL;
     }
@@ -522,6 +526,10 @@ char* queue_dequeue(Queue* queue, size_t* size, int* priority) {
     }
 
     while (queue->size == 0) {
+        if (stop && *stop) {
+            mutex_unlock(&queue->mutex);
+            return NULL;
+        }
         pthread_cond_wait(&queue->not_empty, &queue->mutex);
     }
 
@@ -543,6 +551,29 @@ char* queue_dequeue(Queue* queue, size_t* size, int* priority) {
     free(element); // Free the QueueElement, but not the data
 
     return data;
+}
+
+// Block until a message is available. Same as queue_dequeue_cancellable
+// with no cancel flag.
+char* queue_dequeue(Queue* queue, size_t* size, int* priority) {
+    return queue_dequeue_cancellable(queue, size, priority, NULL);
+}
+
+// Wake every thread blocked on not_empty. Hold the queue mutex across
+// the broadcast so a waiter cannot miss it between its empty check
+// and pthread_cond_wait.
+void queue_wake(Queue* queue) {
+    if (!queue) {
+        return;
+    }
+
+    MutexResult lock_result = MUTEX_LOCK(&queue->mutex, SR_QUEUES);
+    if (lock_result != MUTEX_SUCCESS) {
+        return;
+    }
+
+    pthread_cond_broadcast(&queue->not_empty);
+    mutex_unlock(&queue->mutex);
 }
 
 /*

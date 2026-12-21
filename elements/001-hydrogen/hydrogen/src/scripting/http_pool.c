@@ -10,7 +10,6 @@
  // Standard includes
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 #include <time.h>
 
 // Third-party includes
@@ -30,9 +29,6 @@ extern volatile sig_atomic_t scripting_system_shutdown;
 
 // The HTTP pool global. NULL when the subsystem is not running.
 ScriptingHttpPool* scripting_http_pool = NULL;
-
-// Idle sleep between empty queue polls (microseconds).
-#define HTTP_POOL_POLL_USEC 1000
 
 // Forward declarations.
 void* scripting_http_worker_thread(void* arg);
@@ -87,13 +83,16 @@ void* scripting_http_worker_thread(void* arg) {
     while (1) {
         int prio = 0;
         size_t sz = 0;
-        HttpPoolItem* item = (HttpPoolItem*)queue_dequeue_nonblocking(
-            pool->http_queue, &sz, &prio);
+        // Sleep on the queue condition variable. Submit signals one
+        // waiter via enqueue. Shutdown broadcasts through queue_wake().
+        HttpPoolItem* item = (HttpPoolItem*)queue_dequeue_cancellable(
+            pool->http_queue, &sz, &prio, &scripting_system_shutdown);
         if (!item) {
             if (scripting_http_worker_should_exit(pool)) {
                 return NULL;
             }
-            usleep(HTTP_POOL_POLL_USEC);
+            // NULL with shutdown clear is a lock failure. The lock
+            // call already waited out its timeout, so retry.
             continue;
         }
 
@@ -245,6 +244,7 @@ bool scripting_http_pool_init(int worker_count) {
     if (!ok) {
         scripting_system_shutdown = 1;
         scripting_http_pool = NULL;
+        queue_wake(pool->http_queue);
         for (int i = 0; i < worker_count; i++) {
             if (pool->worker_tids[i]) {
                 pthread_join(pool->worker_tids[i], NULL);
@@ -278,6 +278,7 @@ void scripting_http_pool_destroy(void) {
     // would fire and they'd exit before draining.
     scripting_system_shutdown = 1;
     scripting_http_pool = NULL;
+    queue_wake(pool->http_queue);
 
     for (int i = 0; i < pool->worker_count; i++) {
         pthread_join(pool->worker_tids[i], NULL);

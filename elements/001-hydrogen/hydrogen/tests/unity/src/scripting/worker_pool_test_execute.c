@@ -10,7 +10,8 @@
  *     RUNNING->COMPLETED
  *
  * The polling helper waits for a terminal status with a bounded
- * timeout. Workers may pick up a job in <1ms (poll interval is 1ms).
+ * timeout. Workers sleep on the job queue condition variable and
+ * wake when the job is enqueued.
  */
 
  // Project header + Unity

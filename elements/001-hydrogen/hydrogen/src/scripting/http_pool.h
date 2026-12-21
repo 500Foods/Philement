@@ -20,7 +20,8 @@
  *   - The queue holds opaque H_Handle* pointers (cast through
  *     a heap-allocated wrapper so the queue's free callback is
  *     correct).
- *   - Shutdown: set the shutdown flag, NULL the global, join
+ *   - Shutdown: set the shutdown flag, wake idle workers blocked
+ *     on the queue condition variable, NULL the global, join
  *     workers (drain-on-shutdown matches the scripting worker
  *     pool), clear and release the queue.
  *

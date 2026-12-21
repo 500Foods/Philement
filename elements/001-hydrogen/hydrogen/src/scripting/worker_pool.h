@@ -19,9 +19,10 @@
  *     to enqueue work; the worker pool picks it up.
  *
  * Shutdown: setting scripting_system_shutdown = 1 makes workers exit
- * their loop as soon as the queue is drained. The
- * scripting_workers_destroy() call joins all worker threads before
- * the scoreboard is torn down (see land_scripting_subsystem()).
+ * their loop as soon as the queue is drained. Idle workers sleep on
+ * the job queue condition variable. scripting_workers_destroy()
+ * calls queue_wake() so that wait returns, then joins every worker
+ * before the scoreboard is torn down (see land_scripting_subsystem()).
  */
 
 #ifndef HYDROGEN_SCRIPTING_WORKER_POOL_H

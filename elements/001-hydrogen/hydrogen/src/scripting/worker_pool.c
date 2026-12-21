@@ -29,9 +29,10 @@
  *  11. free the entry copy and the job_id
  *  12. loop
  *
- * Shutdown: scripting_workers_destroy sets scripting_system_shutdown = 1
- * and waits for the queue to drain. Workers exit their loop when
- * the shutdown flag is set and the queue is empty.
+ * Shutdown: scripting_workers_destroy sets scripting_system_shutdown = 1,
+ * wakes idle workers blocked on the job queue, and waits for the
+ * queue to drain. Workers exit their loop when the shutdown flag is
+ * set and the queue is empty.
  */
 
  // Project includes
@@ -40,7 +41,6 @@
  // Standard includes
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 #include <limits.h>   // INT_MAX (Phase 10: "no max runtime" sentinel)
 #include <time.h>     // clock_gettime, struct timespec (Phase 10: elapsed time)
 
@@ -65,10 +65,6 @@ extern struct Scoreboard* scripting_scoreboard;
 
 // The worker pool global. NULL when the subsystem is not running.
 ScriptingWorkerPool* scripting_workers = NULL;
-
-// Idle sleep between empty queue polls (microseconds). Small enough to
-// keep latency low, large enough to keep idle CPU near zero.
-#define WORKER_POLL_USEC 1000
 
 // Forward declarations.
 void* scripting_worker_thread(void* arg);
@@ -169,12 +165,13 @@ bool scripting_workers_init(int worker_count) {
     }
 
     if (!ok) {
-        // Best-effort cleanup. Signal any already-started workers to
-        // exit and join them; then tear down the rest. The workers
-        // check scripting_workers->job_queue, so we keep `pool`
-        // non-NULL until they are joined.
+        // Best-effort cleanup. The shutdown flag and queue_wake()
+        // unblock workers already waiting on the job queue. They
+        // keep the local pool pointer, so the global can be cleared
+        // before the join.
         scripting_system_shutdown = 1;
         scripting_workers = NULL;
+        queue_wake(pool->job_queue);
         for (int i = 0; i < worker_count; i++) {
             if (pool->worker_tids[i]) {
                 pthread_join(pool->worker_tids[i], NULL);
@@ -209,6 +206,7 @@ void scripting_workers_destroy(void) {
     // would fire and they'd exit before draining.
     scripting_system_shutdown = 1;
     scripting_workers = NULL;
+    queue_wake(pool->job_queue);
 
     for (int i = 0; i < pool->worker_count; i++) {
         pthread_join(pool->worker_tids[i], NULL);
@@ -338,12 +336,17 @@ void* scripting_worker_thread(void* arg) {
     while (1) {
         size_t size = 0;
         int prio = 0;
-        char* job_id = queue_dequeue_nonblocking(pool->job_queue, &size, &prio);
+        // Sleep on the queue condition variable. A job enqueue signals
+        // one waiter. Shutdown sets the flag and queue_wake() broadcasts
+        // so an empty queue returns NULL instead of polling.
+        char* job_id = queue_dequeue_cancellable(pool->job_queue, &size, &prio,
+                                                &scripting_system_shutdown);
         if (!job_id) {
             if (scripting_worker_should_exit(pool)) {
                 return NULL;
             }
-            usleep(WORKER_POLL_USEC);
+            // NULL with shutdown clear is a lock failure. The lock
+            // call already waited out its timeout, so retry.
             continue;
         }
 

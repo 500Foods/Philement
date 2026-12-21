@@ -7,6 +7,7 @@
 #define QUEUE_H
 
 #include <pthread.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <time.h>
 
@@ -116,7 +117,18 @@ void queue_release(Queue* queue);  // Release a reference obtained via queue_fin
 // Message Operations
 bool queue_enqueue(Queue* queue, const char* data, size_t size, int priority);  // Add message
 char* queue_dequeue(Queue* queue, size_t* size, int* priority);  // Remove message (blocks if empty)
+/*
+ * Block until a message is available, or until *stop is non-zero and
+ * the queue is empty. A NULL stop never cancels (same wait as
+ * queue_dequeue). A non-empty queue is still dequeued when *stop is
+ * set, so a shutdown can drain. After storing a non-zero *stop, call
+ * queue_wake() or the waiter stays asleep.
+ */
+char* queue_dequeue_cancellable(Queue* queue, size_t* size, int* priority,
+                                const volatile sig_atomic_t* stop);
 char* queue_dequeue_nonblocking(Queue* queue, size_t* size, int* priority);  // Remove message (returns NULL if empty)
+/* Wake every thread blocked in queue_dequeue or queue_dequeue_cancellable. */
+void queue_wake(Queue* queue);
 
 // Reference counting for safe concurrent access
 void queue_acquire(Queue* queue);  // Increment refcount (call when borrowing a queue pointer)
