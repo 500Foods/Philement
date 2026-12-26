@@ -121,6 +121,16 @@ Config section `Blobs`. Not a launch subsystem. Success bodies have no `success`
 
 See [Blob endpoints](/docs/H/api/blob/blob_endpoints.md) and [Blob stores](/docs/H/api/blob/blob_operator.md).
 
+### 11. CORS proxy (JWT Required)
+
+One route. Success is the image or PDF bytes. Errors are JSON.
+
+| Endpoint | Method | Auth | Description |
+| --- | --- | --- | --- |
+| `/api/cors/fetch?url=` | GET | Yes | HTTPS image or PDF, 25 MB cap |
+
+See [CORS proxy](/docs/H/api/cors/cors_proxy.md).
+
 ## Request Patterns
 
 ### Standard REST Request

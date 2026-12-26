@@ -110,6 +110,7 @@ And Test 11 is all about Unity unit tests, where we have custom code written to 
 - **[test_70_installer.sh](/docs/H/tests/test_70_installer.md)**: Standalone installer building test
 - **[test_73_argent_mcp.sh](/docs/H/tests/test_73_argent_mcp.md)**: Argent MCP tools and validation variants (8 engines, ports 1573x / 1574x)
 - **[test_74_blob.sh](/docs/H/tests/test_74_blob.md)**: Blob REST probe, put, get, and info (WebServer port 15750)
+- **[test_75_cors_proxy.sh](/docs/H/tests/test_75_cors_proxy.md)**: CORS proxy JWT fetch of a Font Awesome favicon (WebServer port 15760)
 
 ### Static Analysis & Code Quality Tests
 

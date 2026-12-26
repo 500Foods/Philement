@@ -157,6 +157,7 @@ This list is every `tests/test_*.sh` script. When a script is added or renamed, 
 - tests/test_72_schemahelper.sh - SchemaHelper fixture and luacheck (no live DB)
 - tests/test_73_argent_mcp.sh - Argent MCP tools and validation variants (8 engines; WebServer 1573x, MCP 1574x)
 - tests/test_74_blob.sh - Blob REST on one SQLite database (WebServer port 15750). Page: [`test_74_blob.md`](/docs/H/tests/test_74_blob.md)
+- tests/test_75_cors_proxy.sh - CORS proxy (JWT, Font Awesome favicon, WebServer port 15760). Page: [`test_75_cors_proxy.md`](/docs/H/tests/test_75_cors_proxy.md)
 - tests/test_89_coverage.sh - Unity and blackbox coverage
 - tests/test_90_markdownlint.sh - Markdown lint
 - tests/test_91_cppcheck.sh - C lint (cppcheck)

@@ -5,29 +5,29 @@
  * Delegates requests to appropriate endpoint handlers based on URL.
  */
 
- // Project includes
- #include <src/hydrogen.h>
- #include <src/webserver/web_server_core.h>
+// Project includes
+#include <src/hydrogen.h>
+#include <src/webserver/web_server_core.h>
  
- // Third-party libraries
- #include <jansson.h>
+// Third-party libraries
+#include <jansson.h>
  
- // Local includes
- #include "api_service.h"
- #include "api_utils.h"
- #include "blob/blob_api.h"
- #include "system/version/version.h"
- #include "system/system_service.h"
- #include "system/upload/upload.h"
+// Local includes
+#include "api_service.h"
+#include "api_utils.h"
+#include "blob/blob_api.h"
+#include "system/version/version.h"
+#include "system/system_service.h"
+#include "system/upload/upload.h"
 #include "conduit/conduit_service.h"
 #include "conduit/query/query.h"
 #include "conduit/cap/cap_query.h"
 #include "conduit/auth_query/auth_query.h"
- #include "conduit/auth_queries/auth_queries.h"
- #include "conduit/queries/queries.h"
- #include "conduit/alt_query/alt_query.h"
- #include "conduit/alt_queries/alt_queries.h"
- #include "conduit/status/status.h"
+#include "conduit/auth_queries/auth_queries.h"
+#include "conduit/queries/queries.h"
+#include "conduit/alt_query/alt_query.h"
+#include "conduit/alt_queries/alt_queries.h"
+#include "conduit/status/status.h"
 #include "conduit/script/script.h"
 #include "conduit/webhook/webhook.h"
 #include "mailrelay/status/status.h"
@@ -37,12 +37,13 @@
 #include "nats/status/status.h"
 #include "nats/instances/instances.h"
 #include <src/reporting/image_scale/image_scale.h>
+#include "cors/fetch/fetch.h"
 #include "api/wschat/auth_chat/auth_chat.h"
 #include "api/wschat/auth_chats/auth_chats.h"
 #include "auth/login/login.h"
- #include "auth/renew/renew.h"
- #include "auth/logout/logout.h"
- #include "auth/register/register.h"
+#include "auth/renew/renew.h"
+#include "auth/logout/logout.h"
+#include "auth/register/register.h"
 #include "auth/password/password.h"
 #include "auth/tokens/tokens.h"
 #include "auth/oidc_rp/oidc_rp_start.h"
@@ -58,10 +59,7 @@ bool is_exact_api_version_endpoint(const char *url) {
     return strcmp(url, "/api/version") == 0;
 }
 
-enum MHD_Result handle_exact_api_version_request(void *cls, struct MHD_Connection *connection,
-                                                        const char *url, const char *method,
-                                                        const char *version, const char *upload_data,
-                                                        size_t *upload_data_size, void **con_cls) {
+enum MHD_Result handle_exact_api_version_request(void *cls, struct MHD_Connection *connection, const char *url, const char *method, const char *version, const char *upload_data, size_t *upload_data_size, void **con_cls) {
     (void)cls; (void)url; (void)method; (void)version; (void)upload_data;
     (void)upload_data_size; (void)con_cls;  // Unused parameters
 
@@ -300,6 +298,7 @@ bool register_api_endpoints(void) {
         log_this(SR_API, "― %s/nats/status", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
         log_this(SR_API, "― %s/nats/instances", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
         log_this(SR_API, "― %s/reporting/image_scale", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
+        log_this(SR_API, "― %s/cors/fetch", LOG_LEVEL_DEBUG, 1, app_config->api.prefix);
     log_group_end();
     
     return true;
@@ -466,6 +465,7 @@ bool is_api_request(const char *url) {
         "conduit/auth_chats",
         "conduit/script",
         "reporting/image_scale",
+        "cors/fetch",
         NULL  // Sentinel
     };
 
@@ -953,27 +953,25 @@ enum MHD_Result handle_api_request_dispatch(struct MHD_Connection *connection,
                                          upload_data_size, con_cls);
     }
     else if (strcmp(path, "nats/status") == 0) {
-        return handle_nats_status_request(connection, url, method, upload_data,
-                                           upload_data_size, con_cls);
+        return handle_nats_status_request(connection, url, method, upload_data, upload_data_size, con_cls);
     }
     else if (strcmp(path, "nats/instances") == 0) {
-        return handle_nats_instances_request(connection, url, method, upload_data,
-                                              upload_data_size, con_cls);
+        return handle_nats_instances_request(connection, url, method, upload_data, upload_data_size, con_cls);
     }
     else if (strcmp(path, "reporting/image_scale") == 0) {
-        return handle_reporting_image_scale_request(connection, url, method, upload_data,
-                                                     upload_data_size, con_cls);
+        return handle_reporting_image_scale_request(connection, url, method, upload_data, upload_data_size, con_cls);
+    }
+    else if (strcmp(path, "cors/fetch") == 0) {
+        return handle_cors_fetch_request(connection, url, method, upload_data, upload_data_size, con_cls);
     }
     else if (strncmp(path, "blob/", 5) == 0) {
-        return handle_blob_request(connection, url, method, upload_data,
-                                   upload_data_size, con_cls, path);
+        return handle_blob_request(connection, url, method, upload_data, upload_data_size, con_cls, path);
     }
 
     // Endpoint not found
     log_this(SR_API, "Endpoint not found: %s", LOG_LEVEL_DEBUG, 1, path);
     const char *error_json = "{\"error\": \"Endpoint not found\"}";
-    struct MHD_Response *response = MHD_create_response_from_buffer(
-        strlen(error_json), (void*)error_json, MHD_RESPMEM_PERSISTENT);
+    struct MHD_Response *response = MHD_create_response_from_buffer(strlen(error_json), (void*)error_json, MHD_RESPMEM_PERSISTENT);
     MHD_add_response_header(response, "Content-Type", "application/json");
     api_add_cors_headers(response, connection);
     api_add_configured_headers(response);
@@ -989,8 +987,7 @@ enum MHD_Result handle_api_request(struct MHD_Connection *connection,
     enum MHD_Result result;
 
     api_set_request_url(url);
-    result = handle_api_request_dispatch(connection, url, method, version,
-                                         upload_data, upload_data_size, con_cls);
+    result = handle_api_request_dispatch(connection, url, method, version, upload_data, upload_data_size, con_cls);
     api_set_request_url(NULL);
     return result;
 }

@@ -5,6 +5,7 @@
 # Validates that required and optional environment variables are properly configured
 
 # CHANGELOG
+# 1.4.10 - 2026-12-25 - Whitelist the Test 75 CORS proxy shell names
 # 1.4.9 - 2026-12-15 - Whitelist the Test 74 blob shell names
 # 1.4.8 - 2026-11-09 - HYDROGEN_ENGINES range note covers 30-73
 # 1.4.7 - 2026-10-30 - CONDUIT_* readiness timeouts are read in conduit_server.sh
@@ -42,7 +43,7 @@ TEST_NAME="Shell Variables"
 TEST_ABBR="ZSH"
 TEST_NUMBER="03"
 TEST_COUNTER=0
-TEST_VERSION="1.4.9"
+TEST_VERSION="1.4.10"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "${HYDROGEN_ROOT}/tests/lib/framework.sh"
@@ -170,6 +171,8 @@ declare -a ENV_WHITELIST=(
     "BLOB_ROOT" "CONFIG_EMPTY" "CONFIG_TEMPLATE" "CONFIG_WRITER"
     "HYDROGEN_TEST_BLOB_KEY" "PNG_FILE" "PNG_HEX" "PNG_SIZE"
     "SQLITE_COPY" "THREEMF_FILE" "THREEMF_HEX" "THREEMF_SIZE"
+    # First found in tests/test_75_cors_proxy.sh
+    "CORS_MAX_BYTES" "FA_ICON_URL" "FA_SVG_URL"
     # First found in tests/test_31_migration.sh
     "SHARED_DATABASE" "SHARED_DIR"
     # First found in tests/test_40_auth.sh

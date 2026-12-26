@@ -123,6 +123,7 @@ foreach(SOURCE_FILE ${UNITY_HYDROGEN_SOURCES})
     string(FIND "${SOURCE_FILE}" "database/database_cache.c" IS_DATABASE_CACHE_SOURCE)
     string(FIND "${SOURCE_FILE}" "api/nats/status/status.c" IS_NATS_STATUS_API_SOURCE)
     string(FIND "${SOURCE_FILE}" "api/nats/instances/instances.c" IS_NATS_INSTANCES_API_SOURCE)
+    string(FIND "${SOURCE_FILE}" "api/cors/fetch/fetch.c" IS_CORS_FETCH_API_SOURCE)
     if(IS_WEBSOCKET_SOURCE GREATER -1)
         set(MOCK_INCLUDES "-I${CMAKE_CURRENT_SOURCE_DIR}/../tests/unity/mocks")
         list(APPEND MOCK_DEFINES_LIST "-DUSE_MOCK_LIBWEBSOCKETS")
@@ -494,6 +495,13 @@ foreach(SOURCE_FILE ${UNITY_HYDROGEN_SOURCES})
         # JWT GET handlers. The fake token in the Unity test reaches
         # HTTP 200 only when this translation unit calls the mock
         # extractor. Production builds do not set the define.
+        set(MOCK_INCLUDES "-I${CMAKE_CURRENT_SOURCE_DIR}/../tests/unity/mocks")
+        list(APPEND MOCK_DEFINES_LIST "-DUSE_MOCK_AUTH_SERVICE_JWT")
+        set(MOCK_DEFINES ${MOCK_DEFINES_LIST})
+        unset(MOCK_DEFINES_LIST)
+    elseif(IS_CORS_FETCH_API_SOURCE GREATER -1)
+        # Same JWT mock as the NATS GET handlers. cors/fetch is not an
+        # open proxy, and the Unity test never dials a public target.
         set(MOCK_INCLUDES "-I${CMAKE_CURRENT_SOURCE_DIR}/../tests/unity/mocks")
         list(APPEND MOCK_DEFINES_LIST "-DUSE_MOCK_AUTH_SERVICE_JWT")
         set(MOCK_DEFINES ${MOCK_DEFINES_LIST})
