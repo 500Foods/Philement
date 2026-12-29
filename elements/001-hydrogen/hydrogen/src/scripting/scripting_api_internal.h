@@ -169,6 +169,39 @@ int H_lua_str_url_encode(lua_State* L);
 int H_lua_str_url_decode(lua_State* L);
 
 // ----------------------------------------------------------------------------
+// scripting_api_crypto.c
+// ----------------------------------------------------------------------------
+
+#define H_LUA_CRYPTO_ERR_BAD_STRING "bad string"
+#define H_LUA_CRYPTO_ERR_BAD_COUNT "bad count"
+#define H_LUA_CRYPTO_ERR_BAD_BASE64 "bad base64"
+#define H_LUA_CRYPTO_ERR_BAD_FLAG "bad flag"
+#define H_LUA_CRYPTO_ERR_NOMEM "out of memory"
+#define H_LUA_CRYPTO_ERR_RANDOM "random failed"
+#define H_LUA_CRYPTO_MAX_RANDOM 4096
+
+int H_lua_crypto_fail(lua_State* L, const char* err);
+int H_lua_crypto_string_at(lua_State* L, int idx, const char** text,
+                           size_t* len);
+int H_lua_crypto_url_flag(lua_State* L, bool* url_safe);
+int H_lua_crypto_count(lua_State* L, size_t* count);
+void H_crypto_hex_write(const unsigned char* in, size_t n, char* out);
+int H_lua_crypto_push_hex(lua_State* L, const unsigned char* in, size_t n);
+int H_crypto_b64_value(unsigned char c, bool url_safe);
+char* H_crypto_base64_encode(const unsigned char* data, size_t len,
+                             bool url_safe, size_t* out_len);
+const char* H_crypto_base64_decode(const unsigned char* in, size_t len,
+                                   bool url_safe, unsigned char** out,
+                                   size_t* out_len);
+void H_crypto_uuid_format(const unsigned char* b, char* out);
+int H_lua_crypto_sha256_hex(lua_State* L);
+int H_lua_crypto_hmac_sha256_hex(lua_State* L);
+int H_lua_crypto_random_hex(lua_State* L);
+int H_lua_crypto_base64_encode(lua_State* L);
+int H_lua_crypto_base64_decode(lua_State* L);
+int H_lua_uuid_v4(lua_State* L);
+
+// ----------------------------------------------------------------------------
 // scripting_api_query.c
 // ----------------------------------------------------------------------------
 
@@ -282,6 +315,91 @@ int H_lua_mcp_call(lua_State* L);
 int H_lua_mcp_call_async(lua_State* L);
 int H_lua_mcp_wait_one(lua_State* L, H_Handle* h);
 int H_lua_mcp_capture_result_json(lua_State* L);
+
+// ----------------------------------------------------------------------------
+// scripting_api_time.c / scripting_api_time_zone.c
+// LUA_SUPPORT Phase 4. H.time.
+// ----------------------------------------------------------------------------
+
+#define H_LUA_TIME_ERR_BAD_STRING "bad string"
+#define H_LUA_TIME_ERR_BAD_ISO "bad iso"
+#define H_LUA_TIME_ERR_BAD_EPOCH "bad epoch"
+#define H_LUA_TIME_ERR_BAD_FORMAT "bad format"
+#define H_LUA_TIME_ERR_BAD_TIMEZONE "bad timezone"
+#define H_LUA_TIME_ERR_NOMEM "out of memory"
+#define H_LUA_TIME_FORMAT_MAX 4096u
+#define H_LUA_TIME_FORMAT_SRC_MAX 8192u
+#define H_LUA_TIME_ZONE_NAME_MAX 64u
+
+#define H_TIME_ZONE_BAD (-1)
+#define H_TIME_ZONE_NOMEM (-2)
+#define H_TIME_ZONE_FALLBACK 0
+#define H_TIME_ZONE_FOUND 1
+
+typedef struct HTimeSection {
+    size_t data_off;
+    size_t span;
+    uint32_t timecnt;
+    uint32_t typecnt;
+    uint32_t charcnt;
+    uint32_t leapcnt;
+    uint32_t stdcnt;
+    uint32_t utcnt;
+} HTimeSection;
+
+typedef struct HTimeRule {
+    int kind;
+    int a;
+    int b;
+    int c;
+    int sec;
+} HTimeRule;
+
+int H_lua_time_fail(lua_State* L, const char* err);
+int H_lua_time_epoch_at(lua_State* L, int idx, int64_t* epoch);
+int H_lua_time_format_text(lua_State* L, int idx, const char** fmt, size_t* len);
+bool H_time_is_leap(int year);
+int H_time_days_in_month(int year, int month);
+bool H_time_take_char(const char* text, size_t len, size_t* index, char expect);
+bool H_time_take_digits(const char* text, size_t len, size_t* index,
+                        int width, int* out);
+bool H_time_parse_zone(const char* text, size_t len, size_t* index,
+                       int* offset_east);
+bool H_time_utc_from_fields(int year, int month, int day, int hour, int minute,
+                            int second, int offset_east, int64_t* epoch);
+bool H_time_parse_text(const char* text, size_t len, int64_t* epoch);
+int H_lua_time_push_format(lua_State* L, int64_t epoch, long gmtoff, int isdst,
+                           const char* zone, const char* fmt, size_t fmt_len);
+int H_lua_time_parse_iso(lua_State* L);
+int H_lua_time_format_utc(lua_State* L);
+int H_lua_time_format_tz(lua_State* L);
+
+void H_time_zone_set_utc(long* gmtoff, int* isdst, char* abbr, size_t abbr_cap);
+bool H_time_name_ok(const char* name, size_t len);
+bool H_time_path_inside(const char* resolved);
+bool H_time_read_all(int fd, unsigned char* buf, size_t len);
+int32_t H_time_be_i32(const unsigned char* p);
+int64_t H_time_be_i64(const unsigned char* p);
+bool H_time_copy_abbr(const unsigned char* chars, uint32_t charcnt,
+                      uint32_t index, char* abbr, size_t abbr_cap);
+bool H_time_section(const unsigned char* data, size_t len, size_t base,
+                    int wide, HTimeSection* out);
+bool H_time_posix_at(const unsigned char* data, size_t len, size_t pos,
+                     int64_t epoch, long* gmtoff, int* isdst,
+                     char* abbr, size_t abbr_cap);
+int H_time_tzif_lookup(const unsigned char* data, size_t len, int64_t epoch,
+                       long* gmtoff, int* isdst, char* abbr, size_t abbr_cap);
+const char* H_time_posix_name(const char* p, const char* end,
+                              char* out, size_t cap);
+const char* H_time_posix_west(const char* p, const char* end, long* west);
+const char* H_time_posix_int(const char* p, const char* end, int* out);
+const char* H_time_posix_rule(const char* p, const char* end, HTimeRule* rule);
+bool H_time_posix_rule_epoch(int year, const HTimeRule* rule, long gmtoff_east,
+                             int64_t* out);
+bool H_time_posix_offset(const char* tz, int64_t epoch, long* gmtoff, int* isdst,
+                         char* abbr, size_t abbr_cap);
+int H_time_zone_resolve(const char* name, size_t len, int64_t epoch,
+                        long* gmtoff, int* isdst, char* abbr, size_t abbr_cap);
 
 #ifdef __cplusplus
 }

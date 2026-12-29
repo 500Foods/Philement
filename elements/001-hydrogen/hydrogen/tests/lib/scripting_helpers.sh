@@ -26,6 +26,9 @@
 # shellcheck disable=SC2312 # Several diagnostic command substitutions intentionally swallow the inner exit code; helpers either fall back gracefully or || true the outer call
 
 # CHANGELOG
+# 2.10.0 - 2026-12-28 - Record ORCH_HELPERS_PROBE from helpers_probe ok.
+#                      Printed version set to 2.10.0 on 2026-12-29. The
+#                      00:31 run still announced 2.8.0.
 # 2.9.0 - 2026-12-18 - Count Orchestrator ticks after the settle sleep. A slow
 #                      engine can log its first tick during that sleep, after
 #                      the pre-sleep poll has already stopped.
@@ -51,7 +54,7 @@
 export SCRIPTING_HELPERS_GUARD="true"
 
 SCRIPTING_HELPERS_NAME="Scripting Test Helpers"
-SCRIPTING_HELPERS_VERSION="2.8.0"
+SCRIPTING_HELPERS_VERSION="2.10.0"
 print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "${SCRIPTING_HELPERS_NAME} ${SCRIPTING_HELPERS_VERSION}" "info"
 
 # Optional mock LLM (set by test_43 before parallel runs). Empty = skip rewrite.
@@ -301,6 +304,7 @@ get_orch_rss_kb() {
 #   ORCH_HTTP_PROBE         - Lua-side "Orchestrator: http_probe ok" (H.http get/post)
 #   ORCH_SCOREBOARD_PROBE   - Lua-side "Orchestrator: scoreboard_probe ok"
 #   ORCH_LLM_PROBE          - Lua-side "Orchestrator: llm_probe ok"
+#   ORCH_HELPERS_PROBE      - Lua-side "Orchestrator: helpers_probe ok"
 #   LIFECYCLE_COMPLETE      - full start->tick->clean-stop path succeeded
 #
 # Usage: scripting_run_engine_parallel <config_file> <log_file> \
@@ -544,6 +548,9 @@ scripting_run_engine_parallel() {
     fi
     if scripting_assert_log_contains "${log_file}" "Orchestrator: api_error_probe ok"; then
         echo "ORCH_API_ERROR_PROBE" >> "${result_file}"
+    fi
+    if scripting_assert_log_contains "${log_file}" "Orchestrator: helpers_probe ok"; then
+        echo "ORCH_HELPERS_PROBE" >> "${result_file}"
     fi
 
     # Full lifecycle succeeds only if every stage passed.

@@ -55,6 +55,7 @@ Active plans folder: [`/docs/H/plans/`](/docs/H/plans/).
 | [LOG_FANOUT_PLAN_COMPLETE.md](/docs/H/plans/complete/LOG_FANOUT_PLAN_COMPLETE.md) | Log fanout consumer |
 | [LUA_PLAN_COMPLETE.md](/docs/H/plans/complete/LUA_PLAN_COMPLETE.md) | Lua scripting |
 | [LUA_CLIENT_COMPLETE.md](/docs/H/plans/complete/LUA_CLIENT_COMPLETE.md) | Client REST script invoke (conduit/script) |
+| [LUA_SUPPORT_COMPLETE.md](/docs/H/plans/complete/LUA_SUPPORT_COMPLETE.md) | `H.json`, `H.str`, `H.crypto`, `H.uuid`, `H.time` (Phases 1–5, closed 2026-12-29) |
 | [MAILRELAY_BLACKBOX_PLAN_COMPLETE.md](/docs/H/plans/complete/MAILRELAY_BLACKBOX_PLAN_COMPLETE.md) | Mail Relay blackbox |
 | [MAILRELAY_PLAN_COMPLETE.md](/docs/H/plans/complete/MAILRELAY_PLAN_COMPLETE.md) | Mail Relay subsystem (outbound, templates, API, Lua, OTP, events, inbound, security) |
 | [MDNS_UPGRADE_COMPLETE.md](/docs/H/plans/complete/MDNS_UPGRADE_COMPLETE.md) | mDNS RFC 6762/6763 server + real client (Phases 0–8) |

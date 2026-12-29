@@ -1,0 +1,480 @@
+<!-- markdownlint-disable MD024 -->
+
+# Hydrogen Blob Cells and Blob Authorization
+
+**Date:** 2026-12-29 (PCT)
+**Author:** Amaranth (for Andrew)
+**Status:** All design questions answered by Andrew on 2026-12-29. No source, migration, or config has been changed.
+**Target:** Hydrogen Blob API, blob storage core, blob registry, Lua `H.blob`. Adoption by amanapada is an appendix.
+**Related:** [`SESSION_CLAIMS_PLAN.md`](/docs/H/plans/SESSION_CLAIMS_PLAN.md), [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md), [`blob_operator.md`](/docs/H/api/blob/blob_operator.md)
+
+## Decision
+
+**Decision (Andrew, 2026-12-29 00:05 PCT).** Store blobs in per-cell folders, not in one shared content-addressed store with a table of references. This replaces the earlier proposed `BlobAccessQueryRef` check. The name of the setting is **`BlobCell`**.
+
+Reasons:
+
+- An unused tree's folder is easy to move to slower or cheaper storage.
+- Removing a family on request means deleting its folder.
+- Per-family storage accounting is simple.
+- Cross-family deduplication is not wanted, and duplication within a family is fine.
+- Hydrogen stays project-agnostic. Hydrogen knows only a cell number; amanapada decides that the cell is a tree.
+
+**Decision (Andrew, 2026-12-29).**
+
+1. **Separate storage per database.** Each database connection has its own separately configured blob storage root. There is no single-database restriction and no database segment in the path: blobs stay under `<root>/<cell>/`, preserving the existing hash fan-out below the cell. Data that must not collide is configured under different storage paths, and there is no deduplication across databases. The blob registry is scoped to each database connection.
+2. **Cell lifecycle deferred.** v1 has no archive, restore, or cell-delete behavior. Per-cell folders make it easy later to move unused trees to slower or cheaper storage, which is one reason for the hierarchy.
+3. **Binary quota units.** 500 MB = 500 × 1,048,576 = 524,288,000 bytes. 5 GB = 5 × 1,073,741,824 = 5,368,709,120 bytes. The interface continues to display "MB" and "GB".
+
+## Problem
+
+The Blob API bypasses Conduit. For a valid JWT, it checks the token's database and, for writes and reconciliation, roles. It does not distinguish callers within the same database. In the amanapada isolation test on t-amanapada (2026-12-28), a Family B token fetched Family A document 5008 through `GET /api/blob/media/<sha256>` (HTTP 200), and the probe confirmed that the blob existed.
+
+This plan covers every blob store and every blob type: photos, documents, audio, video, and any other content.
+
+## Current Behavior
+
+Source paths below are relative to `elements/001-hydrogen/hydrogen/`.
+
+### Existing endpoints
+
+All HTTP routes are dispatched together by `src/api/api_service.c` (every path starting with `blob/`) to `handle_blob_request()` in `src/api/blob/blob_http.c`. Routes are parsed by `blob_api_parse()` in `src/api/blob/blob_token.c`.
+
+| Method | Path | Current access | Planned behavior with `BlobCell` |
+| --- | --- | --- | --- |
+| `GET` | `/api/blob/{store}/{64 hex}` | Any JWT of the database | Read only the caller's cell |
+| `GET` | `/api/blob/{store}/{64 hex}/info` | Any JWT of the database | Metadata only from the caller's cell |
+| `POST` | `/api/blob/{store}/probe` | Any JWT of the database; `WriteRoles` may register a hit | Probe only the caller's cell |
+| `PUT` | `/api/blob/{store}/{64 hex}` | JWT with `WriteRoles`; `Blob-Token` at or above `ProbeMinBytes` | Write only to the caller's cell, subject to quota |
+| `POST` | `/api/blob/{store}/reconcile` | JWT with `AdminRoles` | Check only the administrator's own cell |
+| — | Lua `H.blob.get`, `H.blob.info`, `H.blob.probe`, `H.blob.put` | Scripts whose options list the store; no `Blob-Token` or `WriteRoles` check | Same cell rules and quota as HTTP |
+
+There is currently no HTTP blob delete, no byte-range request, and no `HEAD` handler. Other methods return 405. There is no `H.blob.reconcile`.
+
+**Public or unauthenticated routes: none.** No unauthenticated Hydrogen route serves blobs. `blob_api_handle_immediate()` and `blob_api_put_first()` both call `extract_and_validate_jwt()`; a missing or invalid JWT returns 401. This plan adds no public blob route.
+
+amanapada's public In Memoriam pages confirm this. The deployed static web root is `/fvl/tnt/t-amanapada/amanapada/web`, separate from the blob root `/fvl/tnt/t-amanapada/amanapada-blobs`; no symlinks were found from the web root. The public ingress route serves static folders including `memoriam` and `media`. `scripts/build-memoriam.mjs` reads and decrypts a portrait directly from disk during the build and writes an independent `memoriam/.../portrait.png`; public visitors read that copy. The build script itself must be updated to the new layout (see appendix).
+
+### Existing configuration and disk layout
+
+`Blobs` is a top-level Hydrogen section (`src/config/config_blobs.h`). Each store has `Name`, `Root`, an encryption `Key`, size and concurrency limits, `WriteRoles`, and `AdminRoles`. The existing operator documentation also allows two stores to share a root and a key. For cell-enabled storage, each database has its own separately configured root, as recorded in the decisions above.
+
+On disk, as implemented by `src/blob/blob_path.c` and `src/blob/blob_store.c`:
+
+```text
+<Root>/.blob-unlock
+<Root>/sha256/<hex 0-1>/<hex 2-3>/<remaining 60 hex>
+<Root>/tmp/<uuid>.part
+<Root>/quarantine/<...>
+```
+
+Files are encrypted with AES-256-GCM. Each file is the plaintext length plus 36 bytes. The encryption authenticates the file header, not the file path, so encrypted files can be moved byte for byte without re-encrypting.
+
+The live amanapada configuration (`/fvl/tnt/t-amanapada/amanapada/hydrogen/hydrogen-amanapada.json`) has one store, `media`, rooted at `/tnt/amanapada-blobs` inside the containers, and one database connection, schema `amanapada`. The web deployment has three replicas and the MCP deployment has one; they share this filesystem.
+
+### Existing registry
+
+Every database keeps metadata in a `blobs` table (Acuranzo 1528). Its primary key is only `id`. It has no cell or store column. QueryRefs 181, 182, and 183 register, get, and list rows. `created` in upload and probe responses comes from inserting this row.
+
+`blob_get()` reads the registry first. If the row exists but the file cannot be loaded, it returns an error (500). `blob_probe()` looks directly at the file. Therefore moving files alone is not enough: a request for another cell's sha would currently produce 500 instead of 404, revealing a difference.
+
+## Goal
+
+1. Optionally place every blob under a cell derived from the caller's validated session.
+2. Make the cell itself the authorization boundary for reads, metadata, probes, uploads, and reconciliation.
+3. Provide per-cell usage and quota enforcement.
+4. Leave deployments without this configuration unchanged.
+
+## Non-Goals
+
+- No cross-cell deduplication and no cross-cell reference counts.
+- No public blob route.
+- No application concepts in Hydrogen, such as trees, families, or billing plans.
+- No per-document permissions within one cell. Every authenticated member of a cell can read that cell's blobs, as members of one database can today.
+- No override that lets a request choose another cell.
+- No cross-database deduplication.
+- No archive, restore, or cell-delete feature in v1 (see Lifecycle).
+
+## Design
+
+### 1. Configuration
+
+Put `BlobCell` in **`Databases.Connections.<Name>`**, next to `ClaimParams` and `RequiredAuthParams`, parsed in `src/config/config_databases.c`. This is the location Andrew preferred and matches the 2026-12-28 decision that blob protection applies per database to every store and every blob type. A per-store setting would let one forgotten store remain unprotected.
+
+Example for amanapada:
+
+```json
+{
+  "Databases": {
+    "Connections": [
+      {
+        "Name": "AMANAPADA",
+        "ClaimParams": {
+          "ACCOUNT_ID": "user_id",
+          "TREE_ID": "session.tree_id"
+        },
+        "RequiredAuthParams": ["ACCOUNT_ID", "TREE_ID"],
+        "SessionClaimsQueryRef": 184,
+        "BlobCell": "tree_id",
+        "BlobCellQuotaQueryRef": 190
+      }
+    ]
+  },
+  "Blobs": {
+    "Enabled": true,
+    "Stores": [
+      {
+        "Name": "media",
+        "Root": "/tnt/amanapada-blobs"
+      }
+    ]
+  }
+}
+```
+
+The example omits the existing connection and encryption fields. The query number 190 is illustrative; numbering is listed below.
+
+| Key | Location | Meaning |
+| --- | --- | --- |
+| `BlobCell` | `Databases.Connections.<Name>` | Name of one key in the token's `session` object. `"tree_id"` resolves `session.tree_id`. This differs from `ClaimParams`, whose values are full paths such as `session.tree_id`. Accept only a plain identifier; reject `"session.tree_id"` as a configuration error rather than guessing. |
+| `BlobCellQuotaQueryRef` | `Databases.Connections.<Name>` | Optional internal query that returns the current quota for a cell. Requires `BlobCell`. |
+
+Validation:
+
+- `BlobCell` requires `ClaimParams` on the same database, so every mint path already runs Get Session Claims. No change is needed to the condition that mints session claims.
+- `BlobCell` applies to all stores available to that database.
+- **Decision (Andrew, 2026-12-29).** Multiple databases may run on one Hydrogen instance. Each database connection uses its own separately configured blob storage root, and every request and registry operation uses the storage and registry of the token's database. Data that must not collide does not belong in the same storage path. The path contains no database segment: `<root>/<cell>/<sha...>`. There is no deduplication across databases.
+- When `BlobCell` is unset, keep existing paths, registry queries, upload tokens, and responses exactly as they are.
+
+### 2. Layout and cell resolution
+
+```text
+<Root>/.blob-unlock
+<Root>/<cell>/sha256/<hex 0-1>/<hex 2-3>/<remaining 60 hex>
+<Root>/<cell>/tmp/<uuid>.part
+<Root>/<cell>/quarantine/<...>
+```
+
+For amanapada, a blob of tree 1 moves from `<Root>/sha256/ab/cd/<rest>` to `<Root>/1/sha256/ab/cd/<rest>`.
+
+- Resolve the cell only from the validated JWT selected by the token's own `database` claim. Never read it from the URL, query string, headers, request body, or a Lua argument.
+- The value must be a JSON integer under the same rules as `SESSION_CLAIMS_PLAN.md`. A missing claim, null, 0, string, boolean, float, array, or object returns the existing security error: **403** `{"error":"Authenticated parameter mismatch","code":"auth_param_mismatch"}`. Log at `LOG_LEVEL_ALERT` with the store, account, and claim name, never the claimed value or blob content.
+- Also reject negative values and values outside the range accepted for the cell directory and registry (positive 32-bit integer) with the same security error, because this value becomes a path. Render the directory name as a canonical decimal number.
+- Check the claim before reading any blob metadata or touching the filesystem. For uploads, check it in `blob_api_put_first()` before buffering the body, and save the resolved cell and user id in `BlobUpload`, which currently saves only database, roles, and upload-token data.
+- Carry a cell context through `blob_get()`, `blob_probe()`, `blob_put()`, and `blob_reconcile()`. A per-request copy of the store settings can point a request at `<Root>/<cell>`, but the unlock check and free-space check must continue to use the actual store root. Do not mutate the shared global store configuration.
+- Create a cell directory on its first upload. A read or probe of a cell that does not exist yet returns not found and creates nothing.
+- Refuse symlinks for cell directories and their subdirectories. Startup sweeps expired temp files in each active cell as well as the legacy locations.
+- One unlock file remains at `<Root>/.blob-unlock`, and all cells use the same store key.
+- There is no fallback from a cell to the old flat layout.
+
+### 3. Registry per cell
+
+Create a separate Acuranzo table, proposed **`blob_cell_objects`**, in each database connection's own database and schema, with primary key `(store, cell_id, id)` and columns `byte_len`, `content_type`, and the usual creation fields. Create a small **`blob_cell_locks`** table in the same database, primary key `cell_id`, holding only the per-cell lock lease used to serialize uploads and quota checks.
+
+Because each database connection has its own registry tables, two databases can use the same store name, cell number, and sha without colliding. Hydrogen always runs registry and lock queries against the connection named by the validated token's `database` claim, as it does for the existing registry. There is no shared cross-database registry.
+
+These tables do not track references between cells or between databases. Each row belongs to one physical copy in one store and one cell of that database.
+
+Leave the existing `blobs` table and QueryRefs 181–183 unchanged for deployments without `BlobCell`. Add internal queries for the new tables. Proposed numbering, **to be re-checked on disk before numbering**, assuming `SESSION_CLAIMS_PLAN.md` takes `acuranzo_1534.lua` and QueryRef #184:
+
+| Migration | QueryRef | Purpose |
+| --- | --- | --- |
+| `acuranzo_1535.lua`, `acuranzo_1536.lua` | — | Create `blob_cell_objects` and `blob_cell_locks` |
+| `acuranzo_1537.lua` | #185 | Register cell blob |
+| `acuranzo_1538.lua` | #186 | Get cell blob |
+| `acuranzo_1539.lua` | #187 | List cell blobs |
+| `acuranzo_1540.lua` onward | #188 onward | Acquire and release the cell lock |
+
+The application's quota query is supplied by the application under its own QueryRef, for example one of amanapada's application query numbers.
+
+### 4. Authorization by cell
+
+| Request | Caller's own cell has the blob | Blob exists only in another cell | Blob exists nowhere |
+| --- | --- | --- | --- |
+| `GET /{sha}` | 200, bytes | **404** `{"error":"not found"}` | Same 404 |
+| `GET /{sha}/info` | 200, own metadata | **404** `{"error":"not found"}` | Same 404 |
+| `POST /probe` | 200; register in own cell if writer | **404**, normal probe-miss body | Same 404 |
+| `PUT /{sha}` | Keep existing own file | Store an independent copy in own cell | Store in own cell |
+
+Use **404, not 403**, for a blob that exists only in another cell. The response must be the same as for a blob that does not exist, so it does not reveal existence. The probe-miss body still contains the requested id and length and, at or above `ProbeMinBytes`, the same upload-token fields as any other miss.
+
+If the caller's registry row exists but its file is missing, return 404 and log the inconsistency internally. Genuine I/O errors and bad encryption tags remain server errors, logged as today.
+
+Reconcile lists only the calling administrator's cell. It must not list the whole database registry, which would expose other cells' ids.
+
+Lua: extend `H_lua_blob_snapshot_database()` in `src/scripting/scripting_api_blob.c` with a trusted cell context taken from the verified session carried with the script job. Do not trust a cell supplied in mutable Lua `params`. Verify during implementation that clients cannot supply or replace `_hydrogen`. A Lua call on a cell-enabled database without a valid session cell fails with the security error. Unlike ordinary Lua queries, there is no unrestricted unscoped read for scripts without a session; background jobs have no exception.
+
+Future masquerade tokens, described in `SESSION_CLAIMS_PLAN.md`, carry the target account's session claims. Blob enforcement therefore applies unchanged.
+
+### 5. Uploads
+
+- Write to `<Root>/<cell>/sha256/...` and register the row for that store and cell.
+- Uploading the same sha again within the same cell keeps one file and returns `created: false`, once the file and registry row both exist.
+- Uploading the same sha from another cell writes an independent encrypted file and a separate registry row, with `created: true` for that cell.
+- Preserve existing `WriteRoles`, `MaxBytes`, `MinFreeBytes`, and hash checks. Keep `MaxConcurrent` per store.
+- For cell-enabled databases, include the database and cell in the signed `Blob-Token` text. A token issued in one cell then cannot be used in another. Even if such a token were accepted, the upload would still go only to the caller's own cell. Unconfigured databases keep the current token format.
+- Add `Cache-Control: private, no-store` to cell-enabled blob responses so shared proxies do not cache private content.
+
+### 6. Usage and quotas
+
+Add two optional ways to read usage:
+
+- **`GET /api/blob/{store}/usage`**: returns usage of the caller's own cell in that store. Does not accept a cell from the request.
+- **Lua `H.blob.usage(store)`**: same result for the script's own cell.
+
+Response:
+
+```json
+{
+  "store": "media",
+  "cell": 1,
+  "files": 169,
+  "bytes": 41574188,
+  "stored_bytes": 41580272,
+  "quota_bytes": 524288000
+}
+```
+
+The numbers above illustrate the current amanapada data with a proposed Free quota. In the response:
+
+- `files`: number of published object files.
+- `bytes`: sum of plaintext bytes (`stored length - 36`). This is the quota measure.
+- `stored_bytes`: sum of encrypted file sizes.
+- `quota_bytes`: omitted when no quota is configured.
+
+Calculate usage by walking the cell's `sha256/` directory, which is also the way to recover if a file was published but its registry write failed. Use 64-bit counters: 5 GB exceeds a signed 32-bit integer. The current store has no per-file delete, so objects that are no longer referenced by application records still count until the cell is deleted.
+
+**Recommended enforcement: Hydrogen enforces the quota on every upload, using the current limit returned by an internal query.** `BlobCellQuotaQueryRef` receives the cell id and returns one row with the allowed plaintext bytes. The query runs in the token's database. The application still decides the limits.
+
+Why:
+
+- A client can call the Blob API directly, so an application-only pre-check cannot enforce a hard limit.
+- A quota claim in the JWT can be stale after a purchase or a plan change until renewal or revocation. The query sees the change immediately.
+- Both HTTP and Lua uploads pass through `blob_put()`, giving one enforcement point.
+- Hydrogen remains generic: the query returns only a number.
+
+The application may still call the usage endpoint before uploading to show a friendly warning. That pre-check is advisory.
+
+Enforcement rules:
+
+1. Acquire the cell lock. Validate the plaintext, hash, and existing size limits.
+2. If the same healthy blob already exists in this cell, allow the duplicate upload without adding bytes, even if the cell is at or over quota. Still register a missing registry row if needed.
+3. Otherwise compute usage across **all stores of that database** for that cell and add the new plaintext size. If the result exceeds the quota, return **507** `{"error":"quota exceeded","code":"blob_cell_quota_exceeded"}` and write nothing. A result exactly equal to the quota is allowed.
+4. Publish the file and registry row, then release the lock.
+
+If a quota query is configured and it fails or returns an invalid value, fail closed and do not store the blob. A quota of 0 from the query is valid and allows no new bytes; it is a limit, not a session claim. If `BlobCellQuotaQueryRef` is unset, there is no quota beyond the existing limits. Lowering a quota below current usage blocks further new uploads but does not delete files or block reads.
+
+**Decision (Andrew, 2026-12-29).** Quota units are binary, which is the more generous choice. amanapada returns the total for Free (**500 MB** = 500 × 1,048,576 = **524,288,000 bytes**), Family Intro Package (**5 GB** = 5 × 1,073,741,824 = **5,368,709,120 bytes**), plus **5,368,709,120 bytes** per storage add-on. Display values in these binary units but keep the labels **"MB"** and **"GB"**. The pricing page describes media storage as photos, video, audio, and documents, so one total covers all blob types.
+
+### 7. Lifecycle
+
+**Decision (Andrew, 2026-12-29).** Deferred. Per-cell folders make it easy to move an unused tree to slower or cheaper storage, and make removing a family as simple as removing its folder. This is one of the reasons for the folder hierarchy. v1 implements no archive, restore, or cell-delete behavior: there is no "archived" response and no read-through to an archive. The details will be decided when they are needed.
+
+### 8. Concurrency for uploads
+
+amanapada runs several Hydrogen replicas on one shared filesystem. The existing in-flight counter in `src/blob/blob_core.c` limits concurrency only within one process. Use the per-cell lock lease in that database's `blob_cell_locks` to serialize uploads, writing probes, and quota checks across replicas. A request that cannot get the lock within a short timeout returns 503 `busy`. Verify the cross-engine lease implementation in Phase 0.
+
+## Backward Compatibility
+
+- No `BlobCell`: unchanged blob behavior.
+- Existing tokens without `session` receive the security error after `BlobCell` is enabled. Enable session claims first, and require users to sign in again or renew before enabling cells.
+- Existing registry tables and QueryRefs 181–183 remain for databases without cells.
+- Enabling cells on a store that already contains blobs requires the offline migration below. There is no dual-read period.
+
+## Phases
+
+| Phase | Scope | Effort |
+| --- | --- | --- |
+| 0 | Baseline and numbering | Easy |
+| 1 | Acuranzo cell registry and locks | Medium |
+| 2 | Configuration and cell paths | Medium |
+| 3 | Cell enforcement for HTTP and Lua | Medium |
+| 4 | Usage and quotas | Medium |
+| 5 | amanapada preparation and migration | Medium |
+| 6 | Docs and full regression | Easy |
+
+How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for approval before source edits.
+
+## Phase 0 — Baseline
+
+**Goal.** Record a green baseline and confirm implementation details.
+
+**Entry gate.** Andrew has reviewed this plan.
+
+**Work items.**
+
+- [ ] Re-check the next free Acuranzo migration files and QueryRefs.
+- [ ] Run the baseline blob tests.
+- [ ] Confirm a cross-engine implementation for the per-cell lock lease, and confirm that Lua `_hydrogen` context cannot be forged by a client.
+
+**Done means.** Baseline results and confirmed details are recorded.
+
+**Exit gate.** `tests/test_10_unity.sh`, `tests/test_74_blob.sh`, `tests/test_31_migrations.sh`.
+
+## Phase 1 — Acuranzo Cell Registry and Locks
+
+**Goal.** Add reversible migrations for per-cell metadata and locks.
+
+**Entry gate.** Phase 0 complete.
+
+**Work items.**
+
+- [ ] Add `blob_cell_objects`, `blob_cell_locks`, and their internal queries for every supported database engine.
+- [ ] Update `elements/002-helium/acuranzo/README.md`.
+
+**Done means.** Migrations apply and reverse cleanly; existing blob tables are unchanged.
+
+**Exit gate.** `tests/test_31_migrations.sh`, engine migration tests `test_32` through `test_39`, `tests/test_98_luacheck.sh`.
+
+## Phase 2 — Configuration and Cell Paths
+
+**Goal.** Add opt-in configuration and resolve cell paths.
+
+**Entry gate.** Phase 1 complete; `SESSION_CLAIMS_PLAN.md` Phases 3–5 complete.
+
+**Work items.**
+
+- [ ] Parse and validate `BlobCell` and `BlobCellQuotaQueryRef`.
+- [ ] Add cell-aware paths for objects, temp files, and quarantine, and per-cell temp sweeping.
+- [ ] Test path safety and symlinks, and test two databases with separate roots that use the same cell number and sha without colliding.
+
+**Done means.** Paths resolve to the caller's cell when configured and to the existing layout otherwise.
+
+**Exit gate.** `tests/test_10_unity.sh`, `tests/test_74_blob.sh`.
+
+## Phase 3 — Cell Enforcement
+
+**Goal.** Enforce cells on every blob entry point.
+
+**Entry gate.** Phase 2 complete.
+
+**Work items.**
+
+- [ ] Carry validated claims through immediate HTTP requests and buffered uploads.
+- [ ] Enforce cells for GET, info, probe, PUT, reconcile, and all Lua `H.blob` functions.
+- [ ] Return identical 404 responses for another cell's blob and a nonexistent blob.
+- [ ] Return the session-claims security error for a missing or invalid cell claim.
+- [ ] Bind upload tokens to database and cell; make `created` reflect the caller's cell.
+
+**Done means.** Two cells are isolated in both directions for photos, documents, and audio; unconfigured stores pass existing tests.
+
+**Exit gate.** `tests/test_74_blob.sh`, `tests/test_10_unity.sh`, `tests/test_43_scripting.sh`, `tests/test_11_leaks_like_a_sieve.sh`, `tests/test_91_cppcheck.sh`.
+
+## Phase 4 — Usage and Quotas
+
+**Goal.** Report usage and enforce optional quotas.
+
+**Entry gate.** Phase 3 complete.
+
+**Work items.**
+
+- [ ] Add the usage endpoint and Lua usage function.
+- [ ] Enforce `BlobCellQuotaQueryRef` in shared upload code, including concurrent uploads.
+- [ ] Test binary quota values and "MB"/"GB" display.
+- [ ] Test duplicate uploads, exact quota, quota exceeded, query failure, and values above 2 GiB.
+
+**Done means.** No HTTP or Lua upload can exceed a configured quota.
+
+**Exit gate.** `tests/test_74_blob.sh`, `tests/test_10_unity.sh`, `tests/test_11_leaks_like_a_sieve.sh`.
+
+## Phase 5 — amanapada Preparation and Migration
+
+**Goal.** Move t-amanapada blobs into cells and prove isolation.
+
+**Entry gate.** Phase 4 complete, and amanapada session claims are enabled. Andrew approves the maintenance window.
+
+**Work items.**
+
+- [ ] Perform every step in the appendix.
+- [ ] Update and run `npm run test:isolation`.
+
+**Done means.** Checksums match, both families can read their own blobs, and cross-family blob tests return 404.
+
+**Exit gate.** Migration manifest verification and `npm run test:isolation`.
+
+## Phase 6 — Docs and Full Regression
+
+**Goal.** Finish documentation and prove nothing else changed.
+
+**Entry gate.** Phase 4 complete; documentation may be written before or alongside Phase 5.
+
+**Work items.**
+
+- [ ] Update `docs/H/api/blob/blob_endpoints.md`, `docs/H/api/blob/blob_operator.md`, `docs/H/core/configuration.md`, Lua docs, and `docs/H/tests/test_74_blob.md`.
+- [ ] Run the full suite.
+
+**Done means.** The full test suite passes and docs describe the feature.
+
+**Exit gate.** `tests/test_00_all.sh`, `tests/test_90_markdownlint.sh`.
+
+## Appendix — amanapada Migration
+
+Plan only. Nothing below has been executed. Scope is **t-amanapada only**. Leave the t-500nodes rollback copy completely untouched: do not move, copy over, delete, reconfigure, or test against its files or database.
+
+### Inventory checked on 2026-12-29
+
+Root: `/fvl/tnt/t-amanapada/amanapada-blobs`.
+
+| Item | Count | Bytes | Action |
+| --- | --- | --- | --- |
+| `sha256/` encrypted objects | 169 | 41,580,272 | Move to `1/sha256/` |
+| `.blob-unlock` | 1 | 59 | Leave at the root |
+| `tmp/`, `quarantine/` | 0 | 0 | Nothing to move; recheck at cutover |
+| **Total** | **170** | **41,580,331** | |
+
+The 169 object files match the 169 rows in `amanapada.blobs` exactly, with no missing or extra files. Those rows total 41,574,188 plaintext bytes; 169 × 36 bytes of encryption overhead accounts for the difference.
+
+A read-only search of amanapada's database found these hashes in `documents` (104 rows), `notes` (1 row), and `actions` (134 rows). The matching document and note rows belong to tree 1; `actions` is an audit log. Two registry blobs are not referenced by `documents`. Move all 169, including those two, into tree 1, consistent with the stated inventory.
+
+**Fixture.** Family B (tree 9001) currently has **no blob file**. Live document `900001` stores its preview and content inline as `data:text/plain;base64,...` in `file_preview` and `file_data`, and has no blob hash. `tests/isolation/fixture.mjs` creates it that way. The fixture's documents, notes, and memorials contain no blob references. No existing file therefore moves to `9001/`; create a new, distinct Family B blob after cutover.
+
+**Database references.** Confirmed: amanapada stores content identifiers, not filesystem paths. Uploaded documents keep the sha in `collection.amanapada.blobSha256` and `collection.amanapada.previewSha256` (see `docBlobHashes()` in `src/api.js`); note audio similarly stores a blob reference. **No change to `amanapada.documents` or other amanapada application data is needed.** Only Hydrogen's own registry needs the new cell tables described above.
+
+### Prepare before the maintenance window
+
+1. Update `scripts/build-memoriam.mjs`. Its `blobFilePath()` builds `<root>/sha256/...` directly. Pass the memorial's `tree_id` through `exportPortrait()` and `loadPhotoBytes()` and read only `<root>/<tree_id>/sha256/...`. Public copies remain where they are.
+2. Update `src/blob-store.js`. The browser Cache API store `amanapada-blobs-v1` and the in-memory object URLs are keyed by blob sha or URL alone, and `fetchBlob()` returns a cached blob before contacting the server. Key and clear these caches by signed-in account and tree, delete the old cache version on upgrade, and clear memory when the account or tree changes. Show a clear message for quota errors.
+3. Add amanapada's quota query and the fixture support described below. Prepare the fixture upload so it can run through the authenticated Blob API as Family B.
+4. Recheck live counts during the dry run.
+
+### Cutover
+
+1. **Stop writers.** Pause or stop all t-amanapada web and MCP Hydrogen replicas, and pause memorial builds and other jobs that read the blob directory. Record each deployment's replica count. Do not run a rolling deployment that leaves old and new replicas serving different layouts.
+2. **Dry-run listing.** Write a manifest, outside the blob root, listing every file: relative source path, destination path, size, owner, mode, and SHA-256 of the encrypted bytes. Expected mapping:
+   - `sha256/ab/cd/<rest>` → `1/sha256/ab/cd/<rest>`
+   - `.blob-unlock` → unchanged.
+   - Any nonempty `tmp/` or `quarantine/` entry is reported and reviewed before proceeding.
+   Abort if `1/` or `9001/` already exists, if a symlink or unexpected file exists, or if object files and registry rows disagree.
+3. **Backup.** Copy the entire root, preserving ownership and modes, to a timestamped directory such as `/mnt/extra/backups/amanapada-blobs-<timestamp>-pre-cells/`. Use independent copies, not hard links. Verify the backup against the manifest. Back up the Hydrogen registry tables and the configuration separately. Back up the encryption key only through its existing separate backup procedure.
+4. **Move.** Create `<root>/1/` with owner `hydrogen:festival` and mode `2775`, then rename the whole `<root>/sha256` directory to `<root>/1/sha256`. Create `<root>/1/tmp` and `<root>/1/quarantine` with the same ownership and mode. Leave `.blob-unlock` in place.
+5. **Backfill registry.** Apply the Acuranzo migrations and insert one `blob_cell_objects` row per existing registry row, with store `media` and `cell_id` 1, preserving length, content type, and timestamps. Keep the legacy registry rows until the backup is retired.
+6. **Verify checksums.** Run `sha256sum -c` against the manifest mapped to the new paths. Compare file count and total bytes with the manifest, and confirm that `<root>/sha256` no longer contains objects. Once Hydrogen is running, decrypt sample files through authenticated requests and compare their plaintext SHA-256 with their ids.
+7. **Enable.** Add `"BlobCell": "tree_id"` and the quota query to the amanapada database connection. Start only enough service for verification, with public traffic still closed if possible. Reconcile must report no problems for cell 1.
+8. **Create Family B fixture blobs.** Activate the fixture as the isolation test does and upload a small, unique Family B file through `PUT /api/blob/media/<sha256>` as the Family B owner, producing a file under `<root>/9001/`. Keep document `900001` inline unless a separate change is wanted; the test can store the fixture blob id in its test code. Park the fixture again afterward.
+9. **Deploy and test.** Deploy the updated amanapada frontend and memorial build. Users need tokens containing session claims. Run the isolation tests, check a Family A read of document 5008, and confirm a public In Memoriam portrait still loads without signing in.
+10. **Reopen** traffic and restore the original replica counts.
+
+Keep the backup and legacy registry until verification is complete and Andrew approves their removal. After that, remove the legacy registry rows that were migrated, so deleting a family later leaves no legacy metadata for it. The backup itself remains subject to normal backup retention.
+
+### Rollback
+
+1. Stop all t-amanapada web and MCP replicas and pause memorial builds again.
+2. If any writes occurred after cutover, first make a separate snapshot of the current root and of both registries.
+3. Move `<root>/1/sha256` back to `<root>/sha256`. The live cell 1 contains the original files plus any later Family A uploads. Verify original files against the initial manifest.
+4. If the moved files are damaged or missing, restore the original `sha256/` from the verified backup copy, then reapply later Family A files from the snapshot.
+5. Do **not** merge Family B or other cells into the flat store, because that would make their files readable by every family. Preserve those cells separately and report them for a decision.
+6. Restore the legacy registry where needed, and copy later Family A registry rows into the legacy `blobs` table.
+7. Remove `BlobCell` and its quota setting, restore the previous frontend and memorial build, restart, verify Family A reads, and reopen.
+8. Leave t-500nodes untouched during rollback as well.
+
+### Isolation test changes
+
+Update `tests/isolation/verify-isolation.mjs`, `tests/isolation/fixture.mjs`, and `tests/isolation/README.md`:
+
+- The B→A tests for `GET /api/blob/media/<Family A sha256>` and `POST /api/blob/media/probe` change from leak to **pass**, and must expect **exactly 404**. The current assertions accept any status other than 200, which would let a 500 or 403 pass incorrectly.
+- Get the probe's `byte_len` from the registry. The current probe test uses the byte length returned to Family B; after the fix that response is only an error body.
+- Add B→A and A→B checks for GET, info, and probe, using Family A's document 5008 and the new Family B blob.
+- Add positive checks: each family gets 200 for its own blob.
+- Add a missing-claim or invalid-claim check expecting the security error, using a controlled test token.
+- Add an upload test on synthetic content: Family B uploading the same bytes as a Family A blob creates its own copy, and deduplicates within Family B. Run this separately so it does not invalidate the cross-family 404 checks.
+- The fixture setup creates its blob when missing. Teardown removes only `<root>/9001/`, its cell registry rows, and its fixture data, and never touches `<root>/1/`.

@@ -39,6 +39,11 @@ H.notify.send, H.notify.send_sync
 H.mcp.{list, call, call_async}
 H.nats.{broadcast, broadcast_sync, status, instances}
 H.blob.{probe, put, get, info}
+H.json.{encode, decode, array, null}
+H.str.{trim, lower_utf8, upper_utf8, fold_accents, html_escape, url_encode, url_decode}
+H.crypto.{sha256_hex, hmac_sha256_hex, random_hex, base64_encode, base64_decode}
+H.uuid.v4
+H.time.{parse_iso, format_utc, format_tz}
 H.system_token
 ```
 
@@ -48,7 +53,7 @@ The exact list grows as later phases land. Anything not listed above is not yet 
 
 | Status | Feature |
 | -------- | --------- |
-| ✅ Implemented | All `H.*` functions listed above, including dual-mode `H.mail.send` / `H.mail.send_sync` (template + freeform), `H.set_result_json`, `H.mcp.list` / `H.mcp.call` / `H.mcp.call_async`, `H.nats.broadcast` / `H.nats.broadcast_sync` / `H.nats.status` / `H.nats.instances`, and `H.blob.probe` / `H.blob.put` / `H.blob.get` / `H.blob.info` when `scripts.options` lists a store |
+| ✅ Implemented | All `H.*` functions listed above, including dual-mode `H.mail.send` / `H.mail.send_sync` (template + freeform), `H.set_result_json`, `H.json`, `H.str`, `H.crypto`, `H.uuid.v4`, `H.time`, `H.mcp.list` / `H.mcp.call` / `H.mcp.call_async`, `H.nats.broadcast` / `H.nats.broadcast_sync` / `H.nats.status` / `H.nats.instances`, and `H.blob.probe` / `H.blob.put` / `H.blob.get` / `H.blob.info` when `scripts.options` lists a store |
 | ✅ Implemented | REST client script invoke: JWT `POST /api/conduit/script`, `GET /api/conduit/script/{job_id}` ([script.md](/docs/H/api/conduit/script.md)) |
 | 🔒 Permanent shim | `H.notify.send` / `H.notify.send_sync` always return `"notify: deferred to mailrelay rules"` (no channel map; use `H.mail`) |
 | ⏭️ Deferred | `H.scoreboard.submit` with DB-backed script loading (Phase 20+), `H.scoreboard.cancel` (Phase 11+), durable workflow engine, advanced sandboxing, public/no-JWT invoke, WebSocket job progress |
@@ -784,6 +789,94 @@ if not record then
 else
     local plain, content_type = H.blob.get("mail", record.id)
 end
+```
+
+## `H.json`
+
+Compact JSON through the same encoder `H.set_result_json`, MCP, and NATS use. Success is one value. Failure is `nil` and an error string. The call does not raise.
+
+```lua
+text, err = H.json.encode(value)
+value, err = H.json.decode(text)
+tbl = H.json.array(tbl)   -- argument optional
+H.json.null
+```
+
+- `encode` with no argument is `nil, "missing value"`. An unsupported type, a depth past 64, invalid UTF-8, or a tagged array that is not a `1..n` sequence is `nil, "encode failed"`. The highest accepted index is 1000000. A hole in a tagged array becomes JSON `null`.
+- A Lua nil and `H.json.null` both encode as `null`. A top-level nil encodes as `null`. An empty tagged array encodes as `[]`. A plain empty table encodes as `{}`.
+- `decode` of a non-string or invalid JSON is `nil, "bad json"` or `nil` plus jansson's text. Arrays come back 1-indexed and tagged, so `encode(decode("[]"))` is `"[]"`. JSON `null` is the `H.json.null` sentinel. Query-result rows still use Lua nil for JSON null.
+- `array` tags the given table, or a fresh table when the argument is absent or nil, and returns that table. Any other type is `nil, "bad table"`.
+- `H.json.null` is one userdata per Lua state. `==` compares it.
+
+```lua
+local tags = H.json.encode(H.json.array({}))  -- "[]"
+local note = H.json.encode(H.json.null)       -- "null"
+```
+
+## `H.str`
+
+Byte and UTF-8 string helpers. Success is one string. Failure is `nil` and an error string.
+
+```lua
+H.str.trim(s)
+H.str.lower_utf8(s)
+H.str.upper_utf8(s)
+H.str.fold_accents(s)
+H.str.html_escape(s)
+H.str.url_encode(s)
+H.str.url_decode(s)
+```
+
+- A missing value or a non-string is `nil, "bad string"`. An empty string is `""`. Allocation failure is `nil, "out of memory"`.
+- `trim`, `lower_utf8`, `upper_utf8`, and `fold_accents` return `nil, "bad utf8"` on invalid UTF-8. `html_escape`, `url_encode`, and `url_decode` accept any byte string.
+- `trim` drops leading and trailing Unicode White_Space. Interior whitespace stays.
+- Case is Unicode 17 simple case: one code point in, one code point out. It is not locale-sensitive. `I` becomes `i`. `ß` stays `ß`.
+- `fold_accents` is that simple lowercase, then canonical decomposition, then combining marks are dropped. Hangul syllables stay intact. `ß`, `æ`, `œ`, `ø`, and `ł` stay themselves. `H.str.fold_accents("Émile François Müller")` is `"emile francois muller"`.
+- `html_escape` replaces `& < > " '` with `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&#39;`. `&` is escaped on its own byte.
+- URL encoding is RFC 3986. Unreserved bytes stay. Space is `%20`. `+` stays `+` on decode. A bad `%` sequence is `nil, "bad url"`.
+
+## `H.crypto` and `H.uuid`
+
+Digests, random bytes, Base64, and a random UUID. Success is one string. Failure is `nil` and an error string. An embedded NUL is part of the Lua string.
+
+```lua
+H.crypto.sha256_hex(bytes)
+H.crypto.hmac_sha256_hex(key, message)
+H.crypto.random_hex(n_bytes)
+H.crypto.base64_encode(bytes, url_safe)
+H.crypto.base64_decode(text, url_safe)
+H.uuid.v4()
+```
+
+- A missing value or a non-string is `nil, "bad string"`. An empty string is valid. SHA-256 of `""` is the empty digest. HMAC of an empty key or an empty message is valid. Allocation failure is `nil, "out of memory"`.
+- `sha256_hex` and `hmac_sha256_hex` return 64 lowercase hex characters. The HMAC key is the first argument. `H.crypto.sha256_hex("abc")` is `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`.
+- `random_hex` takes a Lua integer from 1 through 4096 and returns `2 * n_bytes` lowercase hex characters. Any other count is `nil, "bad count"`. `RAND_bytes` failure is `nil, "random failed"`.
+- Base64: absent or `false` is the standard alphabet with padding. `true` is base64url, and encode omits padding. Decode accepts optional padding on both alphabets and rejects the other alphabet, whitespace, and non-zero unused bits. Those failures are `nil, "bad base64"`. A flag that is not a boolean is `nil, "bad flag"`. `H.crypto.base64_encode("hello")` is `"aGVsbG8="`. `H.crypto.base64_encode("hello", true)` is `"aGVsbG8"`.
+- `H.uuid.v4` ignores extra arguments. The result is 36 lowercase hex characters with hyphens, version nibble `4`, and a variant nibble of `8`, `9`, `a`, or `b`.
+
+## `H.time`
+
+UTC epoch seconds and `strftime` formatting. `H.system.now()` and `H.system.now_iso()` remain the "right now" calls. Success is one value. Failure is `nil` and an error string. Bad input is not logged again.
+
+```lua
+epoch, err = H.time.parse_iso(text)
+text, err = H.time.format_utc(epoch, fmt)
+text, err = H.time.format_tz(epoch, tz_name, fmt)
+```
+
+- `parse_iso` of a missing value or a non-string is `nil, "bad string"`. An empty string, trailing junk, a second field of 60, a naive `T` time, or an invalid calendar date is `nil, "bad iso"`.
+- `YYYY-MM-DD` is 00:00:00 UTC. `YYYY-MM-DD HH:MM:SS` may omit the zone, and a missing zone means UTC. `T` and `t` require `Z`, `z`, `±HH`, `±HHMM`, or `±HH:MM`. One ASCII space only. A fraction is 1–9 digits and is truncated. The result is a Lua integer of UTC seconds. An offset east of UTC is subtracted.
+- `format_utc` and `format_tz` take an integral Lua number, so `H.system.now()` works. A numeric string, a fraction, or a value `gmtime_r` rejects is `nil, "bad epoch"`.
+- The format is passed to `strftime`. `""` returns `""`. A missing format, an embedded NUL, a format longer than 8192 bytes, a result longer than 4096 bytes, or a `strftime` failure is `nil, "bad format"`. `format_utc` forces `%z %Z` to `+0000 UTC`.
+- `format_tz` reads `/usr/share/zoneinfo` and does not change the process `TZ`. A missing name, a non-string, an empty name, or a name that is not a relative path of at most 64 characters from `[A-Za-z0-9/_+-]` is `nil, "bad timezone"`. A well-formed name that is not a regular file under that directory formats as UTC. The offset is the one in effect at that epoch.
+- Allocation failure is `nil, "out of memory"`.
+
+```lua
+local epoch = H.time.parse_iso("2020-01-15T20:00:00Z")
+local local_time = H.time.format_tz(epoch, "America/Vancouver",
+    "%Y-%m-%dT%H:%M:%S%z")
+-- local_time == "2020-01-15T12:00:00-0800"
+-- H.time.parse_iso(local_time) == epoch
 ```
 
 ## What This Document Does Not Cover

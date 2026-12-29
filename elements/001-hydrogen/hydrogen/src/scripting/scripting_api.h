@@ -476,4 +476,52 @@ void H_lua_install_json(lua_State* L);
  */
 void H_lua_install_str(lua_State* L);
 
+/*
+ * LUA_SUPPORT Phase 3. Installs H.crypto and H.uuid.
+ *
+ *   H.crypto.sha256_hex(bytes) -> string
+ *       64 lowercase hex characters. An empty string is the empty
+ *       digest. nil, "bad string" when the value is missing or not
+ *       a string.
+ *   H.crypto.hmac_sha256_hex(key, msg) -> string
+ *       64 lowercase hex characters. The key is the first argument.
+ *       An empty key and an empty message are valid.
+ *   H.crypto.random_hex(n_bytes) -> string
+ *       2 * n_bytes lowercase hex characters. n_bytes is a Lua
+ *       integer from 1 through 4096. nil, "bad count" otherwise.
+ *       nil, "random failed" when RAND_bytes fails.
+ *   H.crypto.base64_encode(bytes [, url_safe]) -> string
+ *   H.crypto.base64_decode(str [, url_safe]) -> string
+ *       Absent or false is standard Base64 with padding. true is
+ *       base64url and encode omits padding. Decode accepts optional
+ *       padding on both alphabets and rejects the other alphabet,
+ *       whitespace, and non-zero unused bits. nil, "bad base64" or
+ *       nil, "bad flag". An empty string is "".
+ *   H.uuid.v4() -> string
+ *       36 lowercase hex characters with hyphens. Version nibble 4,
+ *       variant 10xx. Extra arguments are ignored.
+ *
+ * Allocation failure is nil, "out of memory".
+ */
+void H_lua_install_crypto(lua_State* L);
+
+/*
+ * LUA_SUPPORT Phase 4. Installs H.time.
+ *
+ *   H.time.parse_iso(str) -> integer
+ *       UTC epoch seconds. YYYY-MM-DD is 00:00:00 UTC.
+ *       YYYY-MM-DDTHH:MM:SS requires Z or a numeric offset.
+ *       YYYY-MM-DD HH:MM:SS may omit the zone (UTC). A fraction
+ *       is truncated. nil, "bad string" or nil, "bad iso".
+ *   H.time.format_utc(epoch, fmt) -> string
+ *   H.time.format_tz(epoch, tz_name, fmt) -> string
+ *       strftime. The epoch is an integral Lua number. The format
+ *       is at most 8192 bytes and the result at most 4096.
+ *       An unknown IANA name formats as UTC. A missing or
+ *       non-string name is nil, "bad timezone". nil, "bad epoch"
+ *       or nil, "bad format". The zone is read from
+ *       /usr/share/zoneinfo. The process TZ is not changed.
+ */
+void H_lua_install_time(lua_State* L);
+
 #endif /* HYDROGEN_SCRIPTING_SCRIPTING_API_H */

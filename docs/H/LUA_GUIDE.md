@@ -391,6 +391,34 @@ H.system.instance_id()  -- stable UUID for this process
 H.system.version()      -- Hydrogen version string
 ```
 
+### JSON, strings, crypto, and time
+
+Full contracts, including the error strings, are in [lua_api.md](/docs/H/core/subsystems/scripting/lua_api.md). These are the calls report and tool scripts usually need.
+
+```lua
+local tags = H.json.encode(H.json.array({}))   -- "[]"
+local note = H.json.encode(H.json.null)        -- "null"
+local back = H.json.decode(tags)               -- tagged array; encodes as []
+
+local name = H.str.fold_accents("Émile François Müller")
+-- name == "emile francois muller"
+local safe = H.str.html_escape([[Tom & Jerry's <b>"show"</b>]])
+
+local digest = H.crypto.sha256_hex("abc")
+local mac = H.crypto.hmac_sha256_hex("key",
+    "The quick brown fox jumps over the lazy dog")
+local packed = H.crypto.base64_encode("hello")       -- "aGVsbG8="
+local token = H.crypto.base64_encode("hello", true)  -- "aGVsbG8"
+local id = H.uuid.v4()
+
+local epoch = H.time.parse_iso("2020-01-15T20:00:00Z")
+local local_time = H.time.format_tz(epoch, "America/Vancouver",
+    "%Y-%m-%dT%H:%M:%S%z")
+-- local_time == "2020-01-15T12:00:00-0800"
+```
+
+`H.json.array` marks a table so an empty list stays `[]`. A plain `{}` encodes as `{}`. `H.uuid.v4` is 36 lowercase hex characters with hyphens, version nibble `4`. `format_tz` reads `/usr/share/zoneinfo` and leaves the process timezone alone. An unknown well-formed name formats as UTC.
+
 ### Cooperative loops (Orchestrator)
 
 ```lua

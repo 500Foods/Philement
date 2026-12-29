@@ -17,6 +17,7 @@ This script validates:
 - One-shot scoreboard probes: `H.scoreboard.get` / `cancel` (plus list/submit on the tick path)
 - One-shot LLM probes: `H.llm.list_sync`, `H.llm.list` + `H.wait`, and `H.llm.call` + `H.wait` against `tests/lib/mock_llm` when available (`HYDROGEN_LLM_PROBE_MODEL`, SQLite endpoint rewrite)
 - One-shot system probes: `H.system.*`, `H.gc.*`, `H.log.trace` / `debug` / `fatal`
+- One-shot helper probe on the SQLite-seeded Orchestrator: `H.json`, `H.str`, `H.crypto`, `H.uuid`, and `H.time`
 - One-shot host-API error handles: missing `H.query` / `H.altquery` / `H.authquery` / `H.http` args, bad JWT, typed query params
 - Clean shutdown with Lua state cleanup
 - Graceful handling of disabled or missing Orchestrator rows
@@ -105,6 +106,19 @@ All test configs use dedicated ports in the `1543x` / `1544x` range. These ports
 3. Wait for `READY FOR REQUESTS`
 4. Assert the log contains `"using the single configured database"` (fallback) or `"no DefaultDatabase configured"`
 5. Send SIGTERM, assert clean shutdown
+
+## Lua helper probe
+
+SQLite and SQLite (no default DB) reseed `Orchestrators.Orchestrator` from [`orchestrator.lua`](/elements/001-hydrogen/hydrogen/src/scripting/orchestrator.lua) before launch. Those two runs fail unless the log contains `Orchestrator: helpers_probe ok`. The other engines keep the scripts-table copy and are not scored on this line.
+
+The probe logs that line only when every check matches:
+
+- `H.json.encode(H.json.array({}))` is `[]`, and decode/encode round-trips `[]`, `{}`, and `null`
+- `H.str.fold_accents("Émile François Müller")` is `emile francois muller`
+- `H.str.html_escape` of `Tom & Jerry's <b>"show"</b>` is `Tom &amp; Jerry&#39;s &lt;b&gt;&quot;show&quot;&lt;/b&gt;`
+- `H.crypto.sha256_hex("abc")`, `H.crypto.hmac_sha256_hex("key", fox)`, and `H.crypto.base64_encode` / `base64_decode` of `hello` match the known vectors
+- `H.uuid.v4()` is 36 lowercase hex characters, version nibble `4`, variant nibble `8`, `9`, `a`, or `b`
+- `H.time.format_tz(1579118400, "America/Vancouver", "%Y-%m-%dT%H:%M:%S%z")` is `2020-01-15T12:00:00-0800`, and `H.time.parse_iso` of that string returns `1579118400`
 
 ## Expected Results
 

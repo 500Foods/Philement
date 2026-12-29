@@ -418,6 +418,10 @@ void H_lua_install_api(lua_State* L) {
     H_lua_install_json(L);
     // LUA_SUPPORT Phase 2: H.str trim, case, accent fold, HTML, URL.
     H_lua_install_str(L);
+    // LUA_SUPPORT Phase 3: H.crypto digests and H.uuid.v4.
+    H_lua_install_crypto(L);
+    // LUA_SUPPORT Phase 4: H.time parse and format.
+    H_lua_install_time(L);
     // Phase 11: cooperative shutdown primitives and scoreboard
     // access. Both replace Phase 3 placeholder sub-tables of the
     // same names (H.sleep and H.shutdown_requested) or populate

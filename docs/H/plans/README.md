@@ -81,9 +81,13 @@ Phase 0 approved the same day. Phases 1–3 applied 2026-10-07.
 Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed, 0 failed). Phase 11 closed 2026-10-08 on the forward load plus Test 73 `test_73_20261008_085126` (178/178 on all eight engines). The reverse half of tests 32–39 was not run. Phase 12 closed 2026-10-08 on Test 73 1.0.4 `test_73_20261008_145836` (276/276 on all eight engines). Phase 13 closed 2026-10-08. Andrew reported that all Unity tests pass and `mkp` passes. He did not quote a count. Phase 14 closed 2026-10-08 on Test 73 1.0.5 `test_73_20261008_173729` (300/300 on all eight engines, harness 22/22, 314.196s). Phase 15 closed 2026-10-08 on Test 73 1.0.7 diagnostics `test_73_20261008_221958` (321/321 on all eight engines, harness 22 pass, 0 fail, 328.966s). Every engine log shows argent AVAIL = LOAD = APPLY = 2069. Work item 15.4 is checked. The full Test 31 harness was not run. Tests 32–39 were not in this report. Phase 16 opened 2026-10-08 and is waiting on Andrew. No new migration. The agent does not apply.
 `H.http.request` allowlist is `GET`, `POST`, `PUT`, `DELETE`, `PROPFIND`, `REPORT`, `MKCALENDAR`, and `PROPPATCH`. `H.http.get` and `H.http.post` call that path.
 
-### [LUA SUPPORT PLAN](/docs/H/plans/LUA_SUPPORT.md)
+### [BLOB AUTH PLAN](/docs/H/plans/BLOB_AUTH_PLAN.md)
 
-Upgrading our Hydrogen-Lua interface to support more helper functions, primarily originating from requests in the Amanapada project. Phase 2 (`H.str`) closed 2026-12-28. Next is Phase 3 (`H.crypto` & `H.uuid`).
+Per-cell blob folders (`BlobCell`). Design questions answered 2026-12-29. No source, migration, or config has been changed.
+
+### [SESSION CLAIMS PLAN](/docs/H/plans/SESSION_CLAIMS_PLAN.md)
+
+JWT claims beyond `database` on authenticated Conduit and blob calls. Design questions answered 2026-12-28. The blob design moved to the Blob Auth plan. No source, migration, or config has been changed.
 
 ### [OATH 21 PLAN](/docs/H/plans/OAUTH_21_PLAN.md)
 
@@ -116,6 +120,7 @@ Full index: [`complete/README.md`](/docs/H/plans/complete/README.md). Highlights
 | Lua scripting | [LUA_PLAN_COMPLETE.md](/docs/H/plans/complete/LUA_PLAN_COMPLETE.md) |
 | Lua client script invoke | [LUA_CLIENT_COMPLETE.md](/docs/H/plans/complete/LUA_CLIENT_COMPLETE.md) |
 | Lua 5.5 embed upgrade | [LUA_55_PLAN_COMPLETE.md](/docs/H/plans/complete/LUA_55_PLAN_COMPLETE.md) |
+| Lua standard helpers | [LUA_SUPPORT_COMPLETE.md](/docs/H/plans/complete/LUA_SUPPORT_COMPLETE.md) |
 | Mail Relay blackbox | [MAILRELAY_BLACKBOX_PLAN_COMPLETE.md](/docs/H/plans/complete/MAILRELAY_BLACKBOX_PLAN_COMPLETE.md) |
 | MCP server | [MCP_COMPLETE.md](/docs/H/plans/complete/MCP_COMPLETE.md) |
 | NATS client | [NATS_PLAN_COMPLETE.md](/docs/H/plans/complete/NATS_PLAN_COMPLETE.md) |

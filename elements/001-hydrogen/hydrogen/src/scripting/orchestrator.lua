@@ -36,12 +36,14 @@
 --   7. Once, exercises H.system / H.gc / H.log.trace|debug|fatal plus
 --      typed query params, H.altquery_sync, H.http.get_sync, H.llm.list,
 --      and host-API error handles so blackbox covers those C paths.
---   8. Every TICK_MS, lists active scripts whose next_run is due
+--   8. Once, checks H.json, H.str, H.crypto, H.uuid, and H.time.
+--      "helpers_probe ok" is logged only when every check matches.
+--   9. Every TICK_MS, lists active scripts whose next_run is due
 --      (in real deployments this would be QueryRef #088; in this
 --      reference it just lists the local scoreboard and submits
 --      a sample "tick" job when the queue is idle, to exercise
 --      the worker pool end-to-end).
---   9. Exits cleanly when H.shutdown_requested() is true.
+--  10. Exits cleanly when H.shutdown_requested() is true.
 
 local TICK_MS = 1000
 
@@ -506,6 +508,91 @@ local function run_api_error_probe()
     H.log.info("Orchestrator: api_error_probe ok")
 end
 
+-- One-shot checks for the standard helpers. The ok line is the Test 43
+-- gate on SQLite, which reseeds this file. A mismatch logs a warning
+-- and does not emit the ok line.
+local function run_helpers_probe()
+    local function helpers_fail(what)
+        H.log.warn("Orchestrator: helpers_probe %s", what)
+    end
+
+    if type(H.json) ~= "table" or type(H.str) ~= "table"
+        or type(H.crypto) ~= "table" or type(H.uuid) ~= "table"
+        or type(H.time) ~= "table" then
+        helpers_fail("missing namespace")
+        return
+    end
+
+    if H.json.encode(H.json.array({})) ~= "[]" then
+        helpers_fail("empty array")
+        return
+    end
+    if H.json.encode(H.json.decode("[]")) ~= "[]" then
+        helpers_fail("array round-trip")
+        return
+    end
+    if H.json.encode(H.json.decode("{}")) ~= "{}" then
+        helpers_fail("object round-trip")
+        return
+    end
+    if H.json.encode(H.json.null) ~= "null"
+        or H.json.encode(H.json.decode("null")) ~= "null" then
+        helpers_fail("null")
+        return
+    end
+
+    if H.str.fold_accents("Émile François Müller")
+        ~= "emile francois muller" then
+        helpers_fail("fold")
+        return
+    end
+    local raw = [[Tom & Jerry's <b>"show"</b>]]
+    local esc = [[Tom &amp; Jerry&#39;s &lt;b&gt;&quot;show&quot;&lt;/b&gt;]]
+    if H.str.html_escape(raw) ~= esc then
+        helpers_fail("html")
+        return
+    end
+
+    local sha_abc =
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    if H.crypto.sha256_hex("abc") ~= sha_abc then
+        helpers_fail("sha256")
+        return
+    end
+    local fox = "The quick brown fox jumps over the lazy dog"
+    local hmac =
+        "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
+    if H.crypto.hmac_sha256_hex("key", fox) ~= hmac then
+        helpers_fail("hmac")
+        return
+    end
+    if H.crypto.base64_encode("hello") ~= "aGVsbG8="
+        or H.crypto.base64_encode("hello", true) ~= "aGVsbG8"
+        or H.crypto.base64_decode("aGVsbG8=") ~= "hello" then
+        helpers_fail("base64")
+        return
+    end
+
+    local id = H.uuid.v4()
+    local uuid_pat =
+        "^%x%x%x%x%x%x%x%x%-%x%x%x%x%-4%x%x%x%-[89ab]%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$"
+    if type(id) ~= "string" or id:match(uuid_pat) == nil then
+        helpers_fail("uuid")
+        return
+    end
+
+    local epoch = 1579118400
+    local want = "2020-01-15T12:00:00-0800"
+    local formatted = H.time.format_tz(epoch, "America/Vancouver",
+        "%Y-%m-%dT%H:%M:%S%z")
+    if formatted ~= want or H.time.parse_iso(formatted) ~= epoch then
+        helpers_fail("time")
+        return
+    end
+
+    H.log.info("Orchestrator: helpers_probe ok")
+end
+
 local query_probed = false
 local mail_probed = false
 local http_probed = false
@@ -513,6 +600,7 @@ local scoreboard_probed = false
 local llm_probed = false
 local system_probed = false
 local api_error_probed = false
+local helpers_probed = false
 local iterations = 0
 while not H.shutdown_requested() do
     iterations = iterations + 1
@@ -583,6 +671,14 @@ while not H.shutdown_requested() do
         local ok_e, err_e = pcall(run_api_error_probe)
         if not ok_e then
             H.log.warn("Orchestrator: api_error_probe failed: %s", tostring(err_e))
+        end
+    end
+
+    if not helpers_probed then
+        helpers_probed = true
+        local ok_help, help_err = pcall(run_helpers_probe)
+        if not ok_help then
+            H.log.warn("Orchestrator: helpers_probe failed: %s", tostring(help_err))
         end
     end
 

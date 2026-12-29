@@ -31,6 +31,7 @@
 # H.mail repo helpers via Orchestrator mail_repo_probe on SQLite-seeded source,
 # H.http get/post/get_sync against HYDROGEN_HTTP_PROBE_BASE, H.scoreboard get/cancel,
 # H.llm list/call against a local mock LLM, H.system/H.gc/H.log.trace|debug|fatal,
+# H.json/H.str/H.crypto/H.uuid/H.time on the SQLite-seeded source,
 # and host-API error handles) so blackbox coverage includes the scripting query,
 # mail, HTTP, scoreboard, LLM, system, and submit-error stacks when
 # fixtures are seeded and Mail Relay is enabled. Full H.mail repo blackbox
@@ -43,6 +44,7 @@
 # start_mock_llm / stop_mock_llm
 
 # CHANGELOG
+# 2.10.0 - 2026-12-28 - SQLite runs require Orchestrator: helpers_probe ok
 # 2.9.0 - 2026-11-09 - Engines filtered by HYDROGEN_ENGINES (tests/lib/engine_utils.sh)
 # 2.8.1 - 2026-10-01 - Config checks keep one result for the configuration-file subtest
 # 2.8.0 - 2026-09-30 - Eighth engine: MSSQL on schema demoms (ports 15437, 15447)
@@ -77,7 +79,7 @@ TEST_NAME="Scripting  {BLUE}engines: 8{RESET}"
 TEST_ABBR="SCR"
 TEST_NUMBER="43"
 TEST_COUNTER=0
-TEST_VERSION="2.9.0"
+TEST_VERSION="2.10.0"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "$(dirname "${BASH_SOURCE[0]}")/lib/framework.sh"
@@ -295,7 +297,7 @@ if [[ "${EXIT_CODE}" -eq 0 ]]; then
     # Analyze results sequentially for clean output.
     successful_configs=0
     for test_config in "${!SCRIPTING_TEST_CONFIGS[@]}"; do
-        IFS=':' read -r config_file log_suffix _ description <<< "${SCRIPTING_TEST_CONFIGS[${test_config}]}"
+        IFS=':' read -r config_file log_suffix config_engine description <<< "${SCRIPTING_TEST_CONFIGS[${test_config}]}"
 
         log_file="${LOGS_DIR}/test_${TEST_NUMBER}_${TIMESTAMP}_${log_suffix}.log"
         result_file="${LOG_PREFIX}${TIMESTAMP}_${log_suffix}.result"
@@ -365,6 +367,21 @@ if [[ "${EXIT_CODE}" -eq 0 ]]; then
             else
                 print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "${description}: RSS grew ${rss_delta}KB (> 15 MB) during tick window — possible scoreboard leak"
                 EXIT_CODE=1
+            fi
+
+            # The source-seeded Orchestrator runs only on SQLite. Both
+            # SQLite variants must log the helper probe. Other engines
+            # keep the scripts-table copy and are not scored on it.
+            if [[ "${config_engine}" == "sqlite" ]]; then
+                print_subtest "${TEST_NUMBER}" "${TEST_COUNTER}" "${description}: Lua helper probe"
+                # shellcheck disable=SC2310 # Continue after a missing probe line
+                if scripting_assert_log_contains "${result_file}" "ORCH_HELPERS_PROBE"; then
+                    print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 0 "${description}: helpers_probe ok"
+                    PASS_COUNT=$(( PASS_COUNT + 1 ))
+                else
+                    print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "${description}: helpers_probe missing"
+                    EXIT_CODE=1
+                fi
             fi
         else
             reason="incomplete lifecycle"
