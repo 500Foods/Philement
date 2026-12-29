@@ -83,7 +83,7 @@ Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed,
 
 ### [LUA SUPPORT PLAN](/docs/H/plans/LUA_SUPPORT.md)
 
-Upgrading our Hydrogen-Lua interface to support more helper functions, primarily originating from requests in the Amanapada project.
+Upgrading our Hydrogen-Lua interface to support more helper functions, primarily originating from requests in the Amanapada project. Phase 2 (`H.str`) closed 2026-12-28. Next is Phase 3 (`H.crypto` & `H.uuid`).
 
 ### [OATH 21 PLAN](/docs/H/plans/OAUTH_21_PLAN.md)
 

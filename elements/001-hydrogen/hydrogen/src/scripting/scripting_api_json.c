@@ -142,6 +142,7 @@ void push_json_value_as_lua(lua_State* L, json_t* val) {
     }
     switch (json_typeof(val)) {
     case JSON_NULL:
+        /* Query results stay Lua nil. H.json.decode uses the sentinel. */
         lua_pushnil(L);
         break;
     case JSON_TRUE:
@@ -172,15 +173,87 @@ void push_json_value_as_lua(lua_State* L, json_t* val) {
 }
 
 /*
- * Convert a Lua value at `idx` to a jansson value (caller owns).
- * Tables with sequential integer keys 1..n become arrays; otherwise objects.
- * Depth is capped to avoid hostile graphs.
+ * Encode a table already tagged with H.json.array.
+ * Length is the highest key in 1..H_LUA_JSON_MAX_ARRAY. Missing slots
+ * become JSON null. Any other key fails the encode.
  */
-json_t* H_lua_value_to_json(lua_State* L, int idx, int depth) {
-    if (!L || depth > 64) {
+json_t* H_lua_tagged_array_to_json(lua_State* L, int idx, int depth) {
+    lua_Integer max_index = 0;
+    json_t* arr = NULL;
+
+    if (!L) {
+        return NULL;
+    }
+    /* lua_next and lua_rawgeti do not grow the stack. A deep value
+     * would otherwise write past the Lua stack. */
+    if (!lua_checkstack(L, 4)) {
         return NULL;
     }
     idx = lua_absindex(L, idx);
+    lua_pushnil(L);
+    while (lua_next(L, idx) != 0) {
+        lua_Integer key = 0;
+
+        if (!lua_isinteger(L, -2)) {
+            lua_pop(L, 2);
+            return NULL;
+        }
+        key = lua_tointeger(L, -2);
+        if (key < 1 || key > (lua_Integer)H_LUA_JSON_MAX_ARRAY) {
+            lua_pop(L, 2);
+            return NULL;
+        }
+        if (key > max_index) {
+            max_index = key;
+        }
+        lua_pop(L, 1);
+    }
+
+    arr = json_array();
+    if (!arr) {
+        return NULL;
+    }
+    for (lua_Integer i = 1; i <= max_index; i++) {
+        json_t* elem = NULL;
+
+        lua_rawgeti(L, idx, i);
+        elem = H_lua_value_to_json(L, -1, depth + 1);
+        lua_pop(L, 1);
+        if (!elem) {
+            json_decref(arr);
+            return NULL;
+        }
+        if (json_array_append_new(arr, elem) != 0) {
+            json_decref(arr);
+            return NULL;
+        }
+    }
+    return arr;
+}
+
+/*
+ * Convert a Lua value at `idx` to a jansson value (caller owns).
+ * A table tagged by H.json.array is always an array. Other tables with
+ * sequential integer keys 1..n become arrays; an empty untagged table
+ * becomes {}. Depth is capped to avoid hostile graphs.
+ * H.json.null encodes as JSON null. Any other userdata fails.
+ */
+json_t* H_lua_value_to_json(lua_State* L, int idx, int depth) {
+    if (!L || depth > H_LUA_JSON_MAX_DEPTH) {
+        return NULL;
+    }
+    /* See H_lua_tagged_array_to_json. One slot per nesting is not enough
+     * for the key walk, and the cap is deeper than LUA_MINSTACK. */
+    if (!lua_checkstack(L, 4)) {
+        return NULL;
+    }
+    idx = lua_absindex(L, idx);
+    if (lua_type(L, idx) == LUA_TUSERDATA) {
+        if (H_lua_json_is_null(L, idx)) {
+            return json_null();
+        }
+        return NULL;
+    }
     int t = lua_type(L, idx);
     switch (t) {
     case LUA_TNIL:
@@ -198,7 +271,12 @@ json_t* H_lua_value_to_json(lua_State* L, int idx, int depth) {
     }
     case LUA_TTABLE: {
         /* Detect array: keys are exactly 1..n consecutive integers. */
-        size_t n = lua_rawlen(L, idx);
+        size_t n = 0;
+
+        if (H_lua_json_table_is_array(L, idx)) {
+            return H_lua_tagged_array_to_json(L, idx, depth);
+        }
+        n = lua_rawlen(L, idx);
         bool is_array = (n > 0);
         if (is_array) {
             lua_pushnil(L);

@@ -427,4 +427,53 @@ int H_lua_nats_status(lua_State* L);
 int H_lua_nats_instances(lua_State* L);
 void H_lua_install_nats(lua_State* L);
 
+/*
+ * LUA_SUPPORT Phase 1. Installs H.json.
+ *
+ *   H.json.encode(val) -> string
+ *       Compact JSON. nil, "missing value" when called with no argument.
+ *       nil, "encode failed" for an unsupported type, a depth past 64,
+ *       invalid UTF-8, or a tagged array that is not a dense-or-holey
+ *       1..n sequence. A Lua nil and H.json.null both encode as null.
+ *   H.json.decode(str) -> value
+ *       nil, err on a non-string or invalid JSON. err is "bad json" or
+ *       jansson's text. Arrays are 1-indexed and carry the array tag.
+ *       JSON null is the H.json.null sentinel. Query results still
+ *       push Lua nil for JSON null.
+ *   H.json.array([tbl]) -> tbl
+ *       Tags tbl, or a fresh table when the argument is absent or nil.
+ *       Returns that same table. nil, "bad table" for any other type.
+ *       A tagged array encodes as [] when empty. Holes become null.
+ *   H.json.null
+ *       One userdata per Lua state. == compares it.
+ *
+ * The array tag is part of H_lua_value_to_json, so H.set_result_json,
+ * MCP, and NATS honor it too.
+ */
+void H_lua_install_json(lua_State* L);
+
+/*
+ * LUA_SUPPORT Phase 2. Installs H.str.
+ *
+ *   H.str.trim(s) -> string
+ *       Drops leading and trailing Unicode White_Space. Interior
+ *       whitespace stays. nil, "bad utf8" on invalid UTF-8.
+ *   H.str.lower_utf8(s) / H.str.upper_utf8(s) -> string
+ *       Unicode 17 simple case. One code point in, one out. Not
+ *       locale-sensitive: I becomes i. U+00DF stays U+00DF.
+ *   H.str.fold_accents(s) -> string
+ *       Simple lowercase, then the canonical decomposition mappings,
+ *       then combining marks are dropped. Hangul syllables stay
+ *       intact. U+00DF, æ, œ, ø, and ł stay themselves.
+ *   H.str.html_escape(s) -> string
+ *       Escapes & < > " '. Apostrophe is &#39;. Any byte string.
+ *   H.str.url_encode(s) / H.str.url_decode(s) -> string
+ *       RFC 3986. Unreserved bytes stay. Space is %20. '+' stays '+'
+ *       on decode. A bad % sequence is nil, "bad url".
+ *
+ * A missing value or a non-string is nil, "bad string". An empty
+ * string is "". Allocation failure is nil, "out of memory".
+ */
+void H_lua_install_str(lua_State* L);
+
 #endif /* HYDROGEN_SCRIPTING_SCRIPTING_API_H */

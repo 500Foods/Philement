@@ -414,6 +414,10 @@ void H_lua_install_api(lua_State* L) {
     H_lua_install_set_result(L);
     // LUA_CLIENT Phase 1: inline JSON body for client-facing jobs.
     H_lua_install_set_result_json(L);
+    // LUA_SUPPORT Phase 1: H.json encode, decode, array, and null.
+    H_lua_install_json(L);
+    // LUA_SUPPORT Phase 2: H.str trim, case, accent fold, HTML, URL.
+    H_lua_install_str(L);
     // Phase 11: cooperative shutdown primitives and scoreboard
     // access. Both replace Phase 3 placeholder sub-tables of the
     // same names (H.sleep and H.shutdown_requested) or populate

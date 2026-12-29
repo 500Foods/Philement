@@ -18,6 +18,10 @@
 #include <lua.h>
 #include <jansson.h>
 
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
 // Project headers
 #include <src/database/dbqueue/dbqueue.h>
 #include <src/payload/payload.h>
@@ -86,14 +90,83 @@ int H_lua_package_searcher(lua_State* L);
 // scripting_api_json.c
 // ----------------------------------------------------------------------------
 
+/* depth > this fails H.json.encode and H.json.decode. */
+#define H_LUA_JSON_MAX_DEPTH 64
+
+/* Highest index a tagged array may use. A higher index fails encode
+ * before the array is allocated, so a hole cannot force a huge alloc. */
+#define H_LUA_JSON_MAX_ARRAY 1000000
+
+#define H_LUA_JSON_ARRAY_MT "H.json.array"
+#define H_LUA_JSON_NULL_KEY "H.json.null"
+
+#define H_LUA_JSON_ERR_ENCODE "encode failed"
+#define H_LUA_JSON_ERR_MISSING "missing value"
+#define H_LUA_JSON_ERR_BAD_JSON "bad json"
+#define H_LUA_JSON_ERR_DECODE "decode failed"
+#define H_LUA_JSON_ERR_BAD_TABLE "bad table"
+#define H_LUA_JSON_ERR_ARRAY "array unavailable"
+
 char* H_lua_params_to_json(lua_State* L, int arg);
 char* H_lua_table_to_json_string(lua_State* L, int arg);
 json_t* H_lua_value_to_json(lua_State* L, int idx, int depth);
+json_t* H_lua_tagged_array_to_json(lua_State* L, int idx, int depth);
 void push_json_value_as_lua(lua_State* L, json_t* val);
 void push_json_object_as_table(lua_State* L, json_t* obj);
 void push_json_array_as_table(lua_State* L, json_t* arr);
 void H_lua_inject_job_params(lua_State* L, const char* params_json);
 int H_lua_build_result_table(lua_State* L, const char* data_json, int affected_rows);
+
+// ----------------------------------------------------------------------------
+// scripting_api_json_host.c
+// ----------------------------------------------------------------------------
+
+bool H_lua_json_is_null(lua_State* L, int idx);
+bool H_lua_json_table_is_array(lua_State* L, int idx);
+bool H_lua_json_push_value(lua_State* L, json_t* val, int depth);
+int H_lua_json_null_tostring(lua_State* L);
+int H_lua_json_encode(lua_State* L);
+int H_lua_json_decode(lua_State* L);
+int H_lua_json_array(lua_State* L);
+
+// ----------------------------------------------------------------------------
+// scripting_api_str.c, scripting_api_str_case.c,
+// scripting_api_str_decomp.c, scripting_api_str_ccc.c
+// ----------------------------------------------------------------------------
+
+#define H_LUA_STR_ERR_BAD_STRING "bad string"
+#define H_LUA_STR_ERR_BAD_UTF8 "bad utf8"
+#define H_LUA_STR_ERR_BAD_URL "bad url"
+#define H_LUA_STR_ERR_NOMEM "out of memory"
+#define H_STR_FOLD_MAX_DEPTH 8
+
+bool H_str_pair_find(const uint32_t* pairs, size_t npairs, uint32_t cp,
+                     uint32_t* value);
+uint32_t H_str_simple_lower(uint32_t cp);
+uint32_t H_str_simple_upper(uint32_t cp);
+unsigned char H_str_combining_class(uint32_t cp);
+size_t H_str_canonical_parts(uint32_t cp, uint32_t* out);
+bool H_str_utf8_decode(const unsigned char* s, size_t len, size_t* used,
+                       uint32_t* cp);
+size_t H_str_utf8_encode(uint32_t cp, unsigned char* out);
+bool H_str_is_whitespace(uint32_t cp);
+int H_str_hex_value(unsigned char c);
+bool H_str_is_unreserved(unsigned char c);
+size_t H_str_html_write(unsigned char c, unsigned char* out);
+size_t H_str_url_encode_write(unsigned char c, unsigned char* out);
+int H_lua_str_require(lua_State* L, const char** text, size_t* len);
+int H_lua_str_fail(lua_State* L, const char* err);
+size_t H_str_fold_bytes(uint32_t cp, int depth, bool* ok);
+size_t H_str_fold_write(uint32_t cp, unsigned char* out, size_t cap,
+                        int depth, bool* ok);
+int H_lua_str_case(lua_State* L, bool upper);
+int H_lua_str_trim(lua_State* L);
+int H_lua_str_lower_utf8(lua_State* L);
+int H_lua_str_upper_utf8(lua_State* L);
+int H_lua_str_fold_accents(lua_State* L);
+int H_lua_str_html_escape(lua_State* L);
+int H_lua_str_url_encode(lua_State* L);
+int H_lua_str_url_decode(lua_State* L);
 
 // ----------------------------------------------------------------------------
 // scripting_api_query.c
