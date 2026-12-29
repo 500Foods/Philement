@@ -46,6 +46,7 @@
 #include "../conduit_service.h"
 #include "../conduit_helpers.h"
 #include "../helpers/auth_jwt_helper.h"
+#include "../helpers/claim_params.h"
 
 /**
  * Handle the result of api_buffer_post_data.
@@ -372,6 +373,19 @@ enum MHD_Result handle_conduit_auth_query_request(
         return MHD_YES; // Error response was already sent by helper
     }
     log_this(SR_AUTH, "handle_conduit_auth_query_request: Parameter processing succeeded", LOG_LEVEL_TRACE, 0);
+
+    {
+        const DatabaseConnection *claim_conn = (app_config && jwt_database)
+            ? find_database_connection(&app_config->databases, jwt_database) : NULL;
+        conduit_claim_result_t claim = conduit_enforce_claim_params(
+            claim_conn, jwt_result ? jwt_result->claims : NULL, param_list, query_ref);
+        if (claim.status != CONDUIT_CLAIM_OK) {
+            enum MHD_Result sent = conduit_send_claim_failure(connection, &claim);
+            cleanup_auth_query_resources(request_json, jwt_result, NULL, param_list,
+                                         converted_sql, ordered_params, param_count, message);
+            return sent;
+        }
+    }
 
     // Step 7: Select appropriate queue
     log_this(SR_AUTH, "handle_conduit_auth_query_request: Step 7 - Selecting queue", LOG_LEVEL_TRACE, 0);

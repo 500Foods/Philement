@@ -31,6 +31,8 @@ Hydrogen's API consists of multiple endpoint families that share common patterns
 | `/api/auth/logout` | POST | Invalidate session |
 | `/api/auth/renew` | POST | Refresh JWT token |
 
+Logout, renewal, personal-access-token revoke, and ending every stored JWT for one account are described in [Ending sessions](/docs/H/core/configuration.md#ending-sessions).
+
 ### 3. Conduit Query Endpoints
 
 | Endpoint | Method | Auth | Description |
@@ -42,6 +44,8 @@ Hydrogen's API consists of multiple endpoint families that share common patterns
 | `/api/conduit/alt_query` | POST | Yes | Query with database override |
 | `/api/conduit/alt_queries` | POST | Yes | Batch queries with database override |
 | `/api/conduit/status` | GET | Optional | Database readiness status |
+
+When the token's database has `ClaimParams`, the four authenticated query endpoints check mapped parameters against the session. A missing required name is HTTP 400 `missing_auth_param`. A mapped parameter that is not the claim integer is HTTP 403 `auth_param_mismatch`. `/api/conduit/query`, `/api/conduit/queries`, `/api/conduit/cap_query`, and the webhook are unchanged. The rules are in [Databases.Connections](/docs/H/core/configuration.md#databasesconnections).
 
 ### 4. Conduit Chat Endpoints
 

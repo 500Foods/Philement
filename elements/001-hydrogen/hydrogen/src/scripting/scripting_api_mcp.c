@@ -17,6 +17,7 @@
 #include "worker_pool.h"
 #include "scoreboard.h"
 #include "scripting.h"
+#include "scripting_session.h"
 
 #include <src/database/dbqueue/dbqueue.h>
 #include <src/database/database_pending.h>
@@ -443,6 +444,14 @@ int H_lua_mcp_call(lua_State* L) {
     lua_pushcfunction(child, H_lua_mcp_capture_result_json);
     lua_setfield(child, -2, "set_result_json");
     lua_pop(child, 1);
+    if (!scripting_session_copy_state(L, child)) {
+        free(source);
+        free(params_json);
+        H_lua_destroy_context(child);
+        lua_pushnil(L);
+        lua_pushstring(L, "H.mcp.call: session claims unavailable");
+        return 2;
+    }
     H_lua_inject_job_params(child, params_json);
     free(params_json);
     rc = H_lua_run_string(child, source, "[mcp.call]");
@@ -537,7 +546,7 @@ int H_lua_mcp_call_async(lua_State* L) {
     if (H_lua_mcp_submit_job_hook) {
         job_id = H_lua_mcp_submit_job_hook(name, source, params_json);
     } else {
-        job_id = scripting_submit_job_with_source(name, source, params_json);
+        job_id = scripting_submit_in_session(L, name, source, params_json);
     }
     free(source);
     free(params_json);

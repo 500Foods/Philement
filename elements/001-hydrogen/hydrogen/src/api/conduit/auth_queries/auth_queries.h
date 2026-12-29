@@ -22,6 +22,8 @@
 #include <microhttpd.h>
 #include <jansson.h>
 
+#include <src/api/auth/auth_service.h>
+
 // Database subsystem includes
 #include <src/database/database.h>
 #include <src/database/database_cache.h>
@@ -46,6 +48,13 @@ enum MHD_Result auth_queries_deduplicate_and_validate(
 enum MHD_Result validate_jwt_and_extract_database(
     struct MHD_Connection *connection,
     char **database);
+
+/* On success, *kept holds the claims. The caller frees them with
+ * free_jwt_validation_result. On failure, *kept is zeroed. */
+enum MHD_Result validate_jwt_and_extract_database_keep(
+    struct MHD_Connection *connection,
+    char **database,
+    jwt_validation_result_t *kept);
 
 json_t* execute_single_auth_query(const char *database, json_t *query_obj);
 

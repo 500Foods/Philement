@@ -83,11 +83,11 @@ Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed,
 
 ### [BLOB AUTH PLAN](/docs/H/plans/BLOB_AUTH_PLAN.md)
 
-Per-cell blob folders (`BlobCell`). Design questions answered 2026-12-29. No source, migration, or config has been changed.
+Per-cell blob folders (`BlobCell`). Design questions answered 2026-12-29. Session Claims Phase 7 (2026-12-29) confirmed the validated `session` object is already available to the Blob API and to a script or MCP job. No source, migration, or config has been changed. `BlobCell` is not parsed.
 
 ### [SESSION CLAIMS PLAN](/docs/H/plans/SESSION_CLAIMS_PLAN.md)
 
-JWT claims beyond `database` on authenticated Conduit and blob calls. Design questions answered 2026-12-28. The blob design moved to the Blob Auth plan. No source, migration, or config has been changed.
+JWT claims beyond `database` on authenticated Conduit and blob calls. Design questions answered 2026-12-28. The blob design moved to the Blob Auth plan. Phase 1 packet handed over 2026-12-29: `acuranzo_1534.lua`, QueryRef #184, `TYPE_INTERNAL_SQL`, column `session_claims`. Test databases show `APPLY = 1534`. SchemaTool was not run. Phase 2 complete 2026-12-29: `ClaimParams`, `RequiredAuthParams`, and `SessionClaimsQueryRef` parse and validate, and stay off when absent. Phase 3 complete 2026-12-29: a configured connection mints a `session` object, and an unconfigured connection is unchanged. Phase 4 complete 2026-12-29: the four authenticated Conduit endpoints reject a missing required parameter with 400 and a mismatch with 403. An unconfigured connection is unchanged. Phase 5 complete 2026-12-29: a script or MCP tool invoked with a Hydrogen JWT enforces the same integers on `H.query`, `H.altquery`, and `H.authquery`. The Orchestrator and webhook jobs are not checked on `H.query` or `H.altquery`. Phase 6 complete 2026-12-29: logout and renewal are documented, and an application ends every stored JWT for an account by running QueryRef #020 from its own SQL. There is no admin revocation endpoint. Phase 7 complete 2026-12-29: the validated `session` object is already on the JWT at the Blob API and in the trusted store for a script or MCP job. `BlobCell` is not parsed. Phase 8 is next.
 
 ### [OATH 21 PLAN](/docs/H/plans/OAUTH_21_PLAN.md)
 

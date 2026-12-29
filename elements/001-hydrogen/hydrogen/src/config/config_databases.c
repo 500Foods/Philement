@@ -311,6 +311,10 @@ bool load_database_config(json_t* root, AppConfig* config) {
             conn->chat = (chat_obj && json_is_boolean(chat_obj)) ?
                          json_boolean_value(chat_obj) : false;
 
+            if (!load_database_claim_config(conn_obj, conn)) {
+                success = false;
+            }
+
             // Process queue configuration with defaults
             json_t* queues_obj = json_object_get(conn_obj, "Queues");
             if (queues_obj && json_is_object(queues_obj)) {
@@ -572,6 +576,10 @@ bool load_database_config(json_t* root, AppConfig* config) {
                 conn->transaction_timeout_seconds = 10;
             }
 
+            if (!load_database_claim_config(value, conn)) {
+                success = false;
+            }
+
             db_index++;
         }
         db_config->connection_count = db_index;
@@ -590,6 +598,7 @@ bool load_database_config(json_t* root, AppConfig* config) {
 void cleanup_database_connection(DatabaseConnection* conn) {
     if (!conn) return;
 
+    cleanup_database_claim_config(conn);
     free(conn->name);
     free(conn->connection_name);
     free(conn->type);
@@ -814,6 +823,7 @@ void dump_database_config(const DatabaseConfig* config) {
 
             // Dump chat configuration (Phase 1) - simplified boolean
             log_this(SR_CONFIG_CURRENT, "――― Chat: %s", LOG_LEVEL_STATE, 1, conn->chat ? "enabled" : "disabled");
+            dump_database_claim_config(conn);
 
             // Dump queue configurations
             log_this(SR_CONFIG_CURRENT, "――― Queues", LOG_LEVEL_STATE, 0);

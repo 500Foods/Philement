@@ -124,7 +124,12 @@ foreach(SOURCE_FILE ${UNITY_HYDROGEN_SOURCES})
     string(FIND "${SOURCE_FILE}" "api/nats/status/status.c" IS_NATS_STATUS_API_SOURCE)
     string(FIND "${SOURCE_FILE}" "api/nats/instances/instances.c" IS_NATS_INSTANCES_API_SOURCE)
     string(FIND "${SOURCE_FILE}" "api/cors/fetch/fetch.c" IS_CORS_FETCH_API_SOURCE)
-    if(IS_WEBSOCKET_SOURCE GREATER -1)
+    string(FIND "${SOURCE_FILE}" "scripting_session.c" IS_SCRIPTING_SESSION_SOURCE)
+    if(IS_SCRIPTING_SESSION_SOURCE GREATER -1)
+        # Real allocator. Unity malloc-failure injection must not drop a bound session.
+        set(MOCK_DEFINES "")
+        set(MOCK_INCLUDES "")
+    elseif(IS_WEBSOCKET_SOURCE GREATER -1)
         set(MOCK_INCLUDES "-I${CMAKE_CURRENT_SOURCE_DIR}/../tests/unity/mocks")
         list(APPEND MOCK_DEFINES_LIST "-DUSE_MOCK_LIBWEBSOCKETS")
         list(APPEND MOCK_DEFINES_LIST "-DUSE_MOCK_SYSTEM")
@@ -273,6 +278,14 @@ foreach(SOURCE_FILE ${UNITY_HYDROGEN_SOURCES})
         # Other conduit tests rely on the real helper implementations.
         if(${TEST_SOURCE} MATCHES "cap_query_test_handle_conduit_cap_query_request.c")
             list(APPEND MOCK_DEFINES_LIST "-DUSE_MOCK_CONDUIT_HELPERS")
+        endif()
+        # claim_params.c sends JSON through api_send_json_response. The Unity
+        # object is shared, so the mock applies to every test. Unconfigured
+        # connections never call it.
+        if(${SOURCE_FILE} MATCHES "helpers/claim_params.c")
+            list(APPEND MOCK_DEFINES_LIST "-DUSE_MOCK_API_UTILS")
+            list(APPEND MOCK_DEFINES_LIST "-include")
+            list(APPEND MOCK_DEFINES_LIST "${CMAKE_CURRENT_SOURCE_DIR}/../tests/unity/mocks/mock_api_utils.h")
         endif()
         set(MOCK_DEFINES ${MOCK_DEFINES_LIST})
         unset(MOCK_DEFINES_LIST)

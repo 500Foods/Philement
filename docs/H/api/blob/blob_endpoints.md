@@ -23,6 +23,11 @@ The database is the JWT `database` claim. A row in another database does not
 make this caller a hit. The ciphertext file is still the one object on the
 shared root.
 
+A token minted with `ClaimParams` may also carry a `session` object. These
+routes do not read it. Paths, registry queries, upload tokens, and responses
+stay as written on this page. Per-cell folders are described in
+[Blob Auth](/docs/H/plans/BLOB_AUTH_PLAN.md) and are not enabled.
+
 The id in JSON is `sha256:` plus 64 lowercase hex digits. The path uses those
 64 hex digits alone.
 

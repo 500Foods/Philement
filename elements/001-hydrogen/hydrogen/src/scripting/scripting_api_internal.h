@@ -23,6 +23,7 @@
 #include <stdint.h>
 
 // Project headers
+#include <src/api/auth/auth_service.h>
 #include <src/database/dbqueue/dbqueue.h>
 #include <src/payload/payload.h>
 #include <src/api/auth/oidc_rp/oidc_rp_http.h>
@@ -217,6 +218,11 @@ int H_lua_query(lua_State* L);
 int H_lua_altquery(lua_State* L);
 char* validate_jwt_and_get_db(const char* token, char** err_out);
 int H_lua_authquery(lua_State* L);
+struct scripting_claim_decision;
+int scripting_query_claim_error(lua_State* L,
+                                const struct scripting_claim_decision* decision);
+jwt_validation_result_t scripting_authquery_take_jwt(const char* token,
+                                                     char** err_out);
 int H_lua_wait_one(lua_State* L, H_Handle* h);
 int H_lua_wait(lua_State* L);
 int H_lua_finish_sync_wait(lua_State* L, int n_pushed,

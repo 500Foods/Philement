@@ -120,5 +120,10 @@ claim. The store config has no database field. The row is `id`, `byte_len`,
 name, or the uploader. Register, get, and list are compiled in as QueryRefs
 181, 182, and 183.
 
+A token may carry a `session` object when the database has `ClaimParams`.
+The store does not read it. The layout on this page is the layout in use.
+Per-cell folders are [Blob Auth](/docs/H/plans/BLOB_AUTH_PLAN.md) and are not
+enabled.
+
 Open runs after the launch plan is approved. A ready store logs
 `Blobs store "mail" is open`.

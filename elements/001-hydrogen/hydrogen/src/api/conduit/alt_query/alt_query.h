@@ -22,6 +22,8 @@
 #include <microhttpd.h>
 #include <jansson.h>
 
+#include <src/api/auth/auth_service.h>
+
 // Database subsystem includes
 #include <src/database/database.h>
 #include <src/database/database_cache.h>
@@ -37,6 +39,13 @@
 enum MHD_Result validate_jwt_for_auth(
     struct MHD_Connection *connection,
     const char *token);
+
+/* On success, *kept holds the claims. The caller frees them with
+ * free_jwt_validation_result. On failure, *kept is zeroed. */
+enum MHD_Result validate_jwt_for_auth_keep(
+    struct MHD_Connection *connection,
+    const char *token,
+    jwt_validation_result_t *kept);
 
 enum MHD_Result parse_alt_request(
     struct MHD_Connection *connection,

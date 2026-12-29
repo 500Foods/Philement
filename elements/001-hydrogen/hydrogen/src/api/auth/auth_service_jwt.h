@@ -28,6 +28,23 @@ char* generate_jwt_with_oidc(account_info_t* account, system_info_t* system,
                                const char* client_ip, const char* tz, const char* database,
                                time_t issued_at, const char* id_token, const char* idp_provider);
 char* generate_new_jwt(jwt_claims_t* old_claims);
+
+/* Session claims at mint time. OFF leaves the payload unchanged.
+ * READY stores an owned object in *out. FAILED refuses the token. */
+typedef enum {
+    JWT_SESSION_OFF = 0,
+    JWT_SESSION_READY = 1,
+    JWT_SESSION_FAILED = 2
+} jwt_session_status_t;
+
+jwt_session_status_t jwt_session_fail(int account_id, const char* database,
+                                      int query_ref, const char* reason);
+json_t* jwt_session_parse_cell(json_t* cell);
+json_t* jwt_session_object_from_result(QueryResult* result, const char** reason);
+jwt_session_status_t jwt_session_load(int account_id, const char* database, json_t** out);
+char* jwt_payload_attach_session(char* payload_json, json_t* session);
+bool jwt_payload_apply_session(char** payload_json, int account_id, const char* database);
+
 jwt_validation_result_t validate_jwt(const char* token, const char* database);
 char* generate_new_jwt(jwt_claims_t* old_claims);
 

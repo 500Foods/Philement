@@ -257,6 +257,13 @@ json_t *conduit_script_claims_to_hydrogen(const jwt_claims_t *claims) {
     json_object_set_new(h, "tzoffset", json_integer(claims->tzoffset));
 
     /* Intentionally omit id_token (sensitive logout material). */
+    if (json_is_object(claims->session)) {
+        json_t *copy = json_deep_copy(claims->session);
+        if (!copy || json_object_set_new(h, "session", copy) != 0) {
+            json_decref(h);
+            return NULL;
+        }
+    }
     return h;
 }
 
@@ -693,8 +700,9 @@ static enum MHD_Result handle_script_post(struct MHD_Connection *connection,
         inv_err = g_submit_hook(req.script, params_json, NULL,
                                 req.timeout_seconds, &job_id);
     } else {
-        inv_err = scripting_submit_job_from_db(req.script, params_json, NULL,
-                                               req.timeout_seconds, &job_id);
+        inv_err = scripting_submit_session_job_from_db(
+            req.script, params_json, NULL, req.timeout_seconds, jwt.claims,
+            &job_id);
     }
     free(params_json);
 

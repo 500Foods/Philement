@@ -29,6 +29,7 @@
 // Project Libraries
 #include <src/config/config.h>
 #include <src/database/database.h>
+#include <jansson.h>
 
 // Forward declarations for database structures
 typedef struct QueryResult QueryResult;
@@ -82,6 +83,7 @@ typedef struct {
     char* id_token;            // IdP OIDC id_token (for RP-initiated logout; only present for OIDC logins)
     char* idp_provider;          // Name of the OIDC IdP provider (e.g. "500passwords")
     int pat_id;                // Personal access token id, or 0 when this session was a login
+    json_t* session;           // Owned session-claims object, or NULL when the token has none
 } jwt_claims_t;
 
 /*

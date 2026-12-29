@@ -61,7 +61,9 @@ Content-Type: application/json
 
 Identity is injected server-side as `params._hydrogen` (filtered claims bag).
 Clients **must not** send `params._hydrogen` (**400** `reserved_params`).
-`id_token` is omitted from the bag.
+`id_token` is omitted from the bag. `session` is included when the token's
+session claim is a JSON object. Queries the script runs enforce `ClaimParams`
+for that session. See [Database Connections](/docs/H/core/configuration.md#databasesconnections).
 
 GET `{job_id}` is allowed only for the submitting `sub` (stored on the
 scoreboard at submit). Other callers get **403**.

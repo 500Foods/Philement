@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <jansson.h>
 #include <microhttpd.h>
 
 #include <src/config/config.h>
@@ -27,6 +28,8 @@ typedef struct McpAuthResult {
     char *database;
     char **scopes;
     size_t scope_count;
+    int user_id;
+    json_t *session;
 } McpAuthResult;
 
 typedef bool (*McpOidcAcceptFn)(const char *token, const AppConfig *app, OIDCTokenClaims **out);

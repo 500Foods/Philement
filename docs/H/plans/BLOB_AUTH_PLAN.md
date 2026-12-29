@@ -4,7 +4,7 @@
 
 **Date:** 2026-12-29 (PCT)
 **Author:** Amaranth (for Andrew)
-**Status:** All design questions answered by Andrew on 2026-12-29. No source, migration, or config has been changed.
+**Status:** All design questions answered by Andrew on 2026-12-29. Session Claims Phase 7 (2026-12-29) confirmed that a validated token already carries `session` on `jwt_claims_t`, and that a script or MCP job invoked with a Hydrogen JWT already carries it in the trusted session store. No source, migration, or config has been changed. `BlobCell` is not parsed.
 **Target:** Hydrogen Blob API, blob storage core, blob registry, Lua `H.blob`. Adoption by amanapada is an appendix.
 **Related:** [`SESSION_CLAIMS_PLAN.md`](/docs/H/plans/SESSION_CLAIMS_PLAN.md), [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md), [`blob_operator.md`](/docs/H/api/blob/blob_operator.md)
 
@@ -54,6 +54,14 @@ There is currently no HTTP blob delete, no byte-range request, and no `HEAD` han
 **Public or unauthenticated routes: none.** No unauthenticated Hydrogen route serves blobs. `blob_api_handle_immediate()` and `blob_api_put_first()` both call `extract_and_validate_jwt()`; a missing or invalid JWT returns 401. This plan adds no public blob route.
 
 amanapada's public In Memoriam pages confirm this. The deployed static web root is `/fvl/tnt/t-amanapada/amanapada/web`, separate from the blob root `/fvl/tnt/t-amanapada/amanapada-blobs`; no symlinks were found from the web root. The public ingress route serves static folders including `memoriam` and `media`. `scripts/build-memoriam.mjs` reads and decrypts a portrait directly from disk during the build and writes an independent `memoriam/.../portrait.png`; public visitors read that copy. The build script itself must be updated to the new layout (see appendix).
+
+### Session claims available to this plan
+
+Session Claims Phase 7 confirmed this on 2026-12-29. That confirmation changed no blob source, migration, or config. `BlobCell` is still not parsed. `src/` does not mention `BlobCell`.
+
+`validate_jwt` deep-copies a JSON object claim named `session` onto `jwt_claims_t.session`. The claims struct owns that object. The pointer is NULL when the token has no object, including every token minted without `ClaimParams`. `blob_api_handle_immediate` and `blob_api_put_first` already hold `jwt.claims` between `extract_and_validate_jwt` and `free_jwt_claims`. They copy `database` and `roles` only. `BlobApiCall` and `BlobUpload` have no session field, so current paths, registry queries, upload tokens, and responses are unchanged. `free_jwt_claims` releases `session`. A later phase that keeps the object past that call must `json_deep_copy` it first. A `session` claim that is not a JSON object is left NULL.
+
+A script or MCP tool invoked with a Hydrogen JWT already stores `user_id`, the database, and that session object in the trusted table in [`scripting_session.c`](/elements/001-hydrogen/hydrogen/src/scripting/scripting_session.c), keyed by `lua_State`. `scripting_session_export` returns an owned copy. The script cannot change the stored object. A bound job whose session object is NULL is still bound, so a later cell check can fail closed. Orchestrator and webhook jobs are not bound. [`H_lua_blob_snapshot_database`](/elements/001-hydrogen/hydrogen/src/scripting/scripting_api_blob.c) still stores only the database name. This plan extends that snapshot with a cell taken from the trusted store. It does not read a cell from Lua `params`.
 
 ### Existing configuration and disk layout
 
@@ -157,7 +165,7 @@ Validation:
 
 For amanapada, a blob of tree 1 moves from `<Root>/sha256/ab/cd/<rest>` to `<Root>/1/sha256/ab/cd/<rest>`.
 
-- Resolve the cell only from the validated JWT selected by the token's own `database` claim. Never read it from the URL, query string, headers, request body, or a Lua argument.
+- Resolve the cell only from the validated JWT selected by the token's own `database` claim. The object is already on `jwt.claims->session` at the two HTTP call sites, and on the trusted Lua store for a script or MCP job. See [Session claims available to this plan](#session-claims-available-to-this-plan). Never read it from the URL, query string, headers, request body, or a Lua argument.
 - The value must be a JSON integer under the same rules as `SESSION_CLAIMS_PLAN.md`. A missing claim, null, 0, string, boolean, float, array, or object returns the existing security error: **403** `{"error":"Authenticated parameter mismatch","code":"auth_param_mismatch"}`. Log at `LOG_LEVEL_ALERT` with the store, account, and claim name, never the claimed value or blob content.
 - Also reject negative values and values outside the range accepted for the cell directory and registry (positive 32-bit integer) with the same security error, because this value becomes a path. Render the directory name as a canonical decimal number.
 - Check the claim before reading any blob metadata or touching the filesystem. For uploads, check it in `blob_api_put_first()` before buffering the body, and save the resolved cell and user id in `BlobUpload`, which currently saves only database, roles, and upload-token data.
@@ -202,7 +210,7 @@ If the caller's registry row exists but its file is missing, return 404 and log 
 
 Reconcile lists only the calling administrator's cell. It must not list the whole database registry, which would expose other cells' ids.
 
-Lua: extend `H_lua_blob_snapshot_database()` in `src/scripting/scripting_api_blob.c` with a trusted cell context taken from the verified session carried with the script job. Do not trust a cell supplied in mutable Lua `params`. Verify during implementation that clients cannot supply or replace `_hydrogen`. A Lua call on a cell-enabled database without a valid session cell fails with the security error. Unlike ordinary Lua queries, there is no unrestricted unscoped read for scripts without a session; background jobs have no exception.
+Lua: extend `H_lua_blob_snapshot_database()` in `src/scripting/scripting_api_blob.c` with a trusted cell context taken from the verified session carried with the script job. That store is already filled for a Hydrogen JWT. Export it with `scripting_session_export`. See [Session claims available to this plan](#session-claims-available-to-this-plan). Do not trust a cell supplied in mutable Lua `params`. Verify during implementation that clients cannot supply or replace `_hydrogen`. A Lua call on a cell-enabled database without a valid session cell fails with the security error. Unlike ordinary Lua queries, there is no unrestricted unscoped read for scripts without a session; background jobs have no exception.
 
 Future masquerade tokens, described in `SESSION_CLAIMS_PLAN.md`, carry the target account's session claims. Blob enforcement therefore applies unchanged.
 

@@ -31,6 +31,7 @@
 #include <src/api/conduit/query/query.h>
 #include <src/api/auth/auth_service.h>
 #include <src/api/auth/auth_service_jwt.h>
+#include <src/api/conduit/helpers/claim_params.h>
 #include <src/config/config.h>
 #include <src/logging/logging.h>
 
@@ -66,10 +67,14 @@ enum MHD_Result handle_alt_query_buffer_result(struct MHD_Connection *connection
  * @param token The JWT token string to validate
  * @return MHD_YES on success, MHD_NO on validation failure
  */
-enum MHD_Result validate_jwt_for_auth(
+enum MHD_Result validate_jwt_for_auth_keep(
     struct MHD_Connection *connection,
-    const char *token)
+    const char *token,
+    jwt_validation_result_t *kept)
 {
+    if (kept) {
+        memset(kept, 0, sizeof(*kept));
+    }
     if (!token) {
         log_this(SR_AUTH, "validate_jwt_for_auth: NULL token", LOG_LEVEL_ERROR, 0);
         json_t *error_response = json_object();
@@ -107,8 +112,22 @@ enum MHD_Result validate_jwt_for_auth(
     }
 
     log_this(SR_AUTH, "validate_jwt_for_auth: JWT validated successfully", LOG_LEVEL_DEBUG, 0);
-    free_jwt_validation_result(&result);
+    if (kept) {
+        *kept = result;
+    } else {
+        free_jwt_validation_result(&result);
+    }
     return MHD_YES;
+}
+
+enum MHD_Result validate_jwt_for_auth(
+    struct MHD_Connection *connection,
+    const char *token)
+{
+    jwt_validation_result_t kept = {0};
+    enum MHD_Result status = validate_jwt_for_auth_keep(connection, token, &kept);
+    free_jwt_validation_result(&kept);
+    return status;
 }
 
 /**
@@ -341,7 +360,8 @@ enum MHD_Result handle_conduit_alt_query_request(
     }
 
     // Step 4: Validate JWT token for authentication
-    result = validate_jwt_for_auth(connection, token);
+    jwt_validation_result_t kept = {0};
+    result = validate_jwt_for_auth_keep(connection, token, &kept);
     free(token);  // Token no longer needed after validation
     token = NULL;
 
@@ -353,12 +373,31 @@ enum MHD_Result handle_conduit_alt_query_request(
         return result;
     }
 
+    const DatabaseConnection *claim_conn = (app_config && database)
+        ? find_database_connection(&app_config->databases, database) : NULL;
+    if (claim_conn && claim_conn->claim_param_count > 0) {
+        const char *token_db = (kept.claims && kept.claims->database) ? kept.claims->database : NULL;
+        if (!token_db || !claim_conn->connection_name ||
+            strcmp(token_db, claim_conn->connection_name) != 0) {
+            conduit_claim_result_t mismatch = conduit_enforce_claim_params(
+                claim_conn, kept.claims, NULL, query_ref);
+            enum MHD_Result sent = conduit_send_claim_failure(connection, &mismatch);
+            free_jwt_validation_result(&kept);
+            free(database);
+            if (params_json) {
+                json_decref(params_json);
+            }
+            return sent;
+        }
+    }
+
     // Step 5: Look up database queue and query cache entry
     DatabaseQueue *db_queue = NULL;
     QueryCacheEntry *cache_entry = NULL;
     bool query_not_found = false;
     result = handle_database_lookup(connection, database, query_ref, &db_queue, &cache_entry, &query_not_found, 0);
     if (result != MHD_YES) {
+        free_jwt_validation_result(&kept);
         free(database);
         if (params_json) {
             json_decref(params_json);
@@ -370,6 +409,7 @@ enum MHD_Result handle_conduit_alt_query_request(
     if (query_not_found) {
         json_t* response = build_invalid_queryref_response(query_ref, database, NULL);
         enum MHD_Result http_result = api_send_json_response(connection, response, MHD_HTTP_OK);
+        free_jwt_validation_result(&kept);
         free(database);
         if (params_json) {
             json_decref(params_json);
@@ -393,8 +433,20 @@ enum MHD_Result handle_conduit_alt_query_request(
     }
 
     if (result != MHD_YES || !converted_sql) {
+        free_jwt_validation_result(&kept);
         cleanup_alt_query_resources(database, NULL, param_list, converted_sql, ordered_params, param_count, message);
         return MHD_YES; // Error response was already sent by helper
+    }
+
+    {
+        conduit_claim_result_t claim = conduit_enforce_claim_params(
+            claim_conn, kept.claims, param_list, query_ref);
+        free_jwt_validation_result(&kept);
+        if (claim.status != CONDUIT_CLAIM_OK) {
+            enum MHD_Result sent = conduit_send_claim_failure(connection, &claim);
+            cleanup_alt_query_resources(database, NULL, param_list, converted_sql, ordered_params, param_count, message);
+            return sent;
+        }
     }
 
     // Step 7: Select appropriate queue

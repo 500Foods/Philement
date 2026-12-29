@@ -468,6 +468,8 @@ H.authquery(token, sql, params, opts?)
 H.authquery_sync(...)
 ```
 
+A script or MCP tool invoked with a Hydrogen JWT enforces `ClaimParams` on these three calls. The rules and the handle errors are in [Lua queries](/docs/H/core/subsystems/scripting/lua_api.md#database-queries).
+
 `opts` may include `timeout` (seconds).
 
 #### Parameters (named and typed)

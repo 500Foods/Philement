@@ -25,6 +25,7 @@
 
 // Local includes
 #include "lua_context.h"
+#include "scripting_session.h"
 #include "scripting_api.h"
 #include "scripting_api_blob.h"
 #include "scoreboard.h"
@@ -255,6 +256,7 @@ void H_lua_destroy_context(lua_State* L) {
     if (!L) {
         return;
     }
+    scripting_session_clear(L);
     lua_close(L);
 }
 

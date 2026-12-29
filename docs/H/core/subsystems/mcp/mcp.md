@@ -252,6 +252,7 @@ params._hydrogen = {
   roles = "...",         -- role string (Hydrogen JWT)
   scopes = { ... },      -- array of scopes (OIDC only)
   database = "...",      -- database this token is bound to
+  session = { ... },     -- optional; present when the Hydrogen JWT session claim is a JSON object
   session_id = "...",    -- current Mcp-Session-Id
   protocol_version = "...",
   auth_kind = "hydrogen_jwt",  -- or "oidc_idp" / "oidc_rp"
@@ -268,7 +269,10 @@ non-positive field falls back to 100 MiB.
 A client **must not** include `_hydrogen` in a request body. C rejects any
 client-supplied `_hydrogen` with 401 before it reaches Lua, preventing token
 forgery. Inside `H.mcp.call`, the parent's `_hydrogen` is transparently
-attached to the tool's params.
+attached to the tool's params. `H.query`, `H.altquery`, and `H.authquery`
+enforce `ClaimParams` from a server-side copy of the Hydrogen JWT session.
+Changing `params._hydrogen.session` does not change that check. See
+[Lua queries](/docs/H/core/subsystems/scripting/lua_api.md#database-queries).
 
 ### Origin Validation
 

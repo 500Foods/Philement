@@ -29,6 +29,16 @@ typedef struct DatabaseQueues {
     QueueScalingConfig cache;    // Cache queue scaling config
 } DatabaseQueues;
 
+/* One ClaimParams entry. name is the query parameter. path is user_id
+ * or session.<identifier>. */
+#define MAX_CLAIM_PARAMS 32
+#define SESSION_CLAIMS_QUERY_REF_DEFAULT 184
+
+typedef struct ClaimParam {
+    char* name;
+    char* path;
+} ClaimParam;
+
 // Structure for individual database connection
 typedef struct DatabaseConnection {
     char* name;             // Database name from KNOWN_DATABASES
@@ -52,6 +62,14 @@ typedef struct DatabaseConnection {
     json_t* parameters;    // JSON object containing parameter values for queries
     // Chat service configuration (Phase 1) - simplified to boolean only
     bool chat;                  // Whether chat service is enabled for this database
+    /* Session claims. All zero when ClaimParams is absent: the feature is off.
+     * session_claims_query_ref is 184 when a path is session.<key> and
+     * SessionClaimsQueryRef is omitted. It stays 0 when every path is user_id. */
+    ClaimParam claim_params[MAX_CLAIM_PARAMS];
+    int claim_param_count;
+    char* required_auth_params[MAX_CLAIM_PARAMS];
+    int required_auth_param_count;
+    int session_claims_query_ref;
 } DatabaseConnection;
 
 // Structure for overall database configuration
@@ -110,5 +128,16 @@ void dump_database_config(const DatabaseConfig* config);
 
 // Load database configuration from JSON
 bool load_database_config(json_t* root, struct AppConfig* config);
+
+/* ClaimParams, RequiredAuthParams, and SessionClaimsQueryRef on one connection.
+ * Absent keys leave the claim fields zero and return true. A present key of
+ * the wrong JSON type, or a path that is not user_id or session.<identifier>,
+ * logs LOG_LEVEL_ERROR and returns false. */
+bool load_database_claim_config(const json_t* conn_obj, DatabaseConnection* conn);
+bool database_claim_config_fail(DatabaseConnection* conn, const char* detail);
+bool database_claim_token_ok(const char* token);
+bool database_claim_path_ok(const char* path, bool* uses_session);
+void cleanup_database_claim_config(DatabaseConnection* conn);
+void dump_database_claim_config(const DatabaseConnection* conn);
 
 #endif /* CONFIG_DATABASES_H */

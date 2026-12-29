@@ -168,8 +168,13 @@ illustrative names for this example. The test suite uses
 | `TransactionTimeout` | integer (seconds) | `10` | no | Values `<= 0` reset to 10. |
 | `MaxQueriesPerRequest` | integer | `20` | no | Range 1–100. Out of range uses 20 and logs a WARNING. The loader comment matches `MAX_QUERIES_PER_REQUEST` (20). |
 | `Chat` | boolean | false if omitted | no | Chat flag for this database. |
+| `ClaimParams` | object | absent (feature off) | no | Parameter name to claim path (`user_id` or `session.<identifier>`). Rules: [Databases.Connections](/docs/H/core/configuration.md#databasesconnections). |
+| `RequiredAuthParams` | array of strings | absent | no | Names that must be present. Each name must be a key in `ClaimParams`. |
+| `SessionClaimsQueryRef` | integer | 184 when a path is `session.*`, otherwise unused | no | JSON integer from 1 to 999999. Omitted with only `user_id` paths stores no query ref. |
 | `Parameters` | object | none | no | Extra substitution parameters. |
 | `Queues` | object | see [DATABASES.md](/docs/H/DATABASES.md#shared-configuration-keys) | no | `Slow` / `Medium` / `Fast` / `Cache` with `start`, `min`, `max`, `up`, `down`, `inactivity`. |
+
+Session-claim keys are validated when the file loads. The parameter naming rule is in [Databases.Connections](/docs/H/core/configuration.md#databasesconnections). How a session ends is in [Ending sessions](/docs/H/core/configuration.md#ending-sessions).
 
 SQLite requires only `Database` (an existing file). Other engines
 require `Database`, `Host`, `Port`, `User`, and `Pass`. Launch

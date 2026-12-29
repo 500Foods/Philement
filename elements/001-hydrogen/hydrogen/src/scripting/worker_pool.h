@@ -32,8 +32,12 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+// Third-party headers
+#include <lua.h>
+
 // Project headers
 #include <pthread.h>
+#include <src/api/auth/auth_service.h>
 #include <src/queue/queue.h>
 #include "script_registry.h"
 #include "scoreboard.h"   // ScoreboardJobLimits
@@ -127,6 +131,30 @@ char* scripting_submit_job_with_source_and_limits(
     const char* source,
     const char* params_json,
     const ScoreboardJobLimits* limits);
+
+/*
+ * Submit a job and, when session is non-NULL, attach its claims after
+ * the scoreboard row exists and before the job is queued. source NULL
+ * means the script is already registered. NULL limits use scoreboard
+ * defaults. session->database and session->session may be NULL.
+ * Returns the heap job_id (caller frees) or NULL. On attach or dump
+ * failure the row is marked FAILED and nothing is queued.
+ */
+char* scripting_submit_session_job(const char* script_name,
+                                   const char* source,
+                                   const char* params_json,
+                                   const ScoreboardJobLimits* limits,
+                                   const jwt_claims_t* session);
+
+/*
+ * Submit from a running lua_State. An unbound state uses the existing
+ * submit. A bound state copies the trusted session onto the new job.
+ * Copy failure returns NULL and does not queue the job.
+ */
+char* scripting_submit_in_session(const lua_State* L,
+                                  const char* script_name,
+                                  const char* source,
+                                  const char* params_json);
 
 /*
  * Exposed for Unity tests (NOT part of the stable public API).

@@ -313,6 +313,10 @@ The exact shape of `entry` and the fields of the `job` object:
 
 All three query functions are async-first. They return a handle immediately. The `*_sync` variants are sugar: they submit and wait in one call.
 
+A script or MCP tool invoked with a Hydrogen JWT enforces `ClaimParams` on these calls. `H.query` and `H.altquery` use the session that invoked the script. `H.authquery` uses the claims in its token argument, including when the Orchestrator calls it. The Orchestrator and webhook jobs are not checked on `H.query` or `H.altquery`. A connection without `ClaimParams` is unchanged. A target database that differs from the token database and has `ClaimParams` is refused.
+
+A mapped parameter must be the claim integer. A required name that is absent sets the handle error to `Missing required authenticated parameter: <name>` and does not submit. Any other failure sets `Authenticated parameter mismatch`. `H.wait` and the `_sync` wrappers return that string. They do not use the HTTP status codes from the Conduit endpoints. The script can read `params._hydrogen.session` when the token carried a JSON object. Enforcement uses a server-side copy, so changing the Lua table does not change the check.
+
 ### `H.query`
 
 ```lua
@@ -772,7 +776,7 @@ plain, content_type = H.blob.get(store, id)
 record, err = H.blob.info(store, id)
 ```
 
-- The database is the JWT `database` claim, copied from the host-injected JSON before the script runs. A later write to `params._hydrogen.database` does not change the row. The script does not pass a database argument. A missing claim is `"database claim missing"`. A claim of 256 characters or more is `"error"`. `Scripting.DefaultDatabase` is not a fallback.
+- The database is the JWT `database` claim, copied from the host-injected JSON before the script runs. A later write to `params._hydrogen.database` does not change the row. The script does not pass a database argument. A missing claim is `"database claim missing"`. A claim of 256 characters or more is `"error"`. `Scripting.DefaultDatabase` is not a fallback. `H.blob` does not read `session`. A configured `ClaimParams` object does not change these calls. Per-cell storage is not enabled.
 - A store outside the script's list is `"store denied"` before config lookup. An allowed name that is not configured is `"not found"`. A name longer than 32 characters is `"store denied"`.
 - `id` is `sha256:` plus 64 lowercase hex digits. An id that does not fit is `"error"`.
 - `probe` takes `byte_len` as an integer. A value below 1 is `"error"`. A value above `MaxBytes` is `"too large"`. A hit inserts the registry row. There is no `Blob-Token` and no `WriteRoles` check. `ProbeMinBytes` is not consulted.

@@ -51,6 +51,7 @@
 
 // Local includes
 #include "scripting.h"
+#include "scripting_session.h"
 #include "script_registry.h"
 #include "worker_pool.h"
 #include "lua_context.h"
@@ -196,6 +197,7 @@ bool scripting_workers_init(int worker_count) {
 void scripting_workers_destroy(void) {
     ScriptingWorkerPool* pool = scripting_workers;
     if (!pool) {
+        scripting_session_shutdown();
         return;
     }
 
@@ -230,6 +232,7 @@ void scripting_workers_destroy(void) {
 
     free(pool->worker_tids);
     free(pool);
+    scripting_session_shutdown();
     log_this(SR_SCRIPTING, "Worker pool stopped", LOG_LEVEL_STATE, 0);
 }
 
@@ -305,6 +308,95 @@ char* scripting_submit_job_with_source_and_limits(
         free(job_id);
         return NULL;
     }
+    return job_id;
+}
+
+char* scripting_submit_session_job(const char* script_name,
+                                   const char* source,
+                                   const char* params_json,
+                                   const ScoreboardJobLimits* limits,
+                                   const jwt_claims_t* session) {
+    char* job_id;
+
+    if (!scripting_workers || !scripting_scoreboard || !script_name) {
+        return NULL;
+    }
+    if (source && !script_registry_register(scripting_workers->registry,
+                                            script_name, source)) {
+        return NULL;
+    }
+    if (limits) {
+        job_id = scoreboard_submit_with_limits(scripting_scoreboard,
+                                               script_name, params_json,
+                                               limits);
+    } else {
+        job_id = scoreboard_submit(scripting_scoreboard, script_name,
+                                   params_json);
+    }
+    if (!job_id) {
+        return NULL;
+    }
+    if (session) {
+        char* session_json = NULL;
+
+        if (json_is_object(session->session)) {
+            session_json = json_dumps(session->session, JSON_COMPACT);
+            if (!session_json) {
+                scoreboard_update_status(scripting_scoreboard, job_id,
+                                         SCOREBOARD_JOB_FAILED);
+                free(job_id);
+                return NULL;
+            }
+        }
+        if (!scoreboard_attach_session(scripting_scoreboard, job_id,
+                                       session->user_id, session->database,
+                                       session_json)) {
+            free(session_json);
+            scoreboard_update_status(scripting_scoreboard, job_id,
+                                     SCOREBOARD_JOB_FAILED);
+            free(job_id);
+            return NULL;
+        }
+        free(session_json);
+    }
+    if (!queue_enqueue(scripting_workers->job_queue,
+                       job_id, strlen(job_id), 0)) {
+        scoreboard_update_status(scripting_scoreboard, job_id,
+                                 SCOREBOARD_JOB_FAILED);
+        free(job_id);
+        return NULL;
+    }
+    return job_id;
+}
+
+char* scripting_submit_in_session(const lua_State* L,
+                                  const char* script_name,
+                                  const char* source,
+                                  const char* params_json) {
+    ScriptingSessionView view;
+    jwt_claims_t borrowed;
+    char* job_id;
+
+    memset(&view, 0, sizeof(view));
+    if (scripting_session_export(L, &view) == SCRIPTING_SESSION_UNBOUND) {
+        if (source) {
+            return scripting_submit_job_with_source(script_name, source,
+                                                    params_json);
+        }
+        return scripting_submit_job(script_name, params_json);
+    }
+    if (view.status != SCRIPTING_SESSION_EXPORTED) {
+        log_this(SR_SCRIPTING, "session claims unavailable",
+                 LOG_LEVEL_ERROR, 0);
+        return NULL;
+    }
+    memset(&borrowed, 0, sizeof(borrowed));
+    borrowed.user_id = view.user_id;
+    borrowed.database = view.database;
+    borrowed.session = view.session;
+    job_id = scripting_submit_session_job(script_name, source, params_json,
+                                          NULL, &borrowed);
+    scripting_session_release(&view);
     return job_id;
 }
 
@@ -462,6 +554,21 @@ void scripting_worker_process_one(ScriptingWorkerPool* pool,
 
     /* Client invoke + Orchestrator submit: scripts read global `params`. */
     H_lua_inject_job_params(L, entry->params_json);
+
+    if (entry->session_bound) {
+        if (!scripting_session_bind_json(L, entry->session_user_id,
+                                         entry->session_database,
+                                         entry->session_json)) {
+            log_this(SR_SCRIPTING, "Worker [%s]: session claims unavailable",
+                     LOG_LEVEL_ERROR, 1, job_id);
+            scoreboard_update_status(scripting_scoreboard, job_id,
+                                     SCOREBOARD_JOB_FAILED);
+            free(source);
+            H_lua_destroy_context(L);
+            scoreboard_entry_free(entry);
+            return;
+        }
+    }
 
     int rc = H_lua_run_string(L, source, chunk_name);
     free(source);

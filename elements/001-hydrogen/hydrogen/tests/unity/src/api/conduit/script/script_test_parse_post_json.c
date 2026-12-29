@@ -178,7 +178,24 @@ void test_claims_to_hydrogen(void) {
                              json_string_value(json_object_get(h, "username")));
     TEST_ASSERT_EQUAL(42, json_integer_value(json_object_get(h, "user_id")));
     TEST_ASSERT_NULL(json_object_get(h, "id_token"));
+    TEST_ASSERT_NULL(json_object_get(h, "session"));
     json_decref(h);
+
+    claims.session = json_object();
+    TEST_ASSERT_NOT_NULL(claims.session);
+    json_object_set_new(claims.session, "tree_id", json_integer(9));
+    h = conduit_script_claims_to_hydrogen(&claims);
+    TEST_ASSERT_NOT_NULL(h);
+    {
+        json_t *copied = json_object_get(h, "session");
+        TEST_ASSERT_TRUE(json_is_object(copied));
+        TEST_ASSERT_EQUAL(9, json_integer_value(json_object_get(copied, "tree_id")));
+        json_object_set_new(claims.session, "tree_id", json_integer(1));
+        TEST_ASSERT_EQUAL(9, json_integer_value(json_object_get(copied, "tree_id")));
+    }
+    json_decref(h);
+    json_decref(claims.session);
+    claims.session = NULL;
 }
 
 void test_parse_params_too_large(void) {

@@ -22,9 +22,11 @@
 #include "lua_context.h"
 
 #include <src/api/conduit/conduit_helpers.h>
+#include <src/api/conduit/helpers/claim_params.h>
 #include <src/api/auth/auth_service.h>
 #include <src/database/database_pending.h>
 #include "scripting.h"
+#include "scripting_session.h"
 
 int get_default_query_timeout(void);
 
@@ -172,6 +174,14 @@ int H_lua_query(lua_State* L) {
         lua_pop(L, 1);
     }
 
+    scripting_claim_decision_t decision =
+        scripting_claim_decide(L, NULL, params_json, NULL);
+    if (decision.kind != SCRIPTING_CLAIM_OK) {
+        int refused = scripting_query_claim_error(L, &decision);
+        free(params_json);
+        return refused;
+    }
+
     int pushed = H_lua_submit_query(L, NULL, sql, params_json, timeout, "H.query");
     free(params_json);
     if (pushed == 0) {
@@ -220,6 +230,14 @@ int H_lua_altquery(lua_State* L) {
         lua_pop(L, 1);
     }
 
+    scripting_claim_decision_t decision =
+        scripting_claim_decide(L, db_name, params_json, NULL);
+    if (decision.kind != SCRIPTING_CLAIM_OK) {
+        int refused = scripting_query_claim_error(L, &decision);
+        free(params_json);
+        return refused;
+    }
+
     int pushed = H_lua_submit_query(L, db_name, sql, params_json, timeout, "H.altquery");
     free(params_json);
     if (pushed == 0) {
@@ -228,14 +246,51 @@ int H_lua_altquery(lua_State* L) {
     return pushed;
 }
 
-char* validate_jwt_and_get_db(const char* token, char** err_out) {
-    if (err_out) *err_out = NULL;
+int scripting_query_claim_error(lua_State* L,
+                                const scripting_claim_decision_t* decision) {
+    char* message = NULL;
+    H_Handle* h;
+
+    if (!decision) {
+        return 0;
+    }
+    if (decision->kind == SCRIPTING_CLAIM_STORAGE_FAILED) {
+        message = strdup("session claims unavailable");
+    } else if (decision->kind == SCRIPTING_CLAIM_MISSING) {
+        char buf[160];
+        snprintf(buf, sizeof(buf), "%s%s",
+                 CONDUIT_CLAIM_MISSING_PREFIX,
+                 decision->failed_name ? decision->failed_name : "");
+        message = strdup(buf);
+    } else {
+        message = strdup(CONDUIT_CLAIM_MISMATCH_ERROR);
+    }
+    h = H_Handle_new(L, H_HK_QUERY);
+    if (h) {
+        h->error = message;
+    } else {
+        free(message);
+    }
+    return 1;
+}
+
+jwt_validation_result_t scripting_authquery_take_jwt(const char* token,
+                                                     char** err_out) {
+    jwt_validation_result_t empty;
+    jwt_validation_result_t result;
+
+    memset(&empty, 0, sizeof(empty));
+    if (err_out) {
+        *err_out = NULL;
+    }
     if (!token || !*token) {
-        if (err_out) *err_out = strdup("H.authquery: empty token");
-        return NULL;
+        if (err_out) {
+            *err_out = strdup("H.authquery: empty token");
+        }
+        return empty;
     }
 
-    jwt_validation_result_t result = validate_jwt(token, NULL);
+    result = validate_jwt(token, NULL);
     if (!result.valid) {
         if (err_out) {
             char buf[256];
@@ -244,18 +299,30 @@ char* validate_jwt_and_get_db(const char* token, char** err_out) {
                      (int)result.error);
             *err_out = strdup(buf);
         }
-        if (result.claims) {
-        }
-        return NULL;
+        free_jwt_validation_result(&result);
+        return empty;
     }
     if (!result.claims || !result.claims->database ||
         !*result.claims->database) {
         if (err_out) {
             *err_out = strdup("H.authquery: JWT has no database claim");
         }
+        free_jwt_validation_result(&result);
+        return empty;
+    }
+    return result;
+}
+
+char* validate_jwt_and_get_db(const char* token, char** err_out) {
+    jwt_validation_result_t result = scripting_authquery_take_jwt(token, err_out);
+    char* db = NULL;
+
+    if (!result.valid || !result.claims || !result.claims->database) {
+        free_jwt_validation_result(&result);
         return NULL;
     }
-    char* db = strdup(result.claims->database);
+    db = strdup(result.claims->database);
+    free_jwt_validation_result(&result);
     return db;
 }
 
@@ -285,14 +352,15 @@ int H_lua_authquery(lua_State* L) {
     }
 
     char* jwt_err = NULL;
-    char* db = validate_jwt_and_get_db(token, &jwt_err);
-    if (!db) {
+    jwt_validation_result_t jwt = scripting_authquery_take_jwt(token, &jwt_err);
+    if (!jwt.valid || !jwt.claims) {
         H_Handle* h = H_Handle_new(L, H_HK_QUERY);
         if (h && jwt_err) {
             h->error = jwt_err;
         } else {
             free(jwt_err);
         }
+        free_jwt_validation_result(&jwt);
         return 1;
     }
 
@@ -309,6 +377,25 @@ int H_lua_authquery(lua_State* L) {
             if (t > 0) timeout = t;
         }
         lua_pop(L, 1);
+    }
+
+    scripting_claim_decision_t decision =
+        scripting_claim_decide(L, jwt.claims->database, params_json, jwt.claims);
+    char* db = strdup(jwt.claims->database);
+    free_jwt_validation_result(&jwt);
+    if (decision.kind != SCRIPTING_CLAIM_OK) {
+        free(db);
+        int refused = scripting_query_claim_error(L, &decision);
+        free(params_json);
+        return refused;
+    }
+    if (!db) {
+        free(params_json);
+        H_Handle* h = H_Handle_new(L, H_HK_QUERY);
+        if (h) {
+            h->error = strdup("H.authquery: JWT has no database claim");
+        }
+        return 1;
     }
 
     int pushed = H_lua_submit_query(L, db, sql, params_json, timeout, "H.authquery");

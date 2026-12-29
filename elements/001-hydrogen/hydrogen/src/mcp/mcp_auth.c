@@ -34,6 +34,7 @@ void mcp_auth_result_cleanup(McpAuthResult *result) {
     free(result->iss);
     free(result->roles);
     free(result->database);
+    json_decref(result->session);
     if (result->scopes) {
         size_t i;
         for (i = 0; i < result->scope_count; i++) {
@@ -213,6 +214,8 @@ bool mcp_auth_copy_oidc(McpAuthResult *out, McpAuthKind kind, const OIDCTokenCla
     if (!out || !claims) {
         return false;
     }
+    out->user_id = 0;
+    out->session = NULL;
     out->kind = kind;
     out->sub = claims->sub ? strdup(claims->sub) : NULL;
     out->iss = claims->iss ? strdup(claims->iss) : NULL;
@@ -267,6 +270,10 @@ bool mcp_auth_copy_oidc(McpAuthResult *out, McpAuthKind kind, const OIDCTokenCla
 bool mcp_try_hydrogen(const char *auth_header, const MCPConfig *cfg, McpAuthResult *out) {
     jwt_validation_result_t jwt;
 
+    if (out) {
+        out->user_id = 0;
+        out->session = NULL;
+    }
     if (!cfg->AcceptHydrogenJWT) {
         return false;
     }
@@ -303,6 +310,20 @@ bool mcp_try_hydrogen(const char *auth_header, const MCPConfig *cfg, McpAuthResu
             free_jwt_validation_result(&jwt);
             return false;
         }
+    }
+    {
+        json_t *session_copy = NULL;
+
+        if (jwt.claims->session && json_is_object(jwt.claims->session)) {
+            session_copy = json_deep_copy(jwt.claims->session);
+            if (!session_copy) {
+                free_jwt_validation_result(&jwt);
+                mcp_auth_fail(out, MCP_AUTH_REJECT_UNAVAILABLE);
+                return false;
+            }
+        }
+        out->user_id = jwt.claims->user_id;
+        out->session = session_copy;
     }
     out->kind = MCP_AUTH_KIND_HYDROGEN_JWT;
     out->sub = jwt.claims->sub ? strdup(jwt.claims->sub) : NULL;
@@ -506,6 +527,10 @@ bool mcp_try_pat(const char *token, McpAuthResult *out) {
     char *database = NULL;
     int accepted;
 
+    if (out) {
+        out->user_id = 0;
+        out->session = NULL;
+    }
     accepted = access_token_accept(token, "", &sub, &roles, &database);
     if (accepted < 0) {
         free(sub);

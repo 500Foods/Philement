@@ -87,7 +87,10 @@ SELECT id FROM users
 
 - Auth database helpers build typed JSON for QueryRefs (login, API key, etc.).
 - Conduit `/api/conduit/query`, `/queries`, `/auth_query`, `/auth_queries`
-  accept the same parameter object on the request body.
+  accept the same parameter object on the request body. When the database
+  sets `ClaimParams`, a mapped name on `auth_query`, `auth_queries`,
+  `alt_query`, and `alt_queries` must be the claim integer. The rules are
+  in [Databases.Connections](/docs/H/core/configuration.md#databasesconnections).
 - Lua host API maps script tables into this typed JSON before submit.
 
 ## Related tests

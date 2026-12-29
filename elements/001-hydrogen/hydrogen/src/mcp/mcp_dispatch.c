@@ -1,4 +1,5 @@
 #include <src/hydrogen.h>
+#include <src/api/auth/auth_service.h>
 #include <src/mcp/mcp_dispatch.h>
 #include <src/mcp/mcp_http.h>
 #include <src/mcp/mcp_stats.h>
@@ -189,6 +190,13 @@ char *mcp_dispatch_build_params(const McpRpcEnvelope *env, const McpAuthResult *
                         json_integer(mcp_dispatch_max_result_bytes()));
     json_object_set_new(hydrogen, "client_invoke_max_result_bytes",
                         json_integer(mcp_dispatch_invoke_result_bytes()));
+    if (auth && json_is_object(auth->session)) {
+        if (json_object_set(hydrogen, "session", auth->session) != 0) {
+            json_decref(hydrogen);
+            json_decref(root);
+            return NULL;
+        }
+    }
     json_object_set_new(root, "_hydrogen", hydrogen);
 
     out = json_dumps(root, JSON_COMPACT);
@@ -296,10 +304,23 @@ enum MHD_Result mcp_dispatch_submit_protocol(struct MHD_Connection *connection,
     mcp_stats_add_rpc_in_flight(1);
     if (mcp_dispatch_submit_hook) {
         job_id = mcp_dispatch_submit_hook(script_name, params_json);
-    } else if (source) {
-        job_id = scripting_submit_job_with_source(script_name, source, params_json);
     } else {
-        job_id = mcp_dispatch_submit_job(script_name, params_json);
+        const char *src = source ? source : mcp_dispatch_protocol_source;
+        const jwt_claims_t *bind = NULL;
+        jwt_claims_t borrowed;
+
+        memset(&borrowed, 0, sizeof(borrowed));
+        if (auth && auth->kind == MCP_AUTH_KIND_HYDROGEN_JWT &&
+            auth->database && auth->database[0] != '\0') {
+            borrowed.user_id = auth->user_id;
+            borrowed.database = auth->database;
+            if (json_is_object(auth->session)) {
+                borrowed.session = auth->session;
+            }
+            bind = &borrowed;
+        }
+        job_id = scripting_submit_session_job(script_name, src, params_json,
+                                              NULL, bind);
     }
     free(source);
     free(params_json);

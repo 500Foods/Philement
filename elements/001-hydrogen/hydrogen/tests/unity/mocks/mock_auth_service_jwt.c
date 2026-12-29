@@ -42,6 +42,13 @@ static jwt_claims_t* mock_copy_claims(const jwt_claims_t* mock_claims) {
     claims->database = mock_claims->database ? strdup(mock_claims->database) : NULL;
     claims->id_token = mock_claims->id_token ? strdup(mock_claims->id_token) : NULL;
     claims->idp_provider = mock_claims->idp_provider ? strdup(mock_claims->idp_provider) : NULL;
+    if (mock_claims->session && json_is_object(mock_claims->session)) {
+        claims->session = json_deep_copy(mock_claims->session);
+        if (!claims->session) {
+            mock_free_jwt_claims(claims);
+            return NULL;
+        }
+    }
     return claims;
 }
 
@@ -79,6 +86,7 @@ void mock_free_jwt_validation_result(jwt_validation_result_t* result) {
         free(result->claims->database);
         free(result->claims->id_token);
         free(result->claims->idp_provider);
+        json_decref(result->claims->session);
         free(result->claims);
         result->claims = NULL;
     }
@@ -141,6 +149,7 @@ void mock_free_jwt_claims(jwt_claims_t* claims) {
     free(claims->database);
     free(claims->id_token);
     free(claims->idp_provider);
+    json_decref(claims->session);
     free(claims);
 }
 

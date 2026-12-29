@@ -178,6 +178,12 @@ char* generate_jwt_with_oidc(account_info_t* account, system_info_t* system,
         return NULL;
     }
 
+    if (!jwt_payload_apply_session(&payload_json, account->id, database)) {
+        free(header_json);
+        free_jwt_config(config);
+        return NULL;
+    }
+
     // Base64url encode header and payload
     char* header_b64 = utils_base64url_encode((const unsigned char*)header_json, strlen(header_json));
     char* payload_b64 = utils_base64url_encode((const unsigned char*)payload_json, strlen(payload_json));
@@ -563,6 +569,20 @@ jwt_validation_result_t validate_jwt(const char* token, const char* database) {
     result.claims->pat_id = (pat_id_json && json_is_integer(pat_id_json)) ?
                             (int)json_integer_value(pat_id_json) : 0;
 
+    json_t* session_json = json_object_get(payload_json, "session");
+    if (session_json && json_is_object(session_json)) {
+        result.claims->session = json_deep_copy(session_json);
+        if (!result.claims->session) {
+            free_jwt_claims(result.claims);
+            result.claims = NULL;
+            json_decref(payload_json);
+            free(token_copy);
+            result.valid = false;
+            result.error = JWT_ERROR_INVALID_FORMAT;
+            return result;
+        }
+    }
+
     json_decref(payload_json);
     free(token_copy);
 
@@ -669,6 +689,12 @@ char* generate_new_jwt(jwt_claims_t* old_claims) {
 
     if (ret == -1) {
         log_this("AUTH", "Failed to create JWT payload for renewal", LOG_LEVEL_ERROR, 0);
+        free(header_json);
+        free_jwt_config(config);
+        return NULL;
+    }
+
+    if (!jwt_payload_apply_session(&payload_json, old_claims->user_id, old_claims->database)) {
         free(header_json);
         free_jwt_config(config);
         return NULL;
@@ -796,6 +822,7 @@ void free_jwt_claims(jwt_claims_t* claims) {
         free(claims->database);
         free(claims->id_token);
         free(claims->idp_provider);
+        json_decref(claims->session);
         free(claims);
     }
 }

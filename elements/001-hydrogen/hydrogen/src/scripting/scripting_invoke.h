@@ -14,6 +14,8 @@
 
 #include <stdbool.h>
 
+#include <src/api/auth/auth_service.h>
+
 #include "scoreboard.h"
 
 /*
@@ -76,6 +78,18 @@ ScriptingInvokeError scripting_submit_job_from_db(
     const char* params_json,
     const ScoreboardJobLimits* limits,
     int fetch_timeout_seconds,
+    char** job_id_out);
+
+/*
+ * Same as scripting_submit_job_from_db. session non-NULL attaches the
+ * JWT claims to the job before it is queued. session NULL stays unbound.
+ */
+ScriptingInvokeError scripting_submit_session_job_from_db(
+    const char* script_name,
+    const char* params_json,
+    const ScoreboardJobLimits* limits,
+    int fetch_timeout_seconds,
+    const jwt_claims_t* session,
     char** job_id_out);
 
 /*

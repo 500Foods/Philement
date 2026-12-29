@@ -202,10 +202,10 @@ int H_lua_scoreboard_submit(lua_State* L) {
 
     char* job_id;
     if (source) {
-        job_id = scripting_submit_job_with_source(script_name_buf, source, params_json);
+        job_id = scripting_submit_in_session(L, script_name_buf, source, params_json);
         free(source);
     } else {
-        job_id = scripting_submit_job(script_name_buf, params_json);
+        job_id = scripting_submit_in_session(L, script_name_buf, NULL, params_json);
     }
     free(params_json);
 

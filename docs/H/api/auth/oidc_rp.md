@@ -225,8 +225,9 @@ user out of the upstream IdP as well.
 
 **Authentication:** required via `Authorization: Bearer <Hydrogen JWT>`
 header. The endpoint validates the JWT, optionally accepts expired tokens
-(so a user can sign out even after the session has expired), and deletes
-the JWT from storage. If the token's OIDC context claims (`id_token` and
+(so a user can sign out even after the session has expired), and ends the
+Hydrogen JWT the same way as [logout](/docs/H/core/configuration.md#ending-sessions):
+QueryRef #019 sets `valid_until` to now and keeps the row. If the token's OIDC context claims (`id_token` and
 `idp_provider`) are present, Hydrogen resolves the provider with
 `oidc_rp_find_provider(idp_provider)` (must match a configured
 `Providers[].Name`). When that provider's discovery document exposes

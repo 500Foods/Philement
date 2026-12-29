@@ -39,6 +39,7 @@
 #include "../conduit_service.h"
 #include "../conduit_helpers.h"
 #include "../helpers/auth_jwt_helper.h"
+#include "../helpers/claim_params.h"
 #include "../helpers/queries_response_helpers.h"
 #include "auth_queries.h"
 
@@ -273,10 +274,14 @@ enum MHD_Result auth_queries_deduplicate_and_validate(
  * @param database Output parameter for extracted database name (caller must free)
  * @return MHD_YES on success, MHD_NO on validation failure
  */
-enum MHD_Result validate_jwt_and_extract_database(
+enum MHD_Result validate_jwt_and_extract_database_keep(
     struct MHD_Connection *connection,
-    char **database)
+    char **database,
+    jwt_validation_result_t *kept)
 {
+    if (kept) {
+        memset(kept, 0, sizeof(*kept));
+    }
     if (!connection || !database) {
         log_this(SR_AUTH, "validate_jwt_and_extract_database: NULL parameters", LOG_LEVEL_ERROR, 0);
         return MHD_NO;
@@ -332,8 +337,22 @@ enum MHD_Result validate_jwt_and_extract_database(
     }
 
     log_this(SR_AUTH, "validate_jwt_and_extract_database: JWT validated, database=%s", LOG_LEVEL_DEBUG, 1, *database);
-    free_jwt_validation_result(&result);
+    if (kept) {
+        *kept = result;
+    } else {
+        free_jwt_validation_result(&result);
+    }
     return MHD_YES;
+}
+
+enum MHD_Result validate_jwt_and_extract_database(
+    struct MHD_Connection *connection,
+    char **database)
+{
+    jwt_validation_result_t kept = {0};
+    enum MHD_Result status = validate_jwt_and_extract_database_keep(connection, database, &kept);
+    free_jwt_validation_result(&kept);
+    return status;
 }
 
 /**
@@ -611,7 +630,8 @@ enum MHD_Result handle_conduit_auth_queries_request(
 
     // Step 3: Validate JWT token from Authorization header and extract database
     char *database = NULL;
-    result = validate_jwt_and_extract_database(connection, &database);
+    jwt_validation_result_t kept = {0};
+    result = validate_jwt_and_extract_database_keep(connection, &database, &kept);
     
     if (result != MHD_YES) {
         // Error response already sent by validate_jwt_and_extract_database
@@ -627,6 +647,7 @@ enum MHD_Result handle_conduit_auth_queries_request(
     json_t *queries_array = json_object_get(request_json, "queries");
     if (!queries_array || !json_is_array(queries_array)) {
         log_this(SR_AUTH, "handle_conduit_auth_queries_request: Missing or invalid queries field", LOG_LEVEL_ERROR, 0);
+        free_jwt_validation_result(&kept);
         free(database);
         json_decref(request_json);
         return send_conduit_error_response(connection, "Missing required parameter: queries (must be array)", MHD_HTTP_BAD_REQUEST);
@@ -643,6 +664,7 @@ enum MHD_Result handle_conduit_auth_queries_request(
         json_object_set_new(error_response, "database", json_string(database));
         json_object_set_new(error_response, "total_execution_time_ms", json_integer(0));
         
+        free_jwt_validation_result(&kept);
         free(database);
         json_decref(request_json);
         
@@ -693,6 +715,7 @@ enum MHD_Result handle_conduit_auth_queries_request(
                 json_decref(deduplicated_queries);
                 free(mapping_array);
                 free(is_duplicate);
+                free_jwt_validation_result(&kept);
                 free(database);
                 json_decref(request_json);
                 return send_conduit_error_response(connection, "Internal server error", MHD_HTTP_INTERNAL_SERVER_ERROR);
@@ -711,6 +734,7 @@ enum MHD_Result handle_conduit_auth_queries_request(
             // For other validation errors, use helper to build error response
             json_t *error_response = build_dedup_error_json(dedup_code, database, 0);
             unsigned int http_status = get_dedup_http_status(dedup_code);
+            free_jwt_validation_result(&kept);
             free(database);
             json_decref(request_json);
             return api_send_json_response(connection, error_response, http_status);
@@ -722,6 +746,22 @@ enum MHD_Result handle_conduit_auth_queries_request(
 
     log_this(SR_AUTH, "%s: Deduplicated %zu queries to %zu unique queries",
              LOG_LEVEL_DEBUG, 3, conduit_service_name(), original_query_count, unique_query_count);
+
+    {
+        enum MHD_Result claim_sent = MHD_NO;
+        if (conduit_reject_claim_batch(connection, database, kept.claims, queries_array, &claim_sent)) {
+            free_jwt_validation_result(&kept);
+            if (deduplicated_queries) {
+                json_decref(deduplicated_queries);
+            }
+            free(mapping_array);
+            free(is_duplicate);
+            free(database);
+            json_decref(request_json);
+            return claim_sent;
+        }
+    }
+    free_jwt_validation_result(&kept);
 
     log_this(SR_AUTH, "%s: Step 6 - Execute queries", LOG_LEVEL_DEBUG, 1, conduit_service_name());
 

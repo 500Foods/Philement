@@ -35,6 +35,7 @@
 #include <src/api/conduit/query/query.h>  // Use existing helpers
 #include <src/api/auth/auth_service.h>
 #include <src/api/auth/auth_service_jwt.h>
+#include <src/api/conduit/helpers/claim_params.h>
 #include <src/config/config.h>
 #include <src/config/config_databases.h>
 #include <src/logging/logging.h>
@@ -275,10 +276,14 @@ enum MHD_Result alt_queries_deduplicate_and_validate(
  * @param token The JWT token string to validate
  * @return MHD_YES on success, MHD_NO on validation failure
  */
-enum MHD_Result validate_jwt_for_auth_alt(
+enum MHD_Result validate_jwt_for_auth_alt_keep(
     struct MHD_Connection *connection,
-    const char *token)
+    const char *token,
+    jwt_validation_result_t *kept)
 {
+    if (kept) {
+        memset(kept, 0, sizeof(*kept));
+    }
     if (!token) {
         log_this(SR_AUTH, "validate_jwt_for_auth: NULL token", LOG_LEVEL_ERROR, 0);
         send_conduit_error_response(connection, "Missing authentication token", MHD_HTTP_BAD_REQUEST);
@@ -295,8 +300,22 @@ enum MHD_Result validate_jwt_for_auth_alt(
     }
 
     log_this(SR_AUTH, "validate_jwt_for_auth: JWT validated successfully", LOG_LEVEL_DEBUG, 0);
-    free_jwt_validation_result(&result);
+    if (kept) {
+        *kept = result;
+    } else {
+        free_jwt_validation_result(&result);
+    }
     return MHD_YES;
+}
+
+enum MHD_Result validate_jwt_for_auth_alt(
+    struct MHD_Connection *connection,
+    const char *token)
+{
+    jwt_validation_result_t kept = {0};
+    enum MHD_Result status = validate_jwt_for_auth_alt_keep(connection, token, &kept);
+    free_jwt_validation_result(&kept);
+    return status;
 }
 
 /**
@@ -638,7 +657,8 @@ enum MHD_Result handle_conduit_alt_queries_request(
     }
 
     // Step 4: Validate JWT token for authentication
-    result = validate_jwt_for_auth_alt(connection, token);
+    jwt_validation_result_t kept = {0};
+    result = validate_jwt_for_auth_alt_keep(connection, token, &kept);
     free(token);  // Token no longer needed after validation
     token = NULL;
 
@@ -663,7 +683,8 @@ enum MHD_Result handle_conduit_alt_queries_request(
         const DatabaseConnection *db_conn = find_database_connection(&app_config->databases, database);
         int max_queries = db_conn ? db_conn->max_queries_per_request : 10;
         json_t *error_response = build_dedup_error_json(dedup_code, database, max_queries);
-        
+
+        free_jwt_validation_result(&kept);
         json_decref(queries_array);
         free(database);
         
@@ -676,6 +697,18 @@ enum MHD_Result handle_conduit_alt_queries_request(
     
     log_this(SR_AUTH, "alt_queries: Deduplicated %zu queries to %zu unique queries",
              LOG_LEVEL_DEBUG, 2, original_query_count, unique_query_count);
+
+    {
+        enum MHD_Result claim_sent = MHD_NO;
+        if (conduit_reject_claim_batch(connection, database, kept.claims, queries_array, &claim_sent)) {
+            free_jwt_validation_result(&kept);
+            cleanup_alt_queries_resources(database, queries_array, deduplicated_queries,
+                                         mapping_array, is_duplicate, NULL,
+                                         NULL, NULL, NULL, NULL, 0);
+            return claim_sent;
+        }
+    }
+    free_jwt_validation_result(&kept);
 
     // Step 6: Submit all unique queries for parallel execution
     size_t query_count = unique_query_count;

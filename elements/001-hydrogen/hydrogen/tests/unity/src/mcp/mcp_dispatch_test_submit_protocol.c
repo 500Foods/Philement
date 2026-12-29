@@ -145,6 +145,20 @@ void test_mcp_dispatch_build_params_injects_hydrogen(void) {
                           (int)json_integer_value(json_object_get(h, "max_result_bytes")));
     TEST_ASSERT_EQUAL_INT(SCOREBOARD_RESULT_JSON_MAX,
                           (int)json_integer_value(json_object_get(h, "client_invoke_max_result_bytes")));
+    TEST_ASSERT_NULL(json_object_get(h, "session"));
+    json_decref(root);
+    free(params);
+
+    auth.session = json_object();
+    TEST_ASSERT_NOT_NULL(auth.session);
+    json_object_set_new(auth.session, "tree_id", json_integer(9));
+    params = mcp_dispatch_build_params(&env, &auth, "sess-1");
+    TEST_ASSERT_NOT_NULL(params);
+    root = json_loads(params, 0, &err);
+    TEST_ASSERT_NOT_NULL(root);
+    h = json_object_get(root, "_hydrogen");
+    TEST_ASSERT_EQUAL(9, json_integer_value(
+        json_object_get(json_object_get(h, "session"), "tree_id")));
     json_decref(root);
     free(params);
 }

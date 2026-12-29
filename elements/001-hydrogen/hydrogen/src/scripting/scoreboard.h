@@ -172,6 +172,15 @@ typedef struct {
     // Used for GET /api/conduit/script/{job_id} authz. NULL for
     // in-process / Orchestrator submits. strdup'd; owned.
     char*               submitted_by;
+
+    /* Session claims for a script or MCP job. session_bound is true
+     * when the job was invoked with a Hydrogen JWT, even when the
+     * database and JSON are NULL. Orchestrator and webhook jobs stay
+     * unbound. The strings are strdup'd. */
+    bool                session_bound;
+    int                 session_user_id;
+    char*               session_database;
+    char*               session_json;
 } ScoreboardEntry;
 
 /* Hard cap for result_json. Config can only shrink this. */
@@ -611,6 +620,15 @@ bool scoreboard_update_result_json(Scoreboard* sb, const char* job_id,
  */
 bool scoreboard_set_submitted_by(Scoreboard* sb, const char* job_id,
                                  const char* submitted_by);
+
+/*
+ * Attach session claims after scoreboard_submit and before the job is
+ * queued. database and session_json may be NULL. Copies both strings.
+ * A missing job frees the copies and returns false.
+ */
+bool scoreboard_attach_session(Scoreboard* sb, const char* job_id,
+                               int user_id, const char* database,
+                               const char* session_json);
 
 /*
  * Exposed for Unity tests (NOT part of the stable public API).

@@ -50,6 +50,70 @@ Each major subsystem has its own detailed configuration guide:
 - [System Resources](/docs/H/core/reference/resources_configuration.md) - Resource management
 - [Blob stores](/docs/H/api/blob/blob_operator.md) - Shared archive, key, unlock file, and backup split
 
+## Databases.Connections
+
+Session claims are off unless a connection sets `ClaimParams`. The settings table is in [Database Configuration](/docs/H/core/reference/database_configuration.md).
+
+`ClaimParams` maps a query parameter name to a claim path. A path is `user_id` or one level under the session object, `session.<identifier>`. v1 claim parameters are integers. The config does not declare a type.
+
+`RequiredAuthParams` is an array of parameter names that the request must supply. Every name must also be a key in `ClaimParams`.
+
+`SessionClaimsQueryRef` overrides the system query. The default is 184 when a path uses `session.<identifier>` and this key is omitted. A map that uses only `user_id` does not use the query, and the stored ref stays 0 unless the key is set.
+
+```json
+"ClaimParams": {
+  "ACCOUNT_ID": "user_id",
+  "TREE_ID": "session.tree_id"
+},
+"RequiredAuthParams": ["TREE_ID"],
+"SessionClaimsQueryRef": 184
+```
+
+The parameter name `ACCOUNT_ID` is the name in `ClaimParams`. The SQL parameter on query 184 is `:ACCOUNTID`. Those are different strings.
+
+Validation runs when the configuration loads. A bad value stops startup. The log line is `Database <name>: <detail>`.
+
+- `ClaimParams` must be a non-empty object of at most 32 string values.
+- Each parameter name is an identifier: a letter or `_`, then letters, digits, or `_`, 1 to 64 characters.
+- Each path is exactly `user_id`, or `session.` plus an identifier of that same shape. `database`, `roles`, `pat_id`, and a second level such as `session.tree.id` are rejected.
+- `RequiredAuthParams` must be an array of at most 32 identifiers. Duplicates are rejected. Each name must be a key in `ClaimParams`.
+- `SessionClaimsQueryRef` must be a JSON integer from 1 to 999999. A JSON real is rejected.
+- `RequiredAuthParams` or `SessionClaimsQueryRef` without `ClaimParams` is rejected.
+- An empty `ClaimParams` object is rejected. Omitting `ClaimParams` leaves the feature off.
+- A `session.*` path stores a positive `SessionClaimsQueryRef`. When the key is omitted, Hydrogen uses 184. Whether that query row exists is checked when a token is minted. A successful row stores that JSON object on the token as `session`. A missing query, a failed query, or a result that is not one JSON object refuses the token. Renewal runs the query again.
+
+### Parameter naming rule
+
+A parameter name mapped in `ClaimParams` must only ever mean the authenticated caller, or the caller's own session context. Every query in that database must use that name with the same meaning. If a query uses a parameter to identify another person or object, rename that parameter before mapping the original name. Hydrogen enforces the mapping by parameter name and cannot tell what a query intends it to mean.
+
+On `auth_query`, `auth_queries`, `alt_query`, and `alt_queries`, a required name that is absent is HTTP 400 with code `missing_auth_param`. A present mapped parameter that is not the claim integer is HTTP 403 with code `auth_param_mismatch`. A connection without `ClaimParams` is unchanged.
+
+A mapped parameter is checked when the request contains it. It must be one JSON integer in the INTEGER group, and that integer must equal the claim. A negative integer is accepted when it equals the claim. Zero is not a valid claim for a parameter that is present. The wrong type, a null parameter, the same name in more than one type group, or a claim that is missing, null, zero, or not an integer, is the 403. A required name that the request does not contain at all is the 400, including when the claim itself is missing. An optional mapped name that is absent is left alone. A parameter that is not in `ClaimParams` is not checked. When one request both omits a required name and mismatches another mapped parameter, the response is the mismatch. The log is `LOG_LEVEL_ALERT` and names the query ref, the account, and the parameter. It does not include the supplied value or the claim value.
+
+`auth_query` and `auth_queries` use the database in the token. `alt_query` and `alt_queries` take the database from the request. The claims were minted for the token's database. If the target is a different database and that target has `ClaimParams`, the response is HTTP 403 with code `auth_param_mismatch`. If the target has no `ClaimParams`, the call is unchanged.
+
+`conduit/query`, `conduit/queries`, `conduit/cap_query`, and `conduit/webhook` are not checked.
+
+Get Session Claims is QueryRef #184, [acuranzo_1534.lua](/elements/002-helium/acuranzo/migrations/acuranzo_1534.lua). The query type is internal SQL. The column is `session_claims`. The bind is `:ACCOUNTID`. Hydrogen calls it only when `ClaimParams` is configured.
+
+The Blob API does not read `session`. Paths, registry queries, upload tokens, and responses stay as documented in [Blob endpoints](/docs/H/api/blob/blob_endpoints.md). Per-cell folders are [Blob Auth](/docs/H/plans/BLOB_AUTH_PLAN.md) and are not enabled.
+
+A script or MCP tool invoked with a Hydrogen JWT enforces the same integers on `H.query`, `H.altquery`, and `H.authquery`. Lua sets the handle error to `Missing required authenticated parameter: <name>` or `Authenticated parameter mismatch` and does not submit the query. That path does not use the HTTP codes above. The Orchestrator and webhook jobs are not checked on `H.query` or `H.altquery`.
+
+### Ending sessions
+
+A `session` claim is the object returned when the token was minted. These are the ways that object stops being accepted. Hydrogen has no admin endpoint that ends another account's sessions.
+
+`POST /api/auth/logout` ends the presented JWT. It runs QueryRef #019, End JWT Session, as updated by [acuranzo_1411.lua](/elements/002-helium/acuranzo/migrations/acuranzo_1411.lua). The statement sets `tokens.valid_until` to now and keeps the row for Login History. `POST /api/auth/oidc/end-session` ends the Hydrogen JWT the same way, and may also return an upstream logout URL. Later validation uses QueryRef #018. A row whose `valid_until` is already past is rejected as revoked.
+
+`POST /api/auth/renew` mints a new JWT, stores it, and ends the presented one through QueryRef #019. When the database has `ClaimParams`, renewal runs Get Session Claims again. If that query fails, renewal fails and the presented token stays stored. A JWT minted from a personal access token carries `pat_id`. Renewal re-checks that token with QueryRef #180, Get Access Token Session. When the access token is no longer live, renewal returns 401 with `Access token is no longer valid`. The JWT that was already minted stays valid until it expires or one of the endings above removes it.
+
+`POST /api/auth/tokens/revoke` revokes one personal access token so it cannot mint or renew a session. The body field `id` is that token's integer id. Revoking the access token does not remove JWT rows already stored for it.
+
+To end every stored JWT for one account after that account's claims change, the application runs QueryRef #020, Delete Account JWTs, from its own SQL. The migration is [acuranzo_1111.lua](/elements/002-helium/acuranzo/migrations/acuranzo_1111.lua). The parameter is the integer `ACCOUNTID`. The statement deletes rows from `tokens` where `account_id` equals that value. QueryRef #020 does not revoke personal access tokens. Revoke those separately, or a still-live access token can mint a new session. If the application also exposes QueryRef #020 on Conduit, map `ACCOUNTID` to `user_id` so a caller can end only their own sessions. Ending a different account stays in the application's trusted SQL.
+
+Amanapada's logout is a separate review. A separate membership lifecycle plan covers invitations, role changes, and a Cancelled status that frees the account. Each of those changes ends that account's JWT sessions by running QueryRef #020. That lifecycle is not part of Hydrogen. The design note is [Revocation](/docs/H/plans/SESSION_CLAIMS_PLAN.md#4-revocation).
+
 ## Using Environment Variables
 
 Hydrogen supports using environment variables in your configuration file, providing flexibility and security for sensitive settings.

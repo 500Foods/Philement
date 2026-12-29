@@ -79,6 +79,12 @@ void entry_clear_owned(ScoreboardEntry* entry) {
         free(entry->submitted_by);
         entry->submitted_by = NULL;
     }
+    free(entry->session_database);
+    entry->session_database = NULL;
+    free(entry->session_json);
+    entry->session_json = NULL;
+    entry->session_bound = false;
+    entry->session_user_id = 0;
 }
 
 // Helper: zero a timespec to "not set".
@@ -341,6 +347,8 @@ ScoreboardEntry* scoreboard_find(Scoreboard* sb, const char* job_id) {
             copy->result_location = match->result_location ? strdup(match->result_location) : NULL;
             copy->result_json = match->result_json ? strdup(match->result_json) : NULL;
             copy->submitted_by = match->submitted_by ? strdup(match->submitted_by) : NULL;
+            copy->session_database = match->session_database ? strdup(match->session_database) : NULL;
+            copy->session_json = match->session_json ? strdup(match->session_json) : NULL;
             if ((match->script_name && !copy->script_name)
                 || (match->params_json && !copy->params_json)
                 || (match->options_json && !copy->options_json)
@@ -350,7 +358,9 @@ ScoreboardEntry* scoreboard_find(Scoreboard* sb, const char* job_id) {
                 || (match->result_type && !copy->result_type)
                 || (match->result_location && !copy->result_location)
                 || (match->result_json && !copy->result_json)
-                || (match->submitted_by && !copy->submitted_by)) {
+                || (match->submitted_by && !copy->submitted_by)
+                || (match->session_database && !copy->session_database)
+                || (match->session_json && !copy->session_json)) {
                 // strdup failed; abandon the copy.
                 entry_clear_owned(copy);
                 free(copy);
@@ -597,6 +607,8 @@ bool scoreboard_list(Scoreboard* sb, ScoreboardEntry*** out_list, size_t* out_co
         copy->result_location = sb->entries[i].result_location ? strdup(sb->entries[i].result_location) : NULL;
         copy->result_json = sb->entries[i].result_json         ? strdup(sb->entries[i].result_json) : NULL;
         copy->submitted_by = sb->entries[i].submitted_by       ? strdup(sb->entries[i].submitted_by) : NULL;
+        copy->session_database = sb->entries[i].session_database ? strdup(sb->entries[i].session_database) : NULL;
+        copy->session_json = sb->entries[i].session_json       ? strdup(sb->entries[i].session_json) : NULL;
         if ((sb->entries[i].script_name && !copy->script_name)
             || (sb->entries[i].params_json && !copy->params_json)
             || (sb->entries[i].options_json && !copy->options_json)
@@ -606,7 +618,9 @@ bool scoreboard_list(Scoreboard* sb, ScoreboardEntry*** out_list, size_t* out_co
             || (sb->entries[i].result_type && !copy->result_type)
             || (sb->entries[i].result_location && !copy->result_location)
             || (sb->entries[i].result_json && !copy->result_json)
-            || (sb->entries[i].submitted_by && !copy->submitted_by)) {
+            || (sb->entries[i].submitted_by && !copy->submitted_by)
+            || (sb->entries[i].session_database && !copy->session_database)
+            || (sb->entries[i].session_json && !copy->session_json)) {
             // strdup failure: clean up this entry and everything before it.
             scoreboard_entry_free(copy);
             for (size_t j = 0; j < made; j++) {
@@ -918,5 +932,49 @@ bool scoreboard_set_submitted_by(Scoreboard* sb, const char* job_id, const char*
         return true;
     }
     pthread_mutex_unlock(&sb->mutex);
+    return false;
+}
+
+bool scoreboard_attach_session(Scoreboard* sb, const char* job_id,
+                               int user_id, const char* database,
+                               const char* session_json) {
+    char* dup_db = NULL;
+    char* dup_json = NULL;
+    size_t i;
+
+    if (!sb || !job_id) {
+        return false;
+    }
+    if (database && database[0] != '\0') {
+        dup_db = strdup(database);
+        if (!dup_db) {
+            return false;
+        }
+    }
+    if (session_json && session_json[0] != '\0') {
+        dup_json = strdup(session_json);
+        if (!dup_json) {
+            free(dup_db);
+            return false;
+        }
+    }
+    pthread_mutex_lock(&sb->mutex);
+    for (i = 0; i < sb->count; i++) {
+        ScoreboardEntry* entry = &sb->entries[i];
+        if (strcmp(entry->job_id, job_id) != 0) {
+            continue;
+        }
+        free(entry->session_database);
+        free(entry->session_json);
+        entry->session_bound = true;
+        entry->session_user_id = user_id;
+        entry->session_database = dup_db;
+        entry->session_json = dup_json;
+        pthread_mutex_unlock(&sb->mutex);
+        return true;
+    }
+    pthread_mutex_unlock(&sb->mutex);
+    free(dup_db);
+    free(dup_json);
     return false;
 }
