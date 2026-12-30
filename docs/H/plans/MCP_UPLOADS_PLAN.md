@@ -9,6 +9,8 @@
   - Existing Hydrogen deployments and existing `/api/blob/{store}/{id}` JWT-authenticated routes must behave identically when these features are off.
   - Never deploy to `t-500nodes`.
 
+**Progress (2026-12-30):** Part 3.5 is in the tree. `H.http` keeps the response length and pushes it with `lua_pushlstring`, so an embedded NUL survives. Signed uploads, URL import, and the MCP flags are not started. The replay claim, when it is written, is Acuranzo file 1565 and QueryRef #209. Not applied.
+
 ---
 
 ## 1. Problem Statement & MCP Ecosystem Context
@@ -39,7 +41,7 @@ Sending binary files (photos, scans, PDFs) as base64 strings inside MCP JSON-RPC
   - Lua `H.crypto.{sha256_hex,hmac_sha256_hex,random_hex,base64_encode,base64_decode}` and `H.uuid.v4`.
 - **Exact gaps in 1.0.0.2815:**
   1. `blob_http.c` lines 674 and 762 require `extract_and_validate_jwt()` on every `/api/blob/*` request, so a standalone capability upload URL cannot work without a full session JWT. `H.blob` has no function to mint a scoped upload token.
-  2. `H.http` (`src/scripting/scripting_api_http.c:382`) copies response bodies with `strdup()` and `lua_pushstring()`, truncating binary files at the first NUL byte, and has **no SSRF protection** (no private-IP denial, no DNS-rebinding protection, no magic-byte sniffing, no stream-to-blob).
+  2. `H.http` now keeps the response length and pushes it with `lua_pushlstring`, so an embedded NUL survives. It still has **no SSRF protection** (no private-IP denial, no DNS-rebinding protection, no magic-byte sniffing, no stream-to-blob).
   3. `src/mcp/mcp_rpc.h` negotiates `2025-03-26` and does not yet advertise URL-mode elicitation (`2025-11-25`) or `io.modelcontextprotocol/files`.
 
 ---

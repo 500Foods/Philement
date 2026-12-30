@@ -132,6 +132,7 @@ H_Handle* H_Handle_new(lua_State* L, H_HandleKind kind) {
     h->http_result_status = 0;
     h->http_result_headers_json = NULL;
     h->http_result_body = NULL;
+    h->http_result_body_len = 0;
     h->http_result_error = NULL;
     h->http_result_elapsed_ms = 0;
     // Phase 18: LLM kind fields
@@ -229,6 +230,7 @@ void H_Handle_free(H_Handle* h) {
         free(h->http_result_body);
         h->http_result_body = NULL;
     }
+    h->http_result_body_len = 0;
     if (h->http_result_error) {
         free(h->http_result_error);
         h->http_result_error = NULL;

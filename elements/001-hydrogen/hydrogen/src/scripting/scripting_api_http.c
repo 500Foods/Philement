@@ -379,7 +379,15 @@ int H_lua_http_push_pool_result(lua_State* L, H_Handle* h) {
 
     long elapsed_ms = h->http_result_elapsed_ms;
     int status = h->http_result_status;
-    char* body_copy = h->http_result_body ? strdup(h->http_result_body) : NULL;
+    size_t body_len = 0;
+    char* body_copy = NULL;
+    if (h->http_result_body && h->http_result_body_len > 0) {
+        body_len = h->http_result_body_len;
+        body_copy = malloc(body_len);
+        if (body_copy) {
+            memcpy(body_copy, h->http_result_body, body_len);
+        }
+    }
     char* headers_json_copy = h->http_result_headers_json
         ? strdup(h->http_result_headers_json) : NULL;
     char* error_copy = h->http_result_error ? strdup(h->http_result_error) : NULL;
@@ -442,7 +450,7 @@ int H_lua_http_push_pool_result(lua_State* L, H_Handle* h) {
     lua_setfield(L, -2, "headers");
 
     if (body_copy) {
-        lua_pushstring(L, body_copy);
+        lua_pushlstring(L, body_copy, body_len);
     } else {
         lua_pushliteral(L, "");
     }
@@ -513,8 +521,8 @@ int H_lua_http_push_inline_result(lua_State* L, OidcRpHttpResponse* resp, long e
     }
     lua_setfield(L, -2, "headers");
 
-    if (resp->body) {
-        lua_pushstring(L, resp->body);
+    if (resp->body && resp->body_size > 0) {
+        lua_pushlstring(L, resp->body, resp->body_size);
     } else {
         lua_pushliteral(L, "");
     }

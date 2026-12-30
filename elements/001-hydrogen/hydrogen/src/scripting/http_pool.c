@@ -150,7 +150,15 @@ void scripting_http_worker_process_one(ScriptingHttpPool* pool,
         } else {
             h->http_result_status = (int)resp->http_status;
             if (resp->body) {
-                h->http_result_body = strdup(resp->body);
+                char *copy = malloc(resp->body_size + 1);
+                if (copy) {
+                    if (resp->body_size > 0) {
+                        memcpy(copy, resp->body, resp->body_size);
+                    }
+                    copy[resp->body_size] = '\0';
+                    h->http_result_body = copy;
+                    h->http_result_body_len = resp->body_size;
+                }
             }
             h->http_result_headers_json = serialize_headers(resp);
         }

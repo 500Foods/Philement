@@ -443,6 +443,7 @@ static OidcRpHttpResponse* make_basic_resp(long status, const char* body) {
     OidcRpHttpResponse* r = response_alloc();
     r->http_status = status;
     r->body = body ? strdup(body) : NULL;
+    r->body_size = body ? strlen(body) : 0;
     r->headers = NULL;
     r->headers_count = 0;
     return r;
@@ -477,6 +478,7 @@ void test_push_inline_result_duplicate_headers_combined(void);
 void test_push_inline_result_null_body(void);
 void test_push_inline_result_empty_headers(void);
 void test_push_inline_result_error_message(void);
+void test_push_inline_result_embedded_nul(void);
 void test_wait_one_null_handle(void);
 
 // Success response with two distinct headers: the result table must carry
@@ -583,6 +585,30 @@ void test_push_inline_result_error_message(void) {
     H_lua_destroy_context(L);
 }
 
+// An embedded NUL in the response body survives into the Lua string.
+void test_push_inline_result_embedded_nul(void) {
+    const char raw[3] = { 'a', '\0', 'b' };
+    OidcRpHttpResponse* r = make_basic_resp(200, NULL);
+    r->body = malloc(3);
+    TEST_ASSERT_NOT_NULL(r->body);
+    memcpy(r->body, raw, 3);
+    r->body_size = 3;
+
+    lua_State* L = H_lua_create_context();
+    int pushed = H_lua_http_push_inline_result(L, r, 1);
+    TEST_ASSERT_EQUAL(2, pushed);
+    lua_pop(L, 1);
+
+    lua_getfield(L, -1, "body");
+    size_t len = 0;
+    const char* got = lua_tolstring(L, -1, &len);
+    TEST_ASSERT_EQUAL(3, (int)len);
+    TEST_ASSERT_EQUAL_MEMORY(raw, got, 3);
+    lua_pop(L, 1);
+
+    H_lua_destroy_context(L);
+}
+
 // H_lua_http_wait_one(NULL) surfaces the invalid-handle branch.
 void test_wait_one_null_handle(void) {
     lua_State* L = H_lua_create_context();
@@ -605,6 +631,7 @@ static H_Handle* make_result_handle(lua_State* L, long status, const char* body,
     h->http_url = strdup("http://example.com/");
     h->http_result_status = (int)status;
     h->http_result_body = body ? strdup(body) : NULL;
+    h->http_result_body_len = body ? strlen(body) : 0;
     h->http_result_headers_json = headers_json ? strdup(headers_json) : NULL;
     h->http_result_error = error ? strdup(error) : NULL;
     h->http_result_elapsed_ms = elapsed;
@@ -616,6 +643,7 @@ void test_push_pool_result_duplicate_headers_combined(void);
 void test_push_pool_result_empty_headers(void);
 void test_push_pool_result_null_body(void);
 void test_push_pool_result_error_message(void);
+void test_push_pool_result_embedded_nul(void);
 
 // Success with a JSON headers array containing a duplicated name.
 void test_push_pool_result_success_with_headers(void) {
@@ -717,6 +745,32 @@ void test_push_pool_result_error_message(void) {
     H_lua_destroy_context(L);
 }
 
+// An embedded NUL stored on the pool handle survives into the Lua string.
+void test_push_pool_result_embedded_nul(void) {
+    const char raw[3] = { 'a', '\0', 'b' };
+    lua_State* L = H_lua_create_context();
+    H_Handle* h = make_result_handle(L, 200, NULL, NULL, NULL, 0);
+    h->http_result_body = malloc(4);
+    TEST_ASSERT_NOT_NULL(h->http_result_body);
+    memcpy(h->http_result_body, raw, 3);
+    h->http_result_body[3] = '\0';
+    h->http_result_body_len = 3;
+
+    int pushed = H_lua_http_push_pool_result(L, h);
+    TEST_ASSERT_EQUAL(2, pushed);
+    lua_remove(L, 1);
+    lua_pop(L, 1);
+
+    lua_getfield(L, -1, "body");
+    size_t len = 0;
+    const char* got = lua_tolstring(L, -1, &len);
+    TEST_ASSERT_EQUAL(3, (int)len);
+    TEST_ASSERT_EQUAL_MEMORY(raw, got, 3);
+    lua_pop(L, 1);
+
+    H_lua_destroy_context(L);
+}
+
 int main(void) {
     UNITY_BEGIN();
 
@@ -747,12 +801,14 @@ int main(void) {
     RUN_TEST(test_push_inline_result_null_body);
     RUN_TEST(test_push_inline_result_empty_headers);
     RUN_TEST(test_push_inline_result_error_message);
+    RUN_TEST(test_push_inline_result_embedded_nul);
     RUN_TEST(test_wait_one_null_handle);
     RUN_TEST(test_push_pool_result_success_with_headers);
     RUN_TEST(test_push_pool_result_duplicate_headers_combined);
     RUN_TEST(test_push_pool_result_empty_headers);
     RUN_TEST(test_push_pool_result_null_body);
     RUN_TEST(test_push_pool_result_error_message);
+    RUN_TEST(test_push_pool_result_embedded_nul);
 
     return UNITY_END();
 }

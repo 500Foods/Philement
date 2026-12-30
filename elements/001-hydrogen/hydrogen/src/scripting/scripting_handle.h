@@ -153,7 +153,8 @@ typedef struct H_Handle {
     bool            http_initialized;    // true once mutex/cond have been initialized
     int             http_result_status;  // HTTP status (HTTP)
     char*           http_result_headers_json;  // strdup'd, JSON-encoded headers table (HTTP)
-    char*           http_result_body;    // strdup'd, response body (HTTP)
+    char*           http_result_body;    // owned bytes; not a C string (HTTP)
+    size_t          http_result_body_len; // byte length of http_result_body (HTTP)
     char*           http_result_error;   // strdup'd, error string (NULL on success) (HTTP)
     long            http_result_elapsed_ms;     // elapsed time of the HTTP call (HTTP)
     // Phase 18: LLM kind fields
