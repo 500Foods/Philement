@@ -9,6 +9,7 @@
 #include <src/scripting/scoreboard.h>
 #include <src/scripting/scripting_invoke.h>
 #include <src/api/auth/auth_service_jwt.h>
+#include <src/api/auth/auth_service.h>
 
 #ifdef UNITY_TEST_MODE
 #define USE_MOCK_API_UTILS
@@ -695,15 +696,23 @@ static enum MHD_Result handle_script_post(struct MHD_Connection *connection,
              req.wait ? "true" : "false", req.timeout_seconds);
 
     char *job_id = NULL;
+    char *jwt_hash = NULL;
+    const char *auth_header;
     ScriptingInvokeError inv_err;
+    auth_header = MHD_lookup_connection_value(connection, MHD_HEADER_KIND,
+                                              "Authorization");
+    if (auth_header && strncmp(auth_header, "Bearer ", 7) == 0) {
+        jwt_hash = compute_token_hash(auth_header + 7);
+    }
     if (g_submit_hook) {
         inv_err = g_submit_hook(req.script, params_json, NULL,
                                 req.timeout_seconds, &job_id);
     } else {
         inv_err = scripting_submit_session_job_from_db(
             req.script, params_json, NULL, req.timeout_seconds, jwt.claims,
-            &job_id);
+            &job_id, jwt_hash);
     }
+    free(jwt_hash);
     free(params_json);
 
     if (inv_err != SCRIPTING_INVOKE_OK || !job_id) {

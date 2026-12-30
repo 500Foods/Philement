@@ -156,7 +156,7 @@ ScriptingInvokeError scripting_submit_job_from_db(
     char** job_id_out) {
     return scripting_submit_session_job_from_db(script_name, params_json, limits,
                                                 fetch_timeout_seconds, NULL,
-                                                job_id_out);
+                                                job_id_out, NULL);
 }
 
 ScriptingInvokeError scripting_submit_session_job_from_db(
@@ -165,7 +165,8 @@ ScriptingInvokeError scripting_submit_session_job_from_db(
     const ScoreboardJobLimits* limits,
     int fetch_timeout_seconds,
     const jwt_claims_t* session,
-    char** job_id_out) {
+    char** job_id_out,
+    const char* jwt_hash) {
     if (job_id_out) {
         *job_id_out = NULL;
     }
@@ -256,7 +257,7 @@ ScriptingInvokeError scripting_submit_session_job_from_db(
     }
 
     char* job_id = scripting_submit_session_job(
-        script_name, source, params_json, &merged, session);
+        script_name, source, params_json, &merged, session, jwt_hash);
     free(source);
     if (job_id && options_json && scripting_scoreboard) {
         (void)scoreboard_set_options_json(scripting_scoreboard, job_id,

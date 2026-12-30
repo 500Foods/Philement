@@ -37,6 +37,7 @@ typedef struct McpAuthResult {
     int deny_limit;
     char *deny_active_json;
     bool limit_held;
+    char *jwt_hash;
 } McpAuthResult;
 
 typedef bool (*McpOidcAcceptFn)(const char *token, const AppConfig *app, OIDCTokenClaims **out);

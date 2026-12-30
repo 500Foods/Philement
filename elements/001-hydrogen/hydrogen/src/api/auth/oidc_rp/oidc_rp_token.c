@@ -290,6 +290,19 @@ OidcRpTokenResponse *parse_success_body(const char *body) {
         resp->expires_in = (long)json_integer_value(expires_in);
     }
 
+    json_t *refresh_token = json_object_get(root, "refresh_token");
+    if (json_is_string(refresh_token)) {
+        resp->refresh_token = strdup(json_string_value(refresh_token));
+        if (!resp->refresh_token) {
+            oidc_rp_token_response_free(resp); resp = NULL; goto out;
+        }
+    }
+
+    json_t *refresh_expires_in = json_object_get(root, "refresh_expires_in");
+    if (json_is_integer(refresh_expires_in)) {
+        resp->refresh_expires_in = (long)json_integer_value(refresh_expires_in);
+    }
+
 out:
     json_decref(root);
     return resp;
@@ -304,7 +317,9 @@ void oidc_rp_token_response_free(OidcRpTokenResponse *response) {
     token_scrub_free(&response->id_token);
     token_scrub_free(&response->access_token);
     token_scrub_free(&response->token_type);
+    token_scrub_free(&response->refresh_token);
     response->expires_in = 0;
+    response->refresh_expires_in = 0;
     free(response);
 }
 
@@ -433,4 +448,134 @@ OidcRpTokenError oidc_rp_exchange_code(const OIDCRPProviderConfig *provider,
 
     oidc_rp_http_response_free(http);
     return result;
+}
+
+void oidc_rp_refresh_result_clear(OidcRpRefreshResult *result) {
+    if (!result) return;
+    token_scrub_free(&result->access_token);
+    token_scrub_free(&result->refresh_token);
+    result->expires_in = 0;
+    result->refresh_expires_in = 0;
+    result->error = OIDC_RP_TOKEN_OK;
+}
+
+OidcRpTokenError oidc_rp_refresh_tokens(const OIDCRPProviderConfig *provider,
+                                        const char *token_endpoint,
+                                        const char *refresh_token,
+                                        OidcRpRefreshResult *out) {
+    char *body = NULL;
+    size_t len = 0;
+    size_t cap = 0;
+    char *auth_header = NULL;
+    OidcRpHttpResponse *http;
+    long status;
+    json_error_t jerr;
+    json_t *root;
+    json_t *access;
+    json_t *refresh;
+    json_t *expires_in;
+    json_t *refresh_expires_in;
+
+    if (out) {
+        memset(out, 0, sizeof(*out));
+        out->error = OIDC_RP_TOKEN_ERR_BAD_INPUT;
+    }
+    if (!provider || !out || !refresh_token || !refresh_token[0]) {
+        return OIDC_RP_TOKEN_ERR_BAD_INPUT;
+    }
+    if (!provider->client_id || !provider->client_id[0]) {
+        return OIDC_RP_TOKEN_ERR_BAD_INPUT;
+    }
+    if (!token_endpoint || !token_endpoint[0]) {
+        return OIDC_RP_TOKEN_ERR_NO_TOKEN_ENDPOINT;
+    }
+
+    body = append_form_param(body, &len, &cap, "grant_type", "refresh_token");
+    if (!body) return OIDC_RP_TOKEN_ERR_BAD_INPUT;
+    body = append_form_param(body, &len, &cap, "refresh_token", refresh_token);
+    if (!body) return OIDC_RP_TOKEN_ERR_BAD_INPUT;
+    if (provider->auth_method == OIDC_RP_AUTH_METHOD_CLIENT_SECRET_POST) {
+        body = append_form_param(body, &len, &cap, "client_id", provider->client_id);
+        if (!body) return OIDC_RP_TOKEN_ERR_BAD_INPUT;
+        body = append_form_param(body, &len, &cap, "client_secret",
+                                provider->client_secret ? provider->client_secret : "");
+        if (!body) return OIDC_RP_TOKEN_ERR_BAD_INPUT;
+    } else {
+        if (!provider->client_secret || !provider->client_secret[0]) {
+            token_scrub_free(&body);
+            return OIDC_RP_TOKEN_ERR_BAD_INPUT;
+        }
+        auth_header = build_basic_auth_header(provider->client_id, provider->client_secret);
+        if (!auth_header) {
+            token_scrub_free(&body);
+            return OIDC_RP_TOKEN_ERR_BAD_INPUT;
+        }
+    }
+
+    http = oidc_rp_http_post(token_endpoint, provider->verify_ssl, body,
+                             "application/x-www-form-urlencoded",
+                             "application/json", auth_header);
+    token_scrub_free(&body);
+    if (auth_header) token_scrub_free(&auth_header);
+    if (!http) return OIDC_RP_TOKEN_ERR_TRANSPORT;
+
+    status = http->http_status;
+    if (status == 0) {
+        OidcRpTokenError mapped = OIDC_RP_TOKEN_ERR_TRANSPORT;
+        if (http->error_message &&
+            (strcasestr(http->error_message, "timeout") ||
+             strcasestr(http->error_message, "timed out"))) {
+            mapped = OIDC_RP_TOKEN_ERR_OTHER;
+        }
+        oidc_rp_http_response_free(http);
+        out->error = mapped;
+        return mapped;
+    }
+    if (status >= 500) {
+        oidc_rp_http_response_free(http);
+        out->error = OIDC_RP_TOKEN_ERR_SERVER;
+        return OIDC_RP_TOKEN_ERR_SERVER;
+    }
+    if (status < 200 || status >= 300) {
+        OidcRpTokenError mapped = parse_error_body(http->body);
+        oidc_rp_http_response_free(http);
+        if (mapped != OIDC_RP_TOKEN_ERR_INVALID_GRANT) {
+            mapped = OIDC_RP_TOKEN_ERR_SERVER;
+        }
+        out->error = mapped;
+        return mapped;
+    }
+
+    root = json_loads(http->body ? http->body : "", JSON_REJECT_DUPLICATES, &jerr);
+    oidc_rp_http_response_free(http);
+    if (!root || !json_is_object(root)) {
+        json_decref(root);
+        out->error = OIDC_RP_TOKEN_ERR_BAD_RESPONSE;
+        return OIDC_RP_TOKEN_ERR_BAD_RESPONSE;
+    }
+    access = json_object_get(root, "access_token");
+    if (!json_is_string(access) || !json_string_value(access) || !json_string_value(access)[0]) {
+        json_decref(root);
+        out->error = OIDC_RP_TOKEN_ERR_BAD_RESPONSE;
+        return OIDC_RP_TOKEN_ERR_BAD_RESPONSE;
+    }
+    out->access_token = strdup(json_string_value(access));
+    refresh = json_object_get(root, "refresh_token");
+    if (json_is_string(refresh) && json_string_value(refresh)) {
+        out->refresh_token = strdup(json_string_value(refresh));
+    }
+    expires_in = json_object_get(root, "expires_in");
+    if (json_is_integer(expires_in)) out->expires_in = (long)json_integer_value(expires_in);
+    refresh_expires_in = json_object_get(root, "refresh_expires_in");
+    if (json_is_integer(refresh_expires_in)) {
+        out->refresh_expires_in = (long)json_integer_value(refresh_expires_in);
+    }
+    json_decref(root);
+    if (!out->access_token) {
+        oidc_rp_refresh_result_clear(out);
+        out->error = OIDC_RP_TOKEN_ERR_BAD_RESPONSE;
+        return OIDC_RP_TOKEN_ERR_BAD_RESPONSE;
+    }
+    out->error = OIDC_RP_TOKEN_OK;
+    return OIDC_RP_TOKEN_OK;
 }

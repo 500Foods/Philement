@@ -122,6 +122,12 @@ LaunchReadiness check_api_launch_readiness(void) {
             add_launch_message(&messages, &count, &capacity,
                 strdup("  Go:      OIDC_RP store backend is memory"));
         }
+
+        if (!oidc_rp_idp_launch_ready(&app_config->oidc_rp)) {
+            add_launch_message(&messages, &count, &capacity,
+                strdup("  No-Go:   OIDC IdP token store or account proxy is incomplete"));
+            ready = false;
+        }
     }
 
     // Final decision

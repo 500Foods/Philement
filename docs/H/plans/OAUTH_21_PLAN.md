@@ -2247,7 +2247,7 @@ Launch is No-Go if `IdpTokens.Store` is true and neither key decodes to 32 bytes
 | `acuranzo_1555.lua` | #199 | Read IdP Tokens |
 | `acuranzo_1556.lua` | #200 | Claim IdP Token Refresh |
 | `acuranzo_1557.lua` | #201 | Commit IdP Token Refresh |
-| `acuranzo_1558.lua` | #202 | Rekey IdP Tokens |
+| `acuranzo_1558.lua` | #202 | Rekey IdP Tokens. Sets `payload_enc` uncast in the same UPDATE, because the HOD1 AAD includes `jwt_hash` |
 | `acuranzo_1559.lua` | #203 | Delete IdP Tokens by JWT |
 | `acuranzo_1560.lua` | #204 | Delete IdP Tokens by Account |
 | `acuranzo_1561.lua` | #205 | Find JWTs by IdP SID |
@@ -2259,9 +2259,9 @@ All 7 engines, HOD1 encryption with purpose `"idp_tokens"`, database time for ev
 
 - Callback: when `Store` is true, `oidc_rp_token.c` surfaces `access_token`, `refresh_token`, `expires_in`, `refresh_expires_in`; the callback extracts `sid` from the id token, encrypts `{"access_token":...,"refresh_token":...}`, and upserts #198 keyed by SHA-256 of the Hydrogen JWT. Tokens are scrubbed right after encryption.
 - `POST /api/auth/oidc/account`: S4.4. Status codes: 200 upstream OK, 400 malformed JSON, 401 bad Hydrogen JWT, 403 `path_not_allowed`, 404 proxy disabled or no stored row, 409 `idp_session_expired`, 502 upstream error or `upstream_response_too_large`, 504 upstream timeout. `Cache-Control: no-store`. Never returns an IdP token.
-- Refresh failure: `invalid_grant` or no refresh token deletes the row (#203) and returns 409 `{"error":"idp_session_expired"}`. A transient error releases the lease and returns 502/504. If #201 affects 0 rows because renew rekeyed the row or logout deleted it, return 409 and let the app retry.
+- Refresh failure: `invalid_grant` or no refresh token deletes the row (#203) and returns 409 `{"error":"idp_session_expired"}`. A transient error leaves the lease until `refresh_until` and returns 502/504. There is no lease-release QueryRef. If #201 affects 0 rows, the caller rereads #199 once: a newer version with fresh access is used; a missing row is 409.
 - `H.idp.request(method, path [, opts])`: S5.1, error codes `unbound_session`, `not_configured`, `path_not_allowed`, `no_idp_token`, `idp_session_expired`, `upstream_timeout`, `upstream_too_large`, `upstream_error`.
-- Renew rekeys (#202) before revoking the old JWT. Logout, end-session, #019 and #020 delete rows (#203/#204) and best-effort revoke the refresh token at the revocation endpoint (3 s timeout). Expiry sweep #206.
+- Renew rekeys (#202) before revoking the old JWT. The same UPDATE reseals `payload_enc` under the new hash. Open or seal failure returns 500 and does not move the row. Logout and end-session call `delete_jwt_from_storage`, which deletes the IdP row for that JWT (#203) and best-effort revokes the refresh token (3 s). #204 is not called on that path. #020 has no C caller. #205 is SQL only until P6. Expiry sweep #206 runs at most once a minute.
 
 **Logging.** Never log tokens. Log provider, account id, `token_version`, claim won/lost, and upstream status only.
 
@@ -2270,6 +2270,8 @@ All 7 engines, HOD1 encryption with purpose `"idp_tokens"`, database time for ev
 **Tests.** Unity `test_oidc_rp_idp_tokens.c` and `test_oidc_rp_account_proxy.c` (S8.1 items 3–4), plus: a loser never calls the token endpoint; a lease that expires is reclaimable; feature off leaves the callback unchanged. Integration `test_42_oidc_rp.sh`: allowlist traversal 403; two simultaneous proxy calls at expiry give two 200 and exactly one Keycloak refresh; `invalid_grant` gives 409 and deletes; renew preserves tokens; logout deletes and revokes. Leak test 11 clean.
 
 **Exit gate.** Those tests pass; live, a signed-in user gets 200 from the proxy with credentials JSON; with `Store` off on another deployment, nothing changes.
+
+**Hydrogen (2026-12-30).** The store, claim-before-refresh, account proxy, and `H.idp.request` are in the tree. They stay inert unless `IdpTokens.Store` is set, and the proxy also needs `AccountProxy.Enabled` plus at least one `AllowedPaths` entry. `acuranzo_1546.lua` and `acuranzo_1554.lua`–`acuranzo_1562.lua` passed luacheck, and the rendered SQL on all eight engines has no unsubstituted macros. #202's UPDATE assigns `payload_enc = :PAYLOAD_ENC` uncast. The packet is not applied. SchemaTool was not run. Unity `oidc_rp_idp_test_store` is 12/12 and `oidc_rp_account_test_proxy` is 8/8. The dead-code count stayed 359. Test 91 reported no issues. `test_42_oidc_rp.sh` was not run. Section D step 7's apply and the live Account API check are still open. Step 4 stays open for B3, B5, and B6.
 
 #### A.2 P6 — Back-channel logout [Hydrogen; Operator/Garnet routes and client setting]
 
@@ -2618,3 +2620,4 @@ Do these in order. Each step names its owner.
 ### Working Log
 
 - 2026-12-30: Hydrogen B1 added `MCP.OverloadStatus` (default 200; 429 is `Retry-After: 1` and `reason: "overloaded"`). B2 updated the R3 step 1 and R6 discovery check 1 examples to `scope="amanapada:mcp offline_access"`. Amanapada `OverloadStatus`, `WorkerCount`, B3, B5, and B6 were not changed.
+- 2026-12-30: Hydrogen P4 added the IdP token store (`acuranzo_1546.lua`, `acuranzo_1554.lua`–`acuranzo_1562.lua`, QueryRefs #198–#206), claim-before-refresh, the account proxy, and `H.idp.request`. #202 reseals `payload_enc` under the new `jwt_hash`. Not applied. `test_42_oidc_rp.sh` was not run.

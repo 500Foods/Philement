@@ -315,7 +315,8 @@ char* scripting_submit_session_job(const char* script_name,
                                    const char* source,
                                    const char* params_json,
                                    const ScoreboardJobLimits* limits,
-                                   const jwt_claims_t* session) {
+                                   const jwt_claims_t* session,
+                                   const char* jwt_hash) {
     char* job_id;
 
     if (!scripting_workers || !scripting_scoreboard || !script_name) {
@@ -359,6 +360,14 @@ char* scripting_submit_session_job(const char* script_name,
         }
         free(session_json);
     }
+    if (jwt_hash && jwt_hash[0] != '\0') {
+        if (!scoreboard_attach_jwt_hash(scripting_scoreboard, job_id, jwt_hash)) {
+            scoreboard_update_status(scripting_scoreboard, job_id,
+                                     SCOREBOARD_JOB_FAILED);
+            free(job_id);
+            return NULL;
+        }
+    }
     if (!queue_enqueue(scripting_workers->job_queue,
                        job_id, strlen(job_id), 0)) {
         scoreboard_update_status(scripting_scoreboard, job_id,
@@ -395,7 +404,7 @@ char* scripting_submit_in_session(const lua_State* L,
     borrowed.database = view.database;
     borrowed.session = view.session;
     job_id = scripting_submit_session_job(script_name, source, params_json,
-                                          NULL, &borrowed);
+                                          NULL, &borrowed, view.jwt_hash);
     scripting_session_release(&view);
     return job_id;
 }
@@ -560,6 +569,18 @@ void scripting_worker_process_one(ScriptingWorkerPool* pool,
                                          entry->session_database,
                                          entry->session_json)) {
             log_this(SR_SCRIPTING, "Worker [%s]: session claims unavailable",
+                     LOG_LEVEL_ERROR, 1, job_id);
+            scoreboard_update_status(scripting_scoreboard, job_id,
+                                     SCOREBOARD_JOB_FAILED);
+            free(source);
+            H_lua_destroy_context(L);
+            scoreboard_entry_free(entry);
+            return;
+        }
+    }
+    if (entry->session_jwt_hash && entry->session_jwt_hash[0] != '\0') {
+        if (!scripting_session_set_jwt_hash(L, entry->session_jwt_hash)) {
+            log_this(SR_SCRIPTING, "Worker [%s]: session hash unavailable",
                      LOG_LEVEL_ERROR, 1, job_id);
             scoreboard_update_status(scripting_scoreboard, job_id,
                                      SCOREBOARD_JOB_FAILED);

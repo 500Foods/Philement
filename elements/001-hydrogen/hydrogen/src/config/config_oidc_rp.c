@@ -186,6 +186,13 @@ static size_t take_string_array(json_t* obj, const char* key,
     p->post_login_require_email_verified = true;
     p->post_login_on_failure = strdup("deny");
     p->post_login_timeout_seconds = 10;
+    p->idp_tokens_store = false;
+    p->idp_refresh_skew_seconds = 30;
+    p->idp_refresh_lock_seconds = 15;
+    p->account_proxy_enabled = false;
+    p->account_proxy_path = strdup("/api/auth/oidc/account");
+    p->account_proxy_max_response_bytes = 65536;
+    p->account_proxy_timeout_seconds = 5;
 }
 
 // Free everything inside a single provider. Does not touch the slot itself.
@@ -220,6 +227,12 @@ static size_t take_string_array(json_t* obj, const char* key,
 
     free(p->post_login_script);
     free(p->post_login_on_failure);
+    free(p->account_proxy_path);
+    for (size_t i = 0; i < p->account_proxy_path_count && i < OIDC_RP_MAX_PROXY_PATHS; i++) {
+        free(p->account_proxy_paths[i].method);
+        free(p->account_proxy_paths[i].path);
+    }
+    explicit_bzero(p->idp_tokens_key, sizeof(p->idp_tokens_key));
 
     memset(p, 0, sizeof(*p));
 }
@@ -376,6 +389,95 @@ static size_t take_string_array(json_t* obj, const char* key,
         p->post_login_timeout_seconds = config_oidc_rp_take_int_or_default(
             hook, "TimeoutSeconds", p->post_login_timeout_seconds);
     }
+
+    {
+        json_t* idp = json_object_get(obj, "IdpTokens");
+        if (idp && json_is_object(idp)) {
+            char* key_text;
+            p->idp_tokens_store = config_oidc_rp_take_bool_or_default(idp, "Store", false);
+            p->idp_refresh_skew_seconds = config_oidc_rp_take_int_or_default(
+                idp, "RefreshSkewSeconds", p->idp_refresh_skew_seconds);
+            p->idp_refresh_lock_seconds = config_oidc_rp_take_int_or_default(
+                idp, "RefreshLockSeconds", p->idp_refresh_lock_seconds);
+            key_text = config_oidc_rp_take_string_or_null(idp, "EncryptionKey");
+            if (key_text && key_text[0] != '\0') {
+                if (!oidc_rp_decode_store_key(key_text, p->idp_tokens_key)) {
+                    log_this(SR_AUTH, "OIDC_RP IdpTokens.EncryptionKey is not 32 bytes",
+                             LOG_LEVEL_ERROR, 0);
+                    p->idp_tokens_key_rejected = true;
+                } else {
+                    p->idp_tokens_key_set = true;
+                }
+            }
+            if (key_text) {
+                explicit_bzero(key_text, strlen(key_text));
+                free(key_text);
+            }
+        }
+    }
+
+    {
+        json_t* proxy = json_object_get(obj, "AccountProxy");
+        if (proxy && json_is_object(proxy)) {
+            if ((v = config_oidc_rp_take_string_or_null(proxy, "Path"))) {
+                free(p->account_proxy_path);
+                p->account_proxy_path = v;
+            }
+            p->account_proxy_enabled = config_oidc_rp_take_bool_or_default(proxy, "Enabled", false);
+            p->account_proxy_max_response_bytes = config_oidc_rp_take_int_or_default(
+                proxy, "MaxResponseBytes", p->account_proxy_max_response_bytes);
+            p->account_proxy_timeout_seconds = config_oidc_rp_take_int_or_default(
+                proxy, "TimeoutSeconds", p->account_proxy_timeout_seconds);
+            json_t* allows = json_object_get(proxy, "AllowedPaths");
+            if (allows && json_is_array(allows)) {
+                size_t n = json_array_size(allows);
+                size_t ai;
+                if (n > OIDC_RP_MAX_PROXY_PATHS) {
+                    p->account_proxy_paths_rejected = true;
+                    n = OIDC_RP_MAX_PROXY_PATHS;
+                }
+                for (ai = 0; ai < n; ai++) {
+                    json_t* item = json_array_get(allows, ai);
+                    json_t* method_node;
+                    const char* method = "GET";
+                    char* path;
+                    size_t slot;
+                    if (!json_is_object(item)) {
+                        p->account_proxy_paths_rejected = true;
+                        continue;
+                    }
+                    method_node = json_object_get(item, "Method");
+                    if (json_is_string(method_node) && json_string_value(method_node) &&
+                        json_string_value(method_node)[0] != '\0') {
+                        method = json_string_value(method_node);
+                    }
+                    if (strcmp(method, "GET") != 0 && strcmp(method, "POST") != 0 &&
+                        strcmp(method, "PUT") != 0 && strcmp(method, "DELETE") != 0) {
+                        p->account_proxy_paths_rejected = true;
+                        continue;
+                    }
+                    path = config_oidc_rp_take_string_or_null(item, "Path");
+                    if (!oidc_rp_proxy_path_ok(path)) {
+                        p->account_proxy_paths_rejected = true;
+                        free(path);
+                        continue;
+                    }
+                    slot = p->account_proxy_path_count;
+                    p->account_proxy_paths[slot].method = strdup(method);
+                    p->account_proxy_paths[slot].path = path;
+                    p->account_proxy_paths[slot].allow_query =
+                        config_oidc_rp_take_bool_or_default(item, "AllowQuery", false);
+                    if (!p->account_proxy_paths[slot].method) {
+                        p->account_proxy_paths_rejected = true;
+                        free(path);
+                        p->account_proxy_paths[slot].path = NULL;
+                        continue;
+                    }
+                    p->account_proxy_path_count++;
+                }
+            }
+        }
+    }
 }
 
 bool load_oidc_rp_config(json_t* root, AppConfig* config) {
@@ -479,7 +581,13 @@ bool load_oidc_rp_config(json_t* root, AppConfig* config) {
     }
 
     for (size_t i = 0; i < rp->provider_count; i++) {
-        if (!oidc_rp_provider_post_login_ok(&rp->providers[i])) {
+        OIDCRPProviderConfig* p = &rp->providers[i];
+        if (p->idp_tokens_store && !p->idp_tokens_key_set && !p->idp_tokens_key_rejected &&
+            rp->store_encryption_key_set) {
+            memcpy(p->idp_tokens_key, rp->store_encryption_key, 32);
+            p->idp_tokens_key_set = true;
+        }
+        if (!oidc_rp_provider_idp_ok(p) || !oidc_rp_provider_post_login_ok(p)) {
             return false;
         }
     }
@@ -516,6 +624,80 @@ bool oidc_rp_provider_post_login_ok(const OIDCRPProviderConfig* p) {
                  "OIDC_RP PostLoginHook QueryRef and Script are mutually exclusive",
                  LOG_LEVEL_ERROR, 0);
         return false;
+    }
+    return true;
+}
+
+bool oidc_rp_proxy_path_ok(const char* path) {
+    const char* s;
+    if (!path || path[0] != '/') return false;
+    if (strstr(path, "..") || strstr(path, "://")) return false;
+    for (s = path; *s != '\0'; s++) {
+        if (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') return false;
+    }
+    return true;
+}
+
+bool oidc_rp_provider_idp_ok(const OIDCRPProviderConfig* p) {
+    if (!p) return false;
+    if (p->idp_tokens_key_rejected || p->account_proxy_paths_rejected) {
+        log_this(SR_AUTH, "OIDC_RP IdP token or account proxy config was rejected",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
+    if (p->idp_refresh_skew_seconds < 0 || p->idp_refresh_skew_seconds > 3600) {
+        log_this(SR_AUTH, "OIDC_RP IdpTokens.RefreshSkewSeconds must be 0..3600",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
+    if (p->idp_refresh_lock_seconds < 5 || p->idp_refresh_lock_seconds > 120) {
+        log_this(SR_AUTH, "OIDC_RP IdpTokens.RefreshLockSeconds must be 5..120",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
+    if (p->account_proxy_max_response_bytes < 1024 ||
+        p->account_proxy_max_response_bytes > 1048576) {
+        log_this(SR_AUTH, "OIDC_RP AccountProxy.MaxResponseBytes must be 1024..1048576",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
+    if (p->account_proxy_timeout_seconds < 1 || p->account_proxy_timeout_seconds > 30) {
+        log_this(SR_AUTH, "OIDC_RP AccountProxy.TimeoutSeconds must be 1..30",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
+    if (p->account_proxy_path && p->account_proxy_path[0] != '\0' &&
+        !oidc_rp_proxy_path_ok(p->account_proxy_path)) {
+        log_this(SR_AUTH, "OIDC_RP AccountProxy.Path must start with / and contain no ..",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
+    if (p->account_proxy_enabled &&
+        (!p->account_proxy_path || p->account_proxy_path[0] == '\0')) {
+        log_this(SR_AUTH, "OIDC_RP AccountProxy.Path is required when Enabled",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
+    return true;
+}
+
+bool oidc_rp_idp_launch_ready(const OIDCRelyingPartyConfig* config) {
+    size_t i;
+    if (!config) return true;
+    for (i = 0; i < config->provider_count && i < OIDC_RP_MAX_PROVIDERS; i++) {
+        const OIDCRPProviderConfig* p = &config->providers[i];
+        if (p->idp_tokens_store &&
+            (!config->database || config->database[0] == '\0' || !p->idp_tokens_key_set)) {
+            log_this(SR_AUTH, "OIDC IdP token store needs Database and a 32-byte key",
+                     LOG_LEVEL_ERROR, 0);
+            return false;
+        }
+        if (p->account_proxy_enabled &&
+            (!p->idp_tokens_store || p->account_proxy_path_count == 0)) {
+            log_this(SR_AUTH, "OIDC account proxy needs IdpTokens.Store and AllowedPaths",
+                     LOG_LEVEL_ERROR, 0);
+            return false;
+        }
     }
     return true;
 }
@@ -599,6 +781,15 @@ void dump_oidc_rp_config(const OIDCRelyingPartyConfig* config) {
         DUMP_BOOL("――――――Require Email Verified", p->post_login_require_email_verified);
         DUMP_STRING("――――――On Failure", p->post_login_on_failure);
         DUMP_INT("――――――Timeout Seconds", p->post_login_timeout_seconds);
+
+        DUMP_BOOL("――――IdP Tokens Store", p->idp_tokens_store);
+        DUMP_BOOL("――――IdP Tokens Key Set", p->idp_tokens_key_set);
+        DUMP_INT("――――Refresh Skew Seconds", p->idp_refresh_skew_seconds);
+        DUMP_INT("――――Refresh Lock Seconds", p->idp_refresh_lock_seconds);
+        DUMP_BOOL("――――Account Proxy", p->account_proxy_enabled);
+        DUMP_STRING("――――Account Proxy Path", p->account_proxy_path);
+        DUMP_INT("――――Account Proxy Max Bytes", p->account_proxy_max_response_bytes);
+        DUMP_INT("――――Account Proxy Timeout", p->account_proxy_timeout_seconds);
     }
 }
 

@@ -15,6 +15,7 @@
 #include <jansson.h>
 #include <src/config/config_databases.h>
 #include <src/api/api_utils.h>
+#include <src/api/auth/oidc_rp/oidc_rp_idp.h>
 
 /* Unity test seam: non-NULL overrides live queue/cache (production stays NULL). */
 AuthServiceDatabaseQueryFn g_auth_service_database_query_fn = NULL;
@@ -553,6 +554,7 @@ void update_jwt_storage(int account_id, const char* old_jwt_hash,
  * The function name stays so existing call sites do not change. */
 void delete_jwt_from_storage(const char* jwt_hash, const char* database) {
     if (!jwt_hash || !database) return;
+    oidc_rp_idp_forget_jwt(jwt_hash);
 
     // Create parameters for QueryRef #019: Delete JWT
     // Use typed parameter format: {"STRING": {"TOKENHASH": "value"}}

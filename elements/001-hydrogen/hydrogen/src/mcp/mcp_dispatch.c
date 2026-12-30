@@ -358,7 +358,8 @@ enum MHD_Result mcp_dispatch_submit_protocol(struct MHD_Connection *connection,
             bind = &borrowed;
         }
         job_id = scripting_submit_session_job(script_name, src, params_json,
-                                              NULL, bind);
+                                              NULL, bind,
+                                              auth ? auth->jwt_hash : NULL);
     }
     free(source);
     free(params_json);

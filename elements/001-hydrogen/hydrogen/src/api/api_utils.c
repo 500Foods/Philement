@@ -24,6 +24,11 @@
 #include "api_utils.h"
 
 static __thread const char *g_api_request_url = NULL;
+static __thread const char *g_api_json_cache_control = NULL;
+
+void api_set_json_cache_control(const char *value) {
+    g_api_json_cache_control = value;
+}
 
 bool api_url_matches_pattern(const char *url, const char *pattern) {
     if (!url || !pattern) {
@@ -411,6 +416,8 @@ json_t *api_extract_post_data(struct MHD_Connection *connection) {
 enum MHD_Result api_send_json_response(struct MHD_Connection *connection, 
                                      json_t *json_obj, 
                                      unsigned int status_code) {
+    const char *cache_control = g_api_json_cache_control;
+    g_api_json_cache_control = NULL;
     // First, safely convert the JSON object to a string
     char *json_str = json_dumps(json_obj, JSON_INDENT(2));
     if (!json_str) {
@@ -419,6 +426,7 @@ enum MHD_Result api_send_json_response(struct MHD_Connection *connection,
         struct MHD_Response *response = MHD_create_response_from_buffer(
             strlen(error_response), (void *)error_response, MHD_RESPMEM_PERSISTENT);
         MHD_add_response_header(response, "Content-Type", "application/json");
+        if (response && cache_control) MHD_add_response_header(response, "Cache-Control", cache_control);
         enum MHD_Result ret = MHD_queue_response(connection, MHD_HTTP_INTERNAL_SERVER_ERROR, response);
         MHD_destroy_response(response);
         json_decref(json_obj); // Clean up JSON object even on error
@@ -466,6 +474,7 @@ enum MHD_Result api_send_json_response(struct MHD_Connection *connection,
                 response = MHD_create_response_from_buffer(
                     strlen(error_response), (void *)error_response, MHD_RESPMEM_PERSISTENT);
                 MHD_add_response_header(response, "Content-Type", "application/json");
+                if (response && cache_control) MHD_add_response_header(response, "Cache-Control", cache_control);
                 enum MHD_Result ret = MHD_queue_response(connection, MHD_HTTP_INTERNAL_SERVER_ERROR, response);
                 MHD_destroy_response(response);
                 return ret;
@@ -488,6 +497,7 @@ enum MHD_Result api_send_json_response(struct MHD_Connection *connection,
             response = MHD_create_response_from_buffer(
                 strlen(error_response), (void *)error_response, MHD_RESPMEM_PERSISTENT);
             MHD_add_response_header(response, "Content-Type", "application/json");
+            if (response && cache_control) MHD_add_response_header(response, "Cache-Control", cache_control);
             enum MHD_Result ret = MHD_queue_response(connection, MHD_HTTP_INTERNAL_SERVER_ERROR, response);
             MHD_destroy_response(response);
             return ret;
@@ -509,7 +519,8 @@ enum MHD_Result api_send_json_response(struct MHD_Connection *connection,
     }
     
     MHD_add_response_header(response, "Content-Type", "application/json");
-    
+    if (response && cache_control) MHD_add_response_header(response, "Cache-Control", cache_control);
+
     // Add CORS headers
     api_add_cors_headers(response, connection);
 

@@ -21,12 +21,11 @@
  * The selection is driven by `OIDCRPProviderConfig::auth_method`,
  * defaulting to `client_secret_basic` when not specified.
  *
- * The returned token bundle exposes only the fields Hydrogen
- * actually consumes downstream (Phase 12 ID-token validation, Phase
- * 14 callback wiring): `id_token`, `access_token`, `expires_in`,
- * `token_type`. The IdP's optional `refresh_token` is intentionally
- * NOT surfaced — Hydrogen does not use Keycloak refresh tokens
- * beyond the initial code exchange (the plan's non-goal #4).
+ * The returned token bundle exposes `id_token`, `access_token`,
+ * `expires_in`, `token_type`, and, when the IdP sends them,
+ * `refresh_token` and `refresh_expires_in`. Refresh tokens are
+ * scrubbed on free. Hydrogen stores them only when that provider's
+ * IdpTokens.Store is on.
  *
  * Thread safety: every public function is reentrant. There is no
  * shared state.
@@ -57,6 +56,8 @@ typedef struct OidcRpTokenResponse {
     char *access_token;   // Required by spec when grant succeeded
     char *token_type;     // Typically "Bearer"
     long  expires_in;     // Seconds; 0 when absent
+    char *refresh_token;  // Optional. Scrubbed on free. Stored only when IdpTokens.Store is on.
+    long  refresh_expires_in; // Seconds; 0 when absent
 } OidcRpTokenResponse;
 
 /**
@@ -78,6 +79,19 @@ typedef enum OidcRpTokenError {
     OIDC_RP_TOKEN_ERR_BAD_RESPONSE = 7,      // 2xx but JSON malformed / missing id_token
     OIDC_RP_TOKEN_ERR_OTHER = 8              // 4xx with unrecognized error code
 } OidcRpTokenError;
+
+/*
+ * Result of a refresh_token grant. The caller owns the strings and
+ * scrubs them with oidc_rp_refresh_result_clear. error is OK only
+ * when access_token is set.
+ */
+typedef struct OidcRpRefreshResult {
+    OidcRpTokenError error;
+    char *access_token;
+    char *refresh_token;
+    long expires_in;
+    long refresh_expires_in;
+} OidcRpRefreshResult;
 
 /**
  * @brief Free an `OidcRpTokenResponse` and its string fields.
@@ -119,8 +133,8 @@ const char *oidc_rp_token_error_name(OidcRpTokenError err);
  *
  * On 2xx the JSON response is parsed; an `id_token` MUST be
  * present (Hydrogen always requests `openid` scope), otherwise
- * `OIDC_RP_TOKEN_ERR_BAD_RESPONSE` is returned. The optional
- * `refresh_token` field is ignored.
+ * `OIDC_RP_TOKEN_ERR_BAD_RESPONSE` is returned. `refresh_token` and
+ * `refresh_expires_in` are copied when present.
  *
  * On 4xx/5xx the response is parsed best-effort to extract
  * `error` per RFC 6749 §5.2 and mapped to a typed
@@ -170,5 +184,19 @@ char *build_basic_auth_header(const char *client_id, const char *client_secret);
 OidcRpTokenError map_oauth_error_code(const char *error);
 OidcRpTokenError parse_error_body(const char *body);
 OidcRpTokenResponse *parse_success_body(const char *body);
+
+void oidc_rp_refresh_result_clear(OidcRpRefreshResult *result);
+
+/*
+ * POST grant_type=refresh_token. Does not require an id_token.
+ * Status 0 with "timeout" in the transport message returns OTHER.
+ * Other status 0 returns TRANSPORT. invalid_grant returns
+ * INVALID_GRANT. 5xx and unrecognized 4xx return SERVER. A 2xx body
+ * without access_token returns BAD_RESPONSE.
+ */
+OidcRpTokenError oidc_rp_refresh_tokens(const OIDCRPProviderConfig *provider,
+                                        const char *token_endpoint,
+                                        const char *refresh_token,
+                                        OidcRpRefreshResult *out);
 
 #endif // OIDC_RP_TOKEN_H

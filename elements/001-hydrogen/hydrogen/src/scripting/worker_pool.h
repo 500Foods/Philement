@@ -144,7 +144,8 @@ char* scripting_submit_session_job(const char* script_name,
                                    const char* source,
                                    const char* params_json,
                                    const ScoreboardJobLimits* limits,
-                                   const jwt_claims_t* session);
+                                   const jwt_claims_t* session,
+                                   const char* jwt_hash);
 
 /*
  * Submit from a running lua_State. An unbound state uses the existing

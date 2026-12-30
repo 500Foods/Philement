@@ -57,6 +57,7 @@ void mcp_auth_result_cleanup(McpAuthResult *result) {
     free(result->roles);
     free(result->database);
     json_decref(result->session);
+    free(result->jwt_hash);
     if (result->scopes) {
         size_t i;
         for (i = 0; i < result->scope_count; i++) {
@@ -442,6 +443,7 @@ bool mcp_try_hydrogen(const char *auth_header, const MCPConfig *cfg, McpAuthResu
     out->roles = jwt.claims->roles ? strdup(jwt.claims->roles) : NULL;
     out->database = strdup(jwt.claims->database);
     out->accepted = true;
+    out->jwt_hash = compute_token_hash(auth_header + 7);
     free_jwt_validation_result(&jwt);
     return true;
 }

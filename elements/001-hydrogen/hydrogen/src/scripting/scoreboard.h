@@ -181,6 +181,7 @@ typedef struct {
     int                 session_user_id;
     char*               session_database;
     char*               session_json;
+    char*               session_jwt_hash;
 } ScoreboardEntry;
 
 /* Hard cap for result_json. Config can only shrink this. */
@@ -629,6 +630,8 @@ bool scoreboard_set_submitted_by(Scoreboard* sb, const char* job_id,
 bool scoreboard_attach_session(Scoreboard* sb, const char* job_id,
                                int user_id, const char* database,
                                const char* session_json);
+bool scoreboard_attach_jwt_hash(Scoreboard* sb, const char* job_id,
+                                const char* jwt_hash);
 
 /*
  * Exposed for Unity tests (NOT part of the stable public API).

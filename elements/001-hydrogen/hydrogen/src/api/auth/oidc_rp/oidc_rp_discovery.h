@@ -62,6 +62,7 @@ typedef struct OidcRpDiscoveryDoc {
     char *fetched_from_url;           // The URL we actually GET'd
     long  cached_at;                  // UNIX seconds; for TTL expiry
     int   ttl_seconds;
+    char *revocation_endpoint;        // Optional RFC 7009 endpoint
 } OidcRpDiscoveryDoc;
 
 /**

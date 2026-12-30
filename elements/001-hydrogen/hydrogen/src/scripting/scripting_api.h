@@ -406,6 +406,10 @@ int H_lua_mail_notify_wait_one(lua_State* L, H_Handle* h);
  */
 void H_lua_install_mcp(lua_State* L);
 
+int H_lua_idp_push_error(lua_State *L, const char *code, const char *message);
+int H_lua_idp_request(lua_State *L);
+void H_lua_install_idp(lua_State *L);
+
 void H_lua_install_mdns(lua_State* L);
 int H_lua_mdns_list(lua_State* L);
 

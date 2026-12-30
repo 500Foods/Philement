@@ -90,7 +90,8 @@ ScriptingInvokeError scripting_submit_session_job_from_db(
     const ScoreboardJobLimits* limits,
     int fetch_timeout_seconds,
     const jwt_claims_t* session,
-    char** job_id_out);
+    char** job_id_out,
+    const char* jwt_hash);
 
 /*
  * Test seam: when non-NULL, scripting_invoke_load_source uses this

@@ -11,6 +11,7 @@
 #include <src/api/api_utils.h>
 #include <src/api/auth/auth_service.h>
 #include <src/api/auth/tokens/tokens.h>
+#include <src/api/auth/oidc_rp/oidc_rp_idp.h>
 
 // Local includes
 #include "renew.h"
@@ -177,6 +178,20 @@ enum MHD_Result handle_post_auth_renew(
 
     // Get client IP address for JWT storage
     char* client_ip = api_get_client_ip(connection);
+
+    if (!oidc_rp_idp_rekey(old_jwt_hash, new_jwt_hash)) {
+        log_this(SR_AUTH, "Failed to rekey IdP token row for user_id=%d",
+                 LOG_LEVEL_ERROR, 1, validation.claims->user_id);
+        response = create_renew_error_response("Failed to update token storage");
+        free(client_ip);
+        free(old_jwt_hash);
+        free(new_jwt_hash);
+        free(new_token);
+        free(token);
+        free_jwt_validation_result(&validation);
+        if (request) json_decref(request);
+        return api_send_json_response(connection, response, MHD_HTTP_INTERNAL_SERVER_ERROR);
+    }
 
     // Update JWT storage in database
     update_jwt_storage(validation.claims->user_id, old_jwt_hash, new_jwt_hash, new_expires_at,

@@ -73,6 +73,8 @@ void scripting_session_install(ScriptingSessionSlot *slot, lua_State *L,
     }
     free(slot->database);
     json_decref(slot->session);
+    free(slot->jwt_hash);
+    slot->jwt_hash = NULL;
     slot->state = L;
     slot->user_id = user_id;
     slot->database = database;
@@ -147,6 +149,7 @@ void scripting_session_clear(const lua_State *L) {
     slot = scripting_session_slot(L, false);
     if (slot) {
         free(slot->database);
+        free(slot->jwt_hash);
         json_decref(slot->session);
         memset(slot, 0, sizeof(*slot));
     }
@@ -159,6 +162,7 @@ void scripting_session_shutdown(void) {
     pthread_mutex_lock(&g_session_lock);
     for (i = 0; i < g_slot_count; i++) {
         free(g_slots[i].database);
+        free(g_slots[i].jwt_hash);
         json_decref(g_slots[i].session);
         g_slots[i].database = NULL;
         g_slots[i].session = NULL;
@@ -211,6 +215,17 @@ scripting_session_export_status_t scripting_session_export(const lua_State *L,
         }
     }
     out->user_id = slot->user_id;
+    if (slot->jwt_hash) {
+        char *hash = strdup(slot->jwt_hash);
+        if (!hash) {
+            pthread_mutex_unlock(&g_session_lock);
+            free(db);
+            json_decref(copy);
+            out->status = SCRIPTING_SESSION_COPY_FAILED;
+            return out->status;
+        }
+        out->jwt_hash = hash;
+    }
     pthread_mutex_unlock(&g_session_lock);
     out->database = db;
     out->session = copy;
@@ -223,6 +238,7 @@ void scripting_session_release(ScriptingSessionView *view) {
         return;
     }
     free(view->database);
+    free(view->jwt_hash);
     json_decref(view->session);
     memset(view, 0, sizeof(*view));
 }
@@ -239,8 +255,46 @@ bool scripting_session_copy_state(const lua_State *from, lua_State *to) {
         return false;
     }
     ok = scripting_session_bind(to, view.user_id, view.database, view.session);
+    if (ok && view.jwt_hash) {
+        ok = scripting_session_set_jwt_hash(to, view.jwt_hash);
+    }
     scripting_session_release(&view);
     return ok;
+}
+
+bool scripting_session_set_jwt_hash(lua_State *L, const char *hash) {
+    char *copy = NULL;
+    ScriptingSessionSlot *slot;
+
+    if (!L) return false;
+    if (hash && hash[0] != '\0') {
+        copy = strdup(hash);
+        if (!copy) return false;
+    }
+    pthread_mutex_lock(&g_session_lock);
+    slot = scripting_session_slot(L, true);
+    if (!slot) {
+        pthread_mutex_unlock(&g_session_lock);
+        free(copy);
+        return false;
+    }
+    if (!slot->state) slot->state = L;
+    free(slot->jwt_hash);
+    slot->jwt_hash = copy;
+    pthread_mutex_unlock(&g_session_lock);
+    return true;
+}
+
+char *scripting_session_jwt_hash(const lua_State *L) {
+    ScriptingSessionSlot *slot;
+    char *copy = NULL;
+
+    if (!L) return NULL;
+    pthread_mutex_lock(&g_session_lock);
+    slot = scripting_session_slot(L, false);
+    if (slot && slot->state && slot->jwt_hash) copy = strdup(slot->jwt_hash);
+    pthread_mutex_unlock(&g_session_lock);
+    return copy;
 }
 
 const char *scripting_claim_target_name(const char *db_name) {

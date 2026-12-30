@@ -157,6 +157,7 @@ json_t *api_extract_post_data(struct MHD_Connection *connection);
 enum MHD_Result api_send_json_response(struct MHD_Connection *connection, 
                                     json_t *json_obj, 
                                     unsigned int status_code);
+void api_set_json_cache_control(const char *value);
 
 /**
  * Bind the current request URL for API.Headers matching.

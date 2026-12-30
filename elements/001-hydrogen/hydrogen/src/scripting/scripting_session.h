@@ -33,6 +33,7 @@ typedef struct {
     int user_id;
     char *database;
     json_t *session;
+    char *jwt_hash;
 } ScriptingSessionView;
 
 typedef enum {
@@ -54,6 +55,13 @@ typedef struct scripting_claim_decision {
  */
 bool scripting_session_bind(lua_State *L, int user_id, const char *database,
                             json_t *session);
+
+/* Store the Hydrogen JWT hash for H.idp. NULL or empty clears it.
+ * Creates the slot when the state is not already bound. */
+bool scripting_session_set_jwt_hash(lua_State *L, const char *hash);
+
+/* Caller frees the returned copy. NULL when no hash is stored. */
+char *scripting_session_jwt_hash(const lua_State *L);
 
 /*
  * Bind from the scoreboard's compact JSON. NULL or empty session_json
@@ -109,6 +117,7 @@ typedef struct ScriptingSessionSlot {
     int user_id;
     char *database;
     json_t *session;
+    char *jwt_hash;
 } ScriptingSessionSlot;
 
 bool scripting_session_grow(void);

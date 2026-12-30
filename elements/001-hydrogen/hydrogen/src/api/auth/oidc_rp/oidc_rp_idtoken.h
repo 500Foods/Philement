@@ -126,6 +126,7 @@ typedef struct OidcRpIdTokenClaims {
     long  nbf;                                       // 0 if not present
     char* given_name;                                // Optional PII
     char* family_name;                               // Optional PII
+    char* sid;                                       // Optional session id
 } OidcRpIdTokenClaims;
 
 /**

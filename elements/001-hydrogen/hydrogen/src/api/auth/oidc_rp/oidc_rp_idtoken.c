@@ -53,6 +53,7 @@ void oidc_rp_idtoken_claims_free(OidcRpIdTokenClaims* claims) {
     free(claims->name);
     scrub_and_free(claims->given_name);       // PII
     scrub_and_free(claims->family_name);      // PII
+    free(claims->sid);
     free(claims->currency);
     free(claims->preferred_language);
     free(claims->referral_source);
@@ -522,6 +523,7 @@ OidcRpIdTokenError parse_payload_and_check(const char* payload_b64,
     ok &= copy_string_field(root, "learner_type", &claims->learner_type);
     ok &= copy_string_field(root, "country", &claims->country);
     ok &= copy_string_field(root, "age_band", &claims->age_band);
+    ok &= copy_string_field(root, "sid", &claims->sid);
     if (!ok) {
         oidc_rp_idtoken_claims_free(claims);
         result = OIDC_RP_IDTOKEN_ERR_INTERNAL;

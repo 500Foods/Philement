@@ -37,6 +37,14 @@
 // provider initially (500passwords) but the schema is array-shaped to
 // support adding Google/GitHub/etc. without code churn.
 #define OIDC_RP_MAX_PROVIDERS 8
+#define OIDC_RP_MAX_PROXY_PATHS 16
+
+/* One upstream path the account proxy may call. Method is case-sensitive. */
+typedef struct OIDCRPProxyAllow {
+    char *method;
+    char *path;
+    bool allow_query;
+} OIDCRPProxyAllow;
 
 // Hard cap on AllowedEmailDomains and DefaultRoleNames per provider. Both
 // are small, operator-managed lists; the cap protects against malformed
@@ -149,6 +157,23 @@ typedef struct OIDCRPProviderConfig {
     bool post_login_require_email_verified;
     char* post_login_on_failure;
     int post_login_timeout_seconds;
+
+    /* IdP token store. Off unless IdpTokens.Store is true. */
+    bool idp_tokens_store;
+    unsigned char idp_tokens_key[32];
+    bool idp_tokens_key_set;
+    bool idp_tokens_key_rejected;
+    int idp_refresh_skew_seconds;
+    int idp_refresh_lock_seconds;
+
+    /* Account proxy. Off unless AccountProxy.Enabled is true. */
+    bool account_proxy_enabled;
+    char *account_proxy_path;
+    OIDCRPProxyAllow account_proxy_paths[OIDC_RP_MAX_PROXY_PATHS];
+    size_t account_proxy_path_count;
+    bool account_proxy_paths_rejected;
+    int account_proxy_max_response_bytes;
+    int account_proxy_timeout_seconds;
 } OIDCRPProviderConfig;
 
 // Top-level OIDC RP configuration block.
@@ -242,6 +267,8 @@ void config_oidc_rp_provider_apply_defaults(OIDCRPProviderConfig* p);
 void config_oidc_rp_provider_cleanup(OIDCRPProviderConfig* p);
 void config_oidc_rp_provider_load_from_json(OIDCRPProviderConfig* p, json_t* obj);
 bool oidc_rp_provider_post_login_ok(const OIDCRPProviderConfig* p);
+bool oidc_rp_proxy_path_ok(const char* path);
+bool oidc_rp_provider_idp_ok(const OIDCRPProviderConfig* p);
 
 int oidc_rp_store_key_nibble(char c);
 
@@ -250,5 +277,10 @@ bool oidc_rp_decode_store_key(const char* text, unsigned char out[32]);
 
 /* False only when StoreBackend is database and Database or the key is missing. */
 bool oidc_rp_store_launch_ready(const OIDCRelyingPartyConfig* config);
+
+/* False when a provider turns on the IdP store or account proxy without
+ * the database, key, or allowlist those switches require. True when
+ * every provider leaves both switches off. */
+bool oidc_rp_idp_launch_ready(const OIDCRelyingPartyConfig* config);
 
 #endif /* CONFIG_OIDC_RP_H */

@@ -59,6 +59,7 @@ void doc_clear_fields(OidcRpDiscoveryDoc *d) {
     free(d->userinfo_endpoint);     d->userinfo_endpoint = NULL;
     free(d->jwks_uri);              d->jwks_uri = NULL;
     free(d->end_session_endpoint);  d->end_session_endpoint = NULL;
+    free(d->revocation_endpoint);   d->revocation_endpoint = NULL;
     free(d->fetched_from_url);      d->fetched_from_url = NULL;
     d->cached_at = 0;
     d->ttl_seconds = 0;
@@ -160,6 +161,8 @@ OidcRpDiscoveryDoc *oidc_rp_discovery_parse(const char *json_text,
     extract_optional_string(root, "userinfo_endpoint", &doc->userinfo_endpoint);
     extract_optional_string(root, "end_session_endpoint",
                             &doc->end_session_endpoint);
+    extract_optional_string(root, "revocation_endpoint",
+                            &doc->revocation_endpoint);
 
     if (expected_issuer && *expected_issuer) {
         if (strcmp(expected_issuer, doc->issuer) != 0) {

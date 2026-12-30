@@ -37,6 +37,7 @@
 #include "oidc_rp_discovery.h"
 #include "oidc_rp_token.h"
 #include "oidc_rp_idtoken.h"
+#include "oidc_rp_idp.h"
 #include "oidc_rp_handoff_store.h"
 #include "oidc_rp_pkce.h"
 #include "oidc_rp_link.h"
@@ -511,6 +512,9 @@ enum MHD_Result handle_get_auth_oidc_callback(
     // request RP-initiated logout later. Dup it now so we can free the
     // token response aggressively; the copy is freed after minting.
     char *id_token_copy = token_response->id_token ? strdup(token_response->id_token) : NULL;
+    OidcRpIdpHeld held;
+    memset(&held, 0, sizeof(held));
+    oidc_rp_idp_capture(&held, provider, token_response, claims);
 
     // The token bundle is no longer needed once claims are extracted.
     // Free aggressively so the access/id token strings are scrubbed
@@ -522,6 +526,7 @@ enum MHD_Result handle_get_auth_oidc_callback(
         log_this(SR_AUTH,
                  "OIDC RP /callback: id_token missing from token response",
                  LOG_LEVEL_ERROR, 0);
+        oidc_rp_idp_held_clear(&held);
         oidc_rp_state_record_free(state_record);
         oidc_rp_idtoken_claims_free(claims);
         return redirect_with_error(connection, provider, "server_error", return_to);
@@ -571,6 +576,7 @@ enum MHD_Result handle_get_auth_oidc_callback(
                  oidc_rp_link_strategy_name(strategy));
         enum MHD_Result ret =
             redirect_with_error(connection, provider, err_code, return_to);
+        oidc_rp_idp_held_clear(&held);
         oidc_rp_idtoken_claims_free(claims);
         oidc_rp_state_record_free(state_record);
         return ret;
@@ -593,6 +599,7 @@ enum MHD_Result handle_get_auth_oidc_callback(
         enum MHD_Result hook_ret =
             redirect_with_error(connection, provider, "post_login_failed",
                                 return_to);
+        oidc_rp_idp_held_clear(&held);
         free(id_token_copy);
         free_account_info(account);
         oidc_rp_idtoken_claims_free(claims);
@@ -607,6 +614,7 @@ enum MHD_Result handle_get_auth_oidc_callback(
                  "OIDC RP /callback: provider %s has no SystemApiKey configured",
                  LOG_LEVEL_ERROR, 1,
                  provider->name ? provider->name : "(unnamed)");
+        oidc_rp_idp_held_clear(&held);
         free_account_info(account);
         oidc_rp_idtoken_claims_free(claims);
         oidc_rp_state_record_free(state_record);
@@ -619,6 +627,7 @@ enum MHD_Result handle_get_auth_oidc_callback(
         log_this(SR_AUTH,
                  "OIDC RP /callback: SystemApiKey rejected by verify_api_key",
                  LOG_LEVEL_ALERT, 0);
+        oidc_rp_idp_held_clear(&held);
         free_account_info(account);
         oidc_rp_idtoken_claims_free(claims);
         oidc_rp_state_record_free(state_record);
@@ -650,6 +659,7 @@ enum MHD_Result handle_get_auth_oidc_callback(
         log_this(SR_AUTH,
                  "OIDC RP /callback: generate_jwt failed for account_id=%d",
                  LOG_LEVEL_ERROR, 1, account->id);
+        oidc_rp_idp_held_clear(&held);
         free(id_token_copy);
         free(client_ip);
         free_account_info(account);
@@ -661,6 +671,7 @@ enum MHD_Result handle_get_auth_oidc_callback(
 
     char *jwt_hash = compute_token_hash(jwt_token);
     if (!jwt_hash) {
+        oidc_rp_idp_held_clear(&held);
         callback_scrub_free(jwt_token);
         free(id_token_copy);
         free(client_ip);
@@ -674,6 +685,7 @@ enum MHD_Result handle_get_auth_oidc_callback(
     time_t expires_at = issued_at + OIDC_RP_CALLBACK_JWT_LIFETIME;
     if (!store_jwt(account->id, jwt_hash, expires_at,
                    sys_info.system_id, sys_info.app_id, database, client_ip)) {
+        oidc_rp_idp_held_clear(&held);
         free(jwt_hash);
         callback_scrub_free(jwt_token);
         free(id_token_copy);
@@ -684,6 +696,8 @@ enum MHD_Result handle_get_auth_oidc_callback(
         return redirect_with_error(connection, provider, "server_error",
                                    return_to);
     }
+    oidc_rp_idp_save_login(provider, jwt_hash, account->id, &held);
+    oidc_rp_idp_held_clear(&held);
     free(jwt_hash);
 
     // ---- Audit: record the login in actions (QueryRef 004), same as the
@@ -961,7 +975,7 @@ bool oidc_rp_post_login_run_script(const OIDCRPProviderConfig *provider,
         inv = scripting_submit_session_job_from_db(provider->post_login_script,
                                                    params_json, NULL,
                                                    provider->post_login_timeout_seconds,
-                                                   &session, &job_id);
+                                                   &session, &job_id, NULL);
         free(params_json);
         if (inv != SCRIPTING_INVOKE_OK || !job_id) {
             free(job_id);
