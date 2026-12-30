@@ -193,6 +193,10 @@ static size_t take_string_array(json_t* obj, const char* key,
     p->account_proxy_path = strdup("/api/auth/oidc/account");
     p->account_proxy_max_response_bytes = 65536;
     p->account_proxy_timeout_seconds = 5;
+    p->backchannel_logout_enabled = false;
+    p->backchannel_logout_path = strdup("/api/auth/oidc/backchannel-logout");
+    p->backchannel_jti_ttl_seconds = 3600;
+    p->backchannel_max_clock_skew_seconds = 60;
 }
 
 // Free everything inside a single provider. Does not touch the slot itself.
@@ -228,6 +232,7 @@ static size_t take_string_array(json_t* obj, const char* key,
     free(p->post_login_script);
     free(p->post_login_on_failure);
     free(p->account_proxy_path);
+    free(p->backchannel_logout_path);
     for (size_t i = 0; i < p->account_proxy_path_count && i < OIDC_RP_MAX_PROXY_PATHS; i++) {
         free(p->account_proxy_paths[i].method);
         free(p->account_proxy_paths[i].path);
@@ -478,6 +483,23 @@ static size_t take_string_array(json_t* obj, const char* key,
             }
         }
     }
+
+    {
+        json_t* logout = json_object_get(obj, "BackchannelLogout");
+        if (logout && json_is_object(logout)) {
+            char* path = config_oidc_rp_take_string_or_null(logout, "Path");
+            p->backchannel_logout_enabled =
+                config_oidc_rp_take_bool_or_default(logout, "Enabled", false);
+            if (path) {
+                free(p->backchannel_logout_path);
+                p->backchannel_logout_path = path;
+            }
+            p->backchannel_jti_ttl_seconds = config_oidc_rp_take_int_or_default(
+                logout, "JtiTtlSeconds", p->backchannel_jti_ttl_seconds);
+            p->backchannel_max_clock_skew_seconds = config_oidc_rp_take_int_or_default(
+                logout, "MaxClockSkewSeconds", p->backchannel_max_clock_skew_seconds);
+        }
+    }
 }
 
 bool load_oidc_rp_config(json_t* root, AppConfig* config) {
@@ -678,6 +700,22 @@ bool oidc_rp_provider_idp_ok(const OIDCRPProviderConfig* p) {
                  LOG_LEVEL_ERROR, 0);
         return false;
     }
+    if (p->backchannel_jti_ttl_seconds < 60 || p->backchannel_jti_ttl_seconds > 86400) {
+        log_this(SR_AUTH, "OIDC_RP BackchannelLogout.JtiTtlSeconds must be 60..86400",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
+    if (p->backchannel_max_clock_skew_seconds < 0 ||
+        p->backchannel_max_clock_skew_seconds > 300) {
+        log_this(SR_AUTH, "OIDC_RP BackchannelLogout.MaxClockSkewSeconds must be 0..300",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
+    if (p->backchannel_logout_enabled && !oidc_rp_proxy_path_ok(p->backchannel_logout_path)) {
+        log_this(SR_AUTH, "OIDC_RP BackchannelLogout.Path must start with / when Enabled",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
     return true;
 }
 
@@ -695,6 +733,12 @@ bool oidc_rp_idp_launch_ready(const OIDCRelyingPartyConfig* config) {
         if (p->account_proxy_enabled &&
             (!p->idp_tokens_store || p->account_proxy_path_count == 0)) {
             log_this(SR_AUTH, "OIDC account proxy needs IdpTokens.Store and AllowedPaths",
+                     LOG_LEVEL_ERROR, 0);
+            return false;
+        }
+        if (p->backchannel_logout_enabled &&
+            (!config->database || config->database[0] == '\0')) {
+            log_this(SR_AUTH, "OIDC back-channel logout needs Database",
                      LOG_LEVEL_ERROR, 0);
             return false;
         }
@@ -790,6 +834,10 @@ void dump_oidc_rp_config(const OIDCRelyingPartyConfig* config) {
         DUMP_STRING("――――Account Proxy Path", p->account_proxy_path);
         DUMP_INT("――――Account Proxy Max Bytes", p->account_proxy_max_response_bytes);
         DUMP_INT("――――Account Proxy Timeout", p->account_proxy_timeout_seconds);
+        DUMP_BOOL("――――Backchannel Logout", p->backchannel_logout_enabled);
+        DUMP_STRING("――――Backchannel Logout Path", p->backchannel_logout_path);
+        DUMP_INT("――――Backchannel JTI TTL", p->backchannel_jti_ttl_seconds);
+        DUMP_INT("――――Backchannel Clock Skew", p->backchannel_max_clock_skew_seconds);
     }
 }
 

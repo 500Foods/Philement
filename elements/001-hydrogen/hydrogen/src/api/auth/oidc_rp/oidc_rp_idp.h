@@ -29,6 +29,8 @@ typedef struct QueryResult QueryResult;
 #define OIDC_RP_QREF_IDP_DELETE_ACCOUNT 204
 #define OIDC_RP_QREF_IDP_FIND_SID 205
 #define OIDC_RP_QREF_IDP_SWEEP 206
+#define OIDC_RP_QREF_LOGOUT_RECORD 207
+#define OIDC_RP_QREF_LOGOUT_SWEEP 208
 
 typedef struct OidcRpIdpHeld {
     char *access_token;
@@ -73,6 +75,7 @@ extern char oidc_rp_idp_owner_override[80];
 extern int oidc_rp_idp_test_account_purge;
 
 bool oidc_rp_idp_any_store(void);
+bool oidc_rp_idp_any_logout(void);
 bool oidc_rp_idp_db_ready(void);
 const OIDCRPProviderConfig *oidc_rp_idp_provider(const char *name);
 time_t oidc_rp_idp_now(void);
@@ -118,6 +121,8 @@ void oidc_rp_idp_capture(OidcRpIdpHeld *held, const OIDCRPProviderConfig *provid
                          const OidcRpIdTokenClaims *claims);
 void oidc_rp_idp_save_login(const OIDCRPProviderConfig *provider, const char *jwt_hash,
                             int account_id, const OidcRpIdpHeld *held);
+void oidc_rp_idp_save_sid_only(const OIDCRPProviderConfig *provider, const char *jwt_hash,
+                               int account_id, const OidcRpIdpHeld *held);
 
 OidcRpIdpAccessStatus oidc_rp_idp_copy_access(const OIDCRPProviderConfig *provider,
                                              const char *jwt_hash,

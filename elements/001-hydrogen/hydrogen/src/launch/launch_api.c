@@ -125,7 +125,7 @@ LaunchReadiness check_api_launch_readiness(void) {
 
         if (!oidc_rp_idp_launch_ready(&app_config->oidc_rp)) {
             add_launch_message(&messages, &count, &capacity,
-                strdup("  No-Go:   OIDC IdP token store or account proxy is incomplete"));
+                strdup("  No-Go:   OIDC IdP token store, account proxy, or back-channel logout is incomplete"));
             ready = false;
         }
     }

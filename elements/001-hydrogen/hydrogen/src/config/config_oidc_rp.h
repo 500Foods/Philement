@@ -174,6 +174,12 @@ typedef struct OIDCRPProviderConfig {
     bool account_proxy_paths_rejected;
     int account_proxy_max_response_bytes;
     int account_proxy_timeout_seconds;
+
+    /* Back-channel logout. Off unless BackchannelLogout.Enabled is true. */
+    bool backchannel_logout_enabled;
+    char *backchannel_logout_path;
+    int backchannel_jti_ttl_seconds;
+    int backchannel_max_clock_skew_seconds;
 } OIDCRPProviderConfig;
 
 // Top-level OIDC RP configuration block.
@@ -278,9 +284,9 @@ bool oidc_rp_decode_store_key(const char* text, unsigned char out[32]);
 /* False only when StoreBackend is database and Database or the key is missing. */
 bool oidc_rp_store_launch_ready(const OIDCRelyingPartyConfig* config);
 
-/* False when a provider turns on the IdP store or account proxy without
- * the database, key, or allowlist those switches require. True when
- * every provider leaves both switches off. */
+/* False when a provider turns on the IdP store, account proxy, or
+ * back-channel logout without the database, key, or allowlist those
+ * switches require. True when every provider leaves the switches off. */
 bool oidc_rp_idp_launch_ready(const OIDCRelyingPartyConfig* config);
 
 #endif /* CONFIG_OIDC_RP_H */

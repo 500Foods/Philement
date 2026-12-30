@@ -1,6 +1,6 @@
 /*
- * IdP token rows. QueryRefs #198-#204 and #206. #205 is SQL only;
- * the back-channel reader arrives with logout.
+ * IdP token rows. QueryRefs #198-#206. #205 is read by back-channel
+ * logout. #207 and #208 record and sweep logout jti hashes.
  */
 
 #include <src/hydrogen.h>
@@ -34,6 +34,15 @@ bool oidc_rp_idp_any_store(void) {
     if (!app_config) return false;
     for (i = 0; i < app_config->oidc_rp.provider_count && i < OIDC_RP_MAX_PROVIDERS; i++) {
         if (app_config->oidc_rp.providers[i].idp_tokens_store) return true;
+    }
+    return false;
+}
+
+bool oidc_rp_idp_any_logout(void) {
+    size_t i;
+    if (!app_config) return false;
+    for (i = 0; i < app_config->oidc_rp.provider_count && i < OIDC_RP_MAX_PROVIDERS; i++) {
+        if (app_config->oidc_rp.providers[i].backchannel_logout_enabled) return true;
     }
     return false;
 }
@@ -475,7 +484,11 @@ void oidc_rp_idp_sweep(void) {
     time_t now;
     json_t *params;
     QueryResult *result;
-    if (!oidc_rp_idp_db_ready()) return;
+    const char *database;
+    if (!app_config) return;
+    database = app_config->oidc_rp.database;
+    if (!database || database[0] == '\0') return;
+    if (!oidc_rp_idp_any_store() && !oidc_rp_idp_any_logout()) return;
     now = oidc_rp_idp_now();
     if (g_oidc_rp_idp_sweep_at != 0 && (now - g_oidc_rp_idp_sweep_at) < 60) return;
     g_oidc_rp_idp_sweep_at = now;

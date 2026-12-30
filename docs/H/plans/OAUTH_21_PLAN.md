@@ -2210,7 +2210,7 @@ Written 2026-12-30 at about 06:06 PCT, after Andrew said at 06:01 PCT that he wa
 - Live `OIDC_RP` has **no** `StoreBackend`, so the state and handoff stores are still in pod memory. `src/auth.js` still sends the handoff redeem with `credentials: 'same-origin'`.
 - Live `Scripting.WorkerCount` is **2**.
 - Keycloak: `amanapada:mcp` scope live since 05:45 PCT; refresh-token rotation with reuse detection on since 05:50:13 PCT (`revokeRefreshToken: true`, `refreshTokenMaxReuse: 0`).
-- Acuranzo files 1546 and 1547 are reserved and not written. The next free Acuranzo file is **1554**; the next small QueryRef is **#198**. amanapada migration `021_oidc_rp_stores.sql` (P0 stores, QueryRefs #192–#197) was applied at about 06:07 PCT, so **022** is next (email keys) and **023** follows (global brake). amanapada QueryRefs 4652–4654 are used by 020; the next free amanapada QueryRef is **4655** (confirm before writing 022).
+- Acuranzo files 1546 and 1547 are reserved and not written. The next free Acuranzo file is **1554**; the next small QueryRef is **#198**. amanapada migration `021_oidc_rp_stores.sql` (P0 stores, QueryRefs #192–#197) was applied at about 06:07 PCT, so **022** is next. 022 is now the P4 IdP token store mirror (written 2026-12-30, not applied); email keys move to **023** and the global brake to **024**. amanapada QueryRefs 4652–4654 are used by 020; the next free amanapada QueryRef is **4655** (confirm before writing 023).
 
 **Rules for every item below.** Hydrogen stays project- and database-agnostic. Every new key is optional and inert at its default. No tree, plan, billing or amanapada name enters Hydrogen. Each item is tagged **[Hydrogen]**, **[amanapada]** or **[Operator/Garnet]**. No Python anywhere: shell, Node.js, Lua and SQL only.
 
@@ -2472,7 +2472,7 @@ New optional block under `OIDC_RP.Providers[]`:
 
 The existing off switch stays: `MCP.OidcProvisionOnFirstUse: false` stops MCP first-use provisioning at once, and `ProvisionDefaults.Enabled: false` stops account creation on both paths.
 
-**amanapada.** Migration 023 adds QueryRef 4656, returning `new_accounts` = the count of `account_oidc_identities` rows created in the last hour (use the identity row's creation timestamp). Because each new account gets one Free tree, the account cap is also the tree cap. **Decided (Andrew, 2026 Dec 30 06:40 PCT):** the goal is to admit as many real sign-ups as the stack can handle and never turn customers away without good reason, so the brake sits at measured capacity, not below it: `MaxNewAccountsPerHour: 7200` (Garnet's sustainable 120 per minute), `RetryAfterSeconds: 300`. It is a safety net against a flood, not a growth limit. Raise it whenever capacity is re-measured higher.
+**amanapada.** Migration 024 adds QueryRef 4656, returning `new_accounts` = the count of `account_oidc_identities` rows created in the last hour (use the identity row's creation timestamp). Because each new account gets one Free tree, the account cap is also the tree cap. **Decided (Andrew, 2026 Dec 30 06:40 PCT):** the goal is to admit as many real sign-ups as the stack can handle and never turn customers away without good reason, so the brake sits at measured capacity, not below it: `MaxNewAccountsPerHour: 7200` (Garnet's sustainable 120 per minute), `RetryAfterSeconds: 300`. It is a safety net against a flood, not a growth limit. Raise it whenever capacity is re-measured higher.
 
 #### C5. Cheap free accounts [Hydrogen generic + amanapada + Operator]
 
@@ -2481,7 +2481,7 @@ The existing off switch stays: `MCP.OidcProvisionOnFirstUse: false` stops MCP fi
 3. **Delete unverified or never-used accounts.** [Operator/Garnet] Keycloak: delete users whose email is still unverified after N days. [amanapada] A daily job deletes amanapada accounts that were auto-provisioned, never signed in to the web app, never made an MCP call, and whose tree still holds only its starting record, after N days. Deletion removes the account, identity, tree, memberships and connections in one transaction, and writes a log line per account. **Decided (Andrew, 2026 Dec 30 06:46 PCT):** N = 1 day for unverified Keycloak users; N = 3 days for never-used amanapada accounts. Measure both from account creation. Run the job in dry-run mode first (list candidates, delete nothing) for at least one daily cycle, then enable deletion.
 4. **Disposable-email blocklist [dropped].** **Decided (Andrew, 2026 Dec 30 06:17 PCT):** do not block disposable or throwaway email domains. Do not build `BlockedEmailDomains` / `BlockedEmailDomainsFile` in Hydrogen for this plan, and do not configure any blocklist for amanapada. Email uniqueness (C6) still applies to every address.
 
-#### C6. Email uniqueness [Hydrogen generic + amanapada migration 022 + Operator/Garnet]
+#### C6. Email uniqueness [Hydrogen generic + amanapada migration 023 + Operator/Garnet]
 
 **Today.**
 
@@ -2500,9 +2500,9 @@ The existing off switch stays: `MCP.OidcProvisionOnFirstUse: false` stops MCP fi
 5. If the domain is `gmail.com`, remove all `.` from the local part.
 6. If the local part is now empty, return NULL.
 
-Implement it once in SQL (PostgreSQL function `amanapada.normalized_email(text)` in 022) and once in Hydrogen C (`oidc_rp_normalize_email()`), with the same test vectors: `Andrew+x@Example.COM` -> `andrew@example.com`; `a.b+c@gmail.com` -> `ab@gmail.com`; `A.B@googlemail.com` -> `ab@gmail.com`; `a.b@example.com` -> `a.b@example.com`; `+x@example.com` -> NULL.
+Implement it once in SQL (PostgreSQL function `amanapada.normalized_email(text)` in 023) and once in Hydrogen C (`oidc_rp_normalize_email()`), with the same test vectors: `Andrew+x@Example.COM` -> `andrew@example.com`; `a.b+c@gmail.com` -> `ab@gmail.com`; `A.B@googlemail.com` -> `ab@gmail.com`; `a.b@example.com` -> `a.b@example.com`; `+x@example.com` -> NULL.
 
-**Storage [amanapada migration 022].** A mapping table, so one normalized email maps to one account across both sources:
+**Storage [amanapada migration 023].** A mapping table, so one normalized email maps to one account across both sources:
 
 ```sql
 CREATE TABLE IF NOT EXISTS amanapada.account_email_keys (
@@ -2522,7 +2522,7 @@ CREATE TABLE IF NOT EXISTS amanapada.account_email_key_conflicts (
 );
 ```
 
-**Backfill and conflict report (022).**
+**Backfill and conflict report (023).**
 
 1. Collect candidates: `account_contacts` rows with `contact_type_a18 = 1`, and `account_oidc_identities` rows with a non-empty `email` and `email_verified = 1`.
 2. Compute `normalized_email`; drop NULLs.
@@ -2530,7 +2530,7 @@ CREATE TABLE IF NOT EXISTS amanapada.account_email_key_conflicts (
 4. A normalized email claimed by more than one `account_id`: insert nothing for it, and write it to `account_email_key_conflicts`. Report the conflicts to Andrew; do not merge accounts automatically.
 5. Print counts: candidates, inserted, conflicts.
 
-**Keep the mapping current (022).** Triggers on `account_contacts` (insert/update of an email contact) and `account_oidc_identities` (insert/update of `email`) insert the normalized key with `ON CONFLICT (normalized_email) DO NOTHING`; if the existing row belongs to another account, write a conflict row instead. Deleting an account deletes its keys.
+**Keep the mapping current (023).** Triggers on `account_contacts` (insert/update of an email contact) and `account_oidc_identities` (insert/update of `email`) insert the normalized key with `ON CONFLICT (normalized_email) DO NOTHING`; if the existing row belongs to another account, write a conflict row instead. Deleting an account deletes its keys.
 
 **Race-safe provisioning [Hydrogen].** New optional provider keys:
 
@@ -2550,7 +2550,7 @@ CREATE TABLE IF NOT EXISTS amanapada.account_email_key_conflicts (
 - **Contact row (#083 fix).** When `ProvisionContactQueryRef > 0`, after #081 the linker inserts the verified email into `account_contacts` (`contact_type_a18 = 1`) for the new account if it has none (4660), so later email matching finds provisioned accounts.
 - Query error in any of these: fail closed (web `oidc_error=link_failed`; MCP 503 `auth_backend_unavailable`).
 
-**Queries [amanapada 022].** 4657 normalized lookup; 4658 email-key claim; 4659 finish claim; 4660 provision contact insert. Confirm the numbers are free before writing.
+**Queries [amanapada 023].** 4657 normalized lookup; 4658 email-key claim; 4659 finish claim; 4660 provision contact insert. Confirm the numbers are free before writing.
 
 **Keycloak [Operator/Garnet].** Confirm `duplicateEmailsAllowed = false` and `loginWithEmailAllowed = true` in the `amanapada` realm, and that email is required at registration. Report the values; change nothing without Andrew's OK.
 
@@ -2585,6 +2585,8 @@ Do these in order. Each step names its owner.
 
 **Status at 2026 Dec 30 06:47 PCT:** steps 1, 2, 3 and 6 are done. P0 stores are live (amanapada migration 021, `StoreBackend: "database"`, key in `t-amanapada-secrets`). The cross-pod checks passed 18/18 (3 state, 10 handoff, stateless MCP on 4 pods with 0 404s), and 13/13 after the deploy (`scripts/check-p0-crosspod.mjs`). amanapada 0.21.83 (`84a3168`) dropped the `credentials: 'same-origin'` workaround, and Garnet removed the `amanapada_web` ingress sticky cookie at 06:21 PCT. Still open from step 3: one real browser sign-in, and the DB-down 503 check in a window Andrew approves. All C7 decisions are made. **Dev (Hydrogen) starts at step 4.**
 
+**Status at 2026 Dec 30 (Hydrogen build 2816):** step 4 (B1, build 2814) and step 7's Hydrogen half (P4, build 2815) are in the tree. Step 9's Hydrogen half (P6) is in the tree and stays off unless `BackchannelLogout.Enabled` is set. Acuranzo `acuranzo_1547.lua`, `acuranzo_1563.lua`, and `acuranzo_1564.lua` (QueryRefs #207 and #208) are written and not applied. The operator route and the Keycloak back-channel URL are still open, so step 9 is not closed. Steps 3 (browser sign-in and the DB-down 503 check), 5, 8, 10, 12, and 13 stay open. P4 stays off on amanapada (`IdpTokens.Store` unset). Acuranzo 1544, 1545, 1546, and 1548–1562 are still not applied.
+
 1. **[Operator] Apply the P0 store packet.** Apply `acuranzo_1544.lua`, `acuranzo_1545.lua` and `acuranzo_1548.lua`–`acuranzo_1553.lua`. Do not apply 1546 or 1547 yet. Confirm the Acuranzo APPLY marker.
 2. **[Operator/Garnet] Turn on the database store.** Back up the live config. Add `OIDC_RP.StoreBackend: "database"` and `OIDC_RP.StoreEncryptionKey: "${env.HYDROGEN_OIDC_STORE_KEY}"`, with `HYDROGEN_OIDC_STORE_KEY` (32 bytes) in the shared secret on every pod. Confirm `JWT_SECRET` is set and identical on all pods; set `API.RequireStrongJWTSecret: true`. Roll all 4 pods. Exit: every pod starts with no No-Go, and `/amanapada/` returns 200.
 3. **[Operator] Live P0 cross-pod checks** (A10.7, S8.2 item 3, R6 stateless items 4 and 6):
@@ -2600,7 +2602,7 @@ Do these in order. Each step names its owner.
 8. **[amanapada] P7b Security badges** (A.3), after P4 is live and the Account API check passes.
 9. **[Hydrogen + Operator/Garnet] P6** back-channel logout (A.2). Apply 1547, 1563, 1564.
 10. **[Operator/Garnet] Move to 5 unified Hydrogen pods** (web plus MCP) once steps 3 and 6 are verified: one Deployment, 5 replicas, ports 7000 and 7002, identical config and secrets, readiness on both ports; routes for `/amanapada/mcp`, the PRM paths and the back-channel path target the unified service. Re-run step 3 on the 5 pods.
-11. **[Hydrogen + amanapada] Part C**, in this order: email uniqueness (022, #083 contact fix, normalized matching), then the global brake (023) and cheap-account rules, then the operator items Andrew approves.
+11. **[Hydrogen + amanapada] Part C**, in this order: email uniqueness (023, #083 contact fix, normalized matching), then the global brake (024) and cheap-account rules, then the operator items Andrew approves.
 12. **[Andrew + Operator] Zero-touch test.** Run R6 zero-touch items 1–10 and D7 items 1–13 and 15 live, with a CIMD client and a DCR client, including one real connection from an AI app that Andrew adds (`https://www.500nodes.com/amanapada/mcp`). Run `npm run test:isolation` and `verify-mcp-live.mjs`.
 13. **[amanapada] P7c** directory submission packet (A.4). Andrew approves before anything is submitted.
 14. **[Hydrogen] P8** docs and full regression (A.5).
@@ -2614,10 +2616,11 @@ Do these in order. Each step names its owner.
 | PRM `scopes_supported`: live includes openid/profile/email; R3 step 2 does not | Trim live `ScopesSupported` to `["amanapada:mcp","offline_access"]` (B3). |
 | Worker overload status is not specified by the plan | Add `MCP.OverloadStatus`, default 200; amanapada sets 429; `Scripting.WorkerCount: 8` (B1). |
 | P7b contents are only listed in R7 | Use A.3. |
-| Migration numbering if part C needs Acuranzo files | Part C is amanapada-only (022/023); P4/P6 keep 1546/1547 and 1554–1564. |
+| Migration numbering if part C needs Acuranzo files | Part C is amanapada-only (023/024); 022 is the P4 IdP token store mirror; P4/P6 keep 1546/1547 and 1554–1564. |
 | `replaced_by` stays null on revoke (P7a) | Accept; the replacement page does not know the new client. |
 
 ### Working Log
 
 - 2026-12-30: Hydrogen B1 added `MCP.OverloadStatus` (default 200; 429 is `Retry-After: 1` and `reason: "overloaded"`). B2 updated the R3 step 1 and R6 discovery check 1 examples to `scope="amanapada:mcp offline_access"`. Amanapada `OverloadStatus`, `WorkerCount`, B3, B5, and B6 were not changed.
 - 2026-12-30: Hydrogen P4 added the IdP token store (`acuranzo_1546.lua`, `acuranzo_1554.lua`–`acuranzo_1562.lua`, QueryRefs #198–#206), claim-before-refresh, the account proxy, and `H.idp.request`. #202 reseals `payload_enc` under the new `jwt_hash`. Not applied. `test_42_oidc_rp.sh` was not run.
+- 2026-12-30: Hydrogen P6 (build 2816) added back-channel logout, off unless `BackchannelLogout.Enabled`. Acuranzo 1547 (table `oidc_rp_logout_jtis`), 1563 (#207 Record Logout JTI), and 1564 (#208 Sweep Logout JTIs) are written and not applied. Defaults: Path `/api/auth/oidc/backchannel-logout`, `JtiTtlSeconds` 3600, `MaxClockSkewSeconds` 60. A login with the feature on and `IdpTokens.Store` off stores `sid` with an empty payload. `test_42_oidc_rp.sh` was not run.

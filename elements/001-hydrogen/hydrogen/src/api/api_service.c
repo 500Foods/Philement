@@ -51,7 +51,7 @@
 #include "auth/oidc_rp/oidc_rp_handoff.h"
 #include "auth/oidc_rp/oidc_rp_end_session.h"
 #include "auth/oidc_rp/oidc_rp_service.h"
-#include "auth/oidc_rp/oidc_rp_account.h"
+#include "auth/oidc_rp/oidc_rp_backchannel.h"
 #include "auth/oidc_rp/oidc_rp_debug_inject.h"
 
 // Simple hardcoded endpoint validator and handler for /api/version
@@ -800,8 +800,8 @@ enum MHD_Result handle_api_request_dispatch(struct MHD_Connection *connection,
         return handle_post_auth_password(connection, url, method, version, upload_data,
                                           upload_data_size, con_cls);
     }
-    else if (oidc_rp_account_claims_post(method, path))
-        return oidc_rp_account_handle_post(connection, url, method, version, upload_data, upload_data_size, con_cls);
+    else if (oidc_rp_ingress_claims(method, path))
+        return oidc_rp_ingress_handle(connection, url, method, version, upload_data, upload_data_size, con_cls);
     else if (strcmp(path, "auth/oidc/account") == 0) {
         return handle_get_auth_oidc_account(connection, url, method, version, upload_data,
                                              upload_data_size, con_cls);
@@ -971,8 +971,8 @@ enum MHD_Result handle_api_request_dispatch(struct MHD_Connection *connection,
         return handle_blob_request(connection, url, method, upload_data, upload_data_size, con_cls, path);
     }
 
-    else if (oidc_rp_account_claims_post(method, path))
-        return oidc_rp_account_handle_post(connection, url, method, version, upload_data, upload_data_size, con_cls);
+    else if (oidc_rp_ingress_claims(method, path))
+        return oidc_rp_ingress_handle(connection, url, method, version, upload_data, upload_data_size, con_cls);
 
     // Endpoint not found
     log_this(SR_API, "Endpoint not found: %s", LOG_LEVEL_DEBUG, 1, path);

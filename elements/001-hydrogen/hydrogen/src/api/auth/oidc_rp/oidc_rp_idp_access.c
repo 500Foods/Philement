@@ -30,13 +30,18 @@ void oidc_rp_idp_capture(OidcRpIdpHeld *held, const OIDCRPProviderConfig *provid
                          const OidcRpIdTokenClaims *claims) {
     if (!held) return;
     memset(held, 0, sizeof(*held));
-    if (!provider || !provider->idp_tokens_store || !tokens || !claims) return;
-    if (tokens->access_token) held->access_token = strdup(tokens->access_token);
-    if (tokens->refresh_token) held->refresh_token = strdup(tokens->refresh_token);
+    if (!provider || !tokens || !claims) return;
+    if (!provider->idp_tokens_store && !provider->backchannel_logout_enabled) return;
+    if (provider->idp_tokens_store) {
+        if (tokens->access_token) held->access_token = strdup(tokens->access_token);
+        if (tokens->refresh_token) held->refresh_token = strdup(tokens->refresh_token);
+        held->expires_in = tokens->expires_in;
+        held->refresh_expires_in = tokens->refresh_expires_in;
+    } else {
+        held->expires_in = tokens->expires_in;
+    }
     if (claims->sid) held->sid = strdup(claims->sid);
     if (claims->sub) held->sub = strdup(claims->sub);
-    held->expires_in = tokens->expires_in;
-    held->refresh_expires_in = tokens->refresh_expires_in;
 }
 
 void oidc_rp_idp_save_login(const OIDCRPProviderConfig *provider, const char *jwt_hash,
@@ -47,7 +52,11 @@ void oidc_rp_idp_save_login(const OIDCRPProviderConfig *provider, const char *jw
     char *payload;
     const char *name;
 
-    if (!provider || !provider->idp_tokens_store) return;
+    if (!provider) return;
+    if (!provider->idp_tokens_store) {
+        oidc_rp_idp_save_sid_only(provider, jwt_hash, account_id, held);
+        return;
+    }
     name = provider->name ? provider->name : "";
     if (!jwt_hash || !jwt_hash[0] || !held || !held->sub || !held->sub[0]) return;
     if (!held->access_token || !held->access_token[0]) {
@@ -87,6 +96,29 @@ void oidc_rp_idp_save_login(const OIDCRPProviderConfig *provider, const char *jw
                  LOG_LEVEL_ALERT, 2, name, account_id);
     }
     free(payload);
+}
+
+void oidc_rp_idp_save_sid_only(const OIDCRPProviderConfig *provider, const char *jwt_hash,
+                               int account_id, const OidcRpIdpHeld *held) {
+    const char *database;
+    const char *name;
+    time_t now;
+    long access_exp;
+
+    if (!provider || !provider->backchannel_logout_enabled || !app_config) return;
+    database = app_config->oidc_rp.database;
+    if (!database || database[0] == '\0') return;
+    name = provider->name ? provider->name : "";
+    if (!jwt_hash || !jwt_hash[0] || !held || !held->sub || !held->sub[0]) return;
+    oidc_rp_idp_sweep();
+    now = oidc_rp_idp_now();
+    access_exp = held->expires_in > 0 ? (long)now + held->expires_in
+                                      : (long)now + OIDC_RP_IDP_ACCESS_FALLBACK;
+    if (!oidc_rp_idp_upsert(jwt_hash, account_id, name, held->sub, held->sid,
+                            "", access_exp, 0)) {
+        log_this(SR_AUTH, "OIDC logout sid upsert failed provider=%s account_id=%d",
+                 LOG_LEVEL_ALERT, 2, name, account_id);
+    }
 }
 
 OidcRpIdpAccessStatus oidc_rp_idp_copy_access(const OIDCRPProviderConfig *provider,
