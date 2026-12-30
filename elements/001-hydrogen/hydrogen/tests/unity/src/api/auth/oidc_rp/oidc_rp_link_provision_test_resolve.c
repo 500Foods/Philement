@@ -261,6 +261,8 @@ void test_provision_only_sub_hit_uses_fast_path(void) {
     TEST_ASSERT_EQUAL(OIDC_RP_LINK_OK, r);
     TEST_ASSERT_NOT_NULL(account);
     TEST_ASSERT_EQUAL_INT(7, account->id);
+    TEST_ASSERT_FALSE(account->oidc_linked_now);
+    TEST_ASSERT_FALSE(account->oidc_provisioned_now);
     TEST_ASSERT_EQUAL_INT(2, g_call_count);
     TEST_ASSERT_EQUAL_INT(84, g_last_query_ref);
 
@@ -292,6 +294,8 @@ void test_provision_only_happy_path_provisions_account(void) {
     TEST_ASSERT_EQUAL(OIDC_RP_LINK_OK, r);
     TEST_ASSERT_NOT_NULL(account);
     TEST_ASSERT_EQUAL_INT(101, account->id);
+    TEST_ASSERT_TRUE(account->oidc_linked_now);
+    TEST_ASSERT_TRUE(account->oidc_provisioned_now);
     TEST_ASSERT_EQUAL_INT(5, g_call_count);
     TEST_ASSERT_EQUAL_INT(84, g_last_query_ref);
 

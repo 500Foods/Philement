@@ -214,12 +214,15 @@ int access_token_load(const char *secret, const char *client_ip, AccessTokenGran
     return 1;
 }
 
-int access_token_accept(const char *secret, const char *client_ip,
-                         char **sub, char **roles, char **database) {
+int access_token_accept_ex(const char *secret, const char *client_ip,
+                            char **sub, char **roles, char **database,
+                            int *token_id_out) {
     AccessTokenGrant grant;
     char rendered[32];
     int loaded;
+    int token_id = 0;
 
+    if (token_id_out) *token_id_out = 0;
     if (sub) *sub = NULL;
     if (roles) *roles = NULL;
     if (database) *database = NULL;
@@ -229,6 +232,7 @@ int access_token_accept(const char *secret, const char *client_ip,
     loaded = access_token_load(secret, client_ip, &grant);
     if (loaded != 1) return loaded;
 
+    token_id = grant.token_id;
     snprintf(rendered, sizeof(rendered), "%d", grant.account_id);
     *sub = strdup(rendered);
     *roles = grant.roles;
@@ -242,8 +246,10 @@ int access_token_accept(const char *secret, const char *client_ip,
         *sub = NULL;
         *roles = NULL;
         *database = NULL;
+        if (token_id_out) *token_id_out = 0;
         return -1;
     }
+    if (token_id_out) *token_id_out = token_id;
     return 1;
 }
 

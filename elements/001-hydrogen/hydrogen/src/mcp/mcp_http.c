@@ -1,6 +1,8 @@
 #include <src/hydrogen.h>
 #include <src/mcp/mcp_http.h>
 #include <src/mcp/mcp_auth.h>
+#include <src/mcp/mcp_bind.h>
+#include <src/mcp/mcp_limits.h>
 #include <src/mcp/mcp_prm.h>
 #include <src/mcp/mcp_dispatch.h>
 #include <src/mcp/mcp_rpc.h>
@@ -46,6 +48,9 @@ enum MHD_Result mcp_queue_static(struct MHD_Connection *connection,
     if (content_type) {
         MHD_add_response_header(response, "Content-Type", content_type);
     }
+    if (app_config) {
+        mcp_cors_apply(response, connection, &app_config->mcp);
+    }
     queued = MHD_queue_response(connection, status, response);
     MHD_destroy_response(response);
     return queued;
@@ -53,7 +58,8 @@ enum MHD_Result mcp_queue_static(struct MHD_Connection *connection,
 
 enum MHD_Result mcp_queue_owned(struct MHD_Connection *connection,
                                 unsigned int status,
-                                char *body) {
+                                char *body,
+                                bool prm_headers) {
     struct MHD_Response *response;
     enum MHD_Result queued;
     size_t len = body ? strlen(body) : 0;
@@ -64,6 +70,42 @@ enum MHD_Result mcp_queue_owned(struct MHD_Connection *connection,
         return MHD_NO;
     }
     MHD_add_response_header(response, "Content-Type", "application/json");
+    if (prm_headers) {
+        MHD_add_response_header(response, "Cache-Control", "public, max-age=300");
+        MHD_add_response_header(response, "Access-Control-Allow-Origin", "*");
+    }
+    queued = MHD_queue_response(connection, status, response);
+    MHD_destroy_response(response);
+    return queued;
+}
+
+enum MHD_Result mcp_queue_auth_json(struct MHD_Connection *connection,
+                                    unsigned int status,
+                                    char *body,
+                                    int retry_after) {
+    struct MHD_Response *response;
+    enum MHD_Result queued;
+    size_t len;
+
+    if (!body) {
+        return MHD_NO;
+    }
+    len = strlen(body);
+    response = MHD_create_response_from_buffer(len, body, MHD_RESPMEM_MUST_FREE);
+    if (!response) {
+        free(body);
+        return MHD_NO;
+    }
+    MHD_add_response_header(response, "Content-Type", "application/json");
+    if (retry_after > 0) {
+        char retry[16];
+
+        snprintf(retry, sizeof(retry), "%d", retry_after);
+        MHD_add_response_header(response, "Retry-After", retry);
+    }
+    if (app_config) {
+        mcp_cors_apply(response, connection, &app_config->mcp);
+    }
     queued = MHD_queue_response(connection, status, response);
     MHD_destroy_response(response);
     return queued;
@@ -162,6 +204,9 @@ enum MHD_Result mcp_queue_rpc_response(struct MHD_Connection *connection,
     if (session_id && session_id[0] != '\0') {
         MHD_add_response_header(response, "Mcp-Session-Id", session_id);
     }
+    if (app_config) {
+        mcp_cors_apply(response, connection, &app_config->mcp);
+    }
     queued = MHD_queue_response(connection, status, response);
     MHD_destroy_response(response);
     return queued;
@@ -173,7 +218,9 @@ enum MHD_Result mcp_http_handle_delete(struct MHD_Connection *connection,
     const char *session_hdr;
     McpSessionResult result;
 
-    (void)cfg;
+    if (cfg && cfg->StatelessSessions) {
+        return mcp_queue_rpc_response(connection, MHD_HTTP_NO_CONTENT, NULL, false, NULL);
+    }
     session_hdr = MHD_lookup_connection_value(connection, MHD_HEADER_KIND, "Mcp-Session-Id");
     result = mcp_session_delete(session_hdr, auth ? auth->sub : NULL);
     if (result == MCP_SESSION_HIJACK) {
@@ -216,6 +263,18 @@ enum MHD_Result mcp_http_handle_post(struct MHD_Connection *connection,
         }
         mcp_stats_add_bytes_out((unsigned long long)strlen(err_body));
         return mcp_queue_rpc_response(connection, MHD_HTTP_BAD_REQUEST, err_body, true, NULL);
+    }
+
+    if (cfg && cfg->StatelessSessions) {
+        if (env.is_notification) {
+            mcp_stats_inc_rpc_succeeded();
+            queued = mcp_queue_rpc_response(connection, MHD_HTTP_ACCEPTED, NULL, false, NULL);
+            mcp_rpc_envelope_cleanup(&env);
+            return queued;
+        }
+        queued = mcp_dispatch_submit_protocol(connection, cfg, auth, &env, NULL);
+        mcp_rpc_envelope_cleanup(&env);
+        return queued;
     }
 
     session_hdr = MHD_lookup_connection_value(connection, MHD_HEADER_KIND, "Mcp-Session-Id");
@@ -279,23 +338,98 @@ bool mcp_url_is_healthz(const char *url, const char *path) {
     return strcmp(url, expected) == 0;
 }
 
-bool mcp_url_is_prm(const char *url, const char *path) {
-    char with_path[512];
+bool mcp_url_is_prm(const char *url, const MCPConfig *cfg) {
+    char with_path[1024];
+    const char *suffix = "/.well-known/oauth-protected-resource";
+    size_t url_len;
+    size_t suffix_len;
 
     if (!url) {
         return false;
     }
-    if (strcmp(url, "/.well-known/oauth-protected-resource") == 0) {
+    url_len = strlen(url);
+    suffix_len = strlen(suffix);
+    if (url_len >= suffix_len && strcmp(url + (url_len - suffix_len), suffix) == 0) {
         return true;
     }
-    if (!path) {
+    if (!cfg) {
         return false;
     }
-    if (snprintf(with_path, sizeof(with_path),
-                 "/.well-known/oauth-protected-resource%s", path) >= (int)sizeof(with_path)) {
+    if (cfg->MetadataPath && cfg->MetadataPath[0] == '/' && strcmp(url, cfg->MetadataPath) == 0) {
+        return true;
+    }
+    if (cfg->Path && cfg->Path[0] != '\0' &&
+        snprintf(with_path, sizeof(with_path),
+                 "/.well-known/oauth-protected-resource%s", cfg->Path) < (int)sizeof(with_path) &&
+        strcmp(url, with_path) == 0) {
+        return true;
+    }
+    {
+        char origin[512];
+        char path[512];
+        const char *resource = mcp_auth_resource(cfg);
+
+        if (resource &&
+            mcp_resource_split(resource, origin, sizeof(origin), path, sizeof(path)) &&
+            path[0] == '/' &&
+            snprintf(with_path, sizeof(with_path),
+                     "/.well-known/oauth-protected-resource%s", path) < (int)sizeof(with_path) &&
+            strcmp(url, with_path) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool mcp_cors_allow_value(const MCPConfig *cfg, struct MHD_Connection *connection,
+                          const char **out) {
+    const char *origin;
+    size_t i;
+    bool star;
+
+    if (!cfg || !cfg->CorsEnabled || !out || cfg->CorsAllowedOriginCount == 0) {
         return false;
     }
-    return strcmp(url, with_path) == 0;
+    origin = NULL;
+    if (connection) {
+        origin = MHD_lookup_connection_value(connection, MHD_HEADER_KIND, "Origin");
+    }
+    star = false;
+    for (i = 0; i < cfg->CorsAllowedOriginCount && i < MCP_MAX_ALLOWED_ORIGINS; i++) {
+        const char *entry = cfg->CorsAllowedOrigins[i];
+
+        if (!entry) {
+            continue;
+        }
+        if (strcmp(entry, "*") == 0) {
+            star = true;
+            continue;
+        }
+        if (origin && origin[0] != '\0' && strcmp(entry, origin) == 0) {
+            *out = origin;
+            return true;
+        }
+    }
+    if (star) {
+        *out = "*";
+        return true;
+    }
+    return false;
+}
+
+void mcp_cors_apply(struct MHD_Response *response, struct MHD_Connection *connection,
+                    const MCPConfig *cfg) {
+    const char *allow = NULL;
+
+    if (!response) {
+        return;
+    }
+    if (!mcp_cors_allow_value(cfg, connection, &allow) || !allow) {
+        return;
+    }
+    MHD_add_response_header(response, "Access-Control-Allow-Origin", allow);
+    MHD_add_response_header(response, "Access-Control-Expose-Headers",
+                            "www-authenticate, mcp-session-id, retry-after");
 }
 
 bool mcp_origin_allowed(const char *origin, const MCPConfig *cfg) {
@@ -317,10 +451,50 @@ bool mcp_origin_allowed(const char *origin, const MCPConfig *cfg) {
 
 enum MHD_Result mcp_send_prm(struct MHD_Connection *connection, const MCPConfig *cfg) {
     char *body = mcp_prm_build(cfg, app_config);
+
     if (!body) {
         return MHD_NO;
     }
-    return mcp_queue_owned(connection, MHD_HTTP_OK, body);
+    return mcp_queue_owned(connection, MHD_HTTP_OK, body, true);
+}
+
+enum MHD_Result mcp_send_prm_options(struct MHD_Connection *connection) {
+    struct MHD_Response *response;
+    enum MHD_Result queued;
+
+    response = MHD_create_response_from_buffer(0, (void *)"", MHD_RESPMEM_PERSISTENT);
+    if (!response) {
+        return MHD_NO;
+    }
+    MHD_add_response_header(response, "Access-Control-Allow-Origin", "*");
+    MHD_add_response_header(response, "Access-Control-Allow-Methods", "GET, OPTIONS");
+    MHD_add_response_header(response, "Access-Control-Allow-Headers", "*");
+    queued = MHD_queue_response(connection, MHD_HTTP_NO_CONTENT, response);
+    MHD_destroy_response(response);
+    return queued;
+}
+
+enum MHD_Result mcp_send_cors_preflight(struct MHD_Connection *connection, const MCPConfig *cfg) {
+    struct MHD_Response *response;
+    enum MHD_Result queued;
+    const char *allow = NULL;
+
+    response = MHD_create_response_from_buffer(0, (void *)"", MHD_RESPMEM_PERSISTENT);
+    if (!response) {
+        return MHD_NO;
+    }
+    if (mcp_cors_allow_value(cfg, connection, &allow) && allow) {
+        MHD_add_response_header(response, "Access-Control-Allow-Origin", allow);
+    }
+    MHD_add_response_header(response, "Access-Control-Allow-Methods", "POST, GET, DELETE, OPTIONS");
+    MHD_add_response_header(response, "Access-Control-Allow-Headers",
+                            "authorization, content-type, accept, mcp-session-id, mcp-protocol-version");
+    MHD_add_response_header(response, "Access-Control-Expose-Headers",
+                            "www-authenticate, mcp-session-id, retry-after");
+    MHD_add_response_header(response, "Access-Control-Max-Age", "600");
+    queued = MHD_queue_response(connection, MHD_HTTP_NO_CONTENT, response);
+    MHD_destroy_response(response);
+    return queued;
 }
 
 bool mcp_fill_bind_addr(const MCPConfig *cfg, struct sockaddr_storage *out) {
@@ -438,6 +612,7 @@ enum MHD_Result mcp_handle_request(void *cls,
     bool is_post;
     bool is_delete;
     bool is_get;
+    bool is_options;
 
     (void)cls;
     (void)version;
@@ -468,12 +643,16 @@ enum MHD_Result mcp_handle_request(void *cls,
     is_get = method && strcmp(method, "GET") == 0;
     is_post = method && strcmp(method, "POST") == 0;
     is_delete = method && strcmp(method, "DELETE") == 0;
+    is_options = method && strcmp(method, "OPTIONS") == 0;
 
     if (cfg && mcp_url_is_healthz(url, cfg->Path) && is_get) {
         return mcp_queue_static(connection, MHD_HTTP_OK, MCP_HEALTHZ_BODY, "application/json");
     }
 
-    if (is_get && mcp_url_is_prm(url, cfg ? cfg->Path : NULL)) {
+    if ((is_get || is_options) && mcp_url_is_prm(url, cfg)) {
+        if (is_options) {
+            return mcp_send_prm_options(connection);
+        }
         return mcp_send_prm(connection, cfg);
     }
 
@@ -482,7 +661,15 @@ enum MHD_Result mcp_handle_request(void *cls,
                                 "application/json");
     }
 
-    if (is_post || is_delete) {
+    if (is_options) {
+        if (cfg->CorsEnabled) {
+            return mcp_send_cors_preflight(connection, cfg);
+        }
+        return mcp_queue_static(connection, MHD_HTTP_METHOD_NOT_ALLOWED,
+                                "{\"error\":\"method not allowed\"}", "application/json");
+    }
+
+    if (is_get || is_post || is_delete) {
         McpAuthResult auth;
         const char *origin = MHD_lookup_connection_value(connection, MHD_HEADER_KIND, "Origin");
         const char *authorization;
@@ -514,6 +701,25 @@ enum MHD_Result mcp_handle_request(void *cls,
         memset(&auth, 0, sizeof(auth));
         if (!mcp_validate_bearer(authorization, body, body_len, cfg, app_config, &auth)) {
             McpAuthRejectReason reject = auth.reject_reason;
+
+            if (reject == MCP_AUTH_REJECT_DENIED) {
+                char *denied = mcp_auth_denied_body(cfg, &auth);
+
+                mcp_auth_result_cleanup(&auth);
+                if (!denied) {
+                    return MHD_NO;
+                }
+                return mcp_queue_auth_json(connection, MHD_HTTP_FORBIDDEN, denied, 0);
+            }
+            if (reject == MCP_AUTH_REJECT_BACKEND) {
+                char *backend = strdup("{\"error\":\"auth_backend_unavailable\"}");
+
+                mcp_auth_result_cleanup(&auth);
+                if (!backend) {
+                    return MHD_NO;
+                }
+                return mcp_queue_auth_json(connection, MHD_HTTP_SERVICE_UNAVAILABLE, backend, 5);
+            }
             mcp_auth_result_cleanup(&auth);
             if (reject == MCP_AUTH_REJECT_UNAVAILABLE) {
                 return mcp_queue_static(connection, MHD_HTTP_SERVICE_UNAVAILABLE,
@@ -526,10 +732,31 @@ enum MHD_Result mcp_handle_request(void *cls,
             }
             return mcp_send_unauthorized(connection, cfg);
         }
+        if (is_get) {
+            mcp_auth_result_cleanup(&auth);
+            return mcp_queue_static(connection, MHD_HTTP_METHOD_NOT_ALLOWED,
+                                    "{\"error\":\"method not allowed\"}", "application/json");
+        }
         if (is_delete) {
             result = mcp_http_handle_delete(connection, cfg, &auth);
             mcp_auth_result_cleanup(&auth);
             return result;
+        }
+        {
+            int retry_after = 0;
+            const char *rate_reason = NULL;
+
+            if (!mcp_limit_reserve(cfg, &auth, &retry_after, &rate_reason)) {
+                char *limited = mcp_limit_rate_body(rate_reason, retry_after);
+
+                mcp_stats_inc_auth_rejected(MCP_AUTH_REJECT_RATE);
+                mcp_auth_result_cleanup(&auth);
+                if (!limited) {
+                    return MHD_NO;
+                }
+                return mcp_queue_auth_json(connection, MHD_HTTP_TOO_MANY_REQUESTS, limited,
+                                           retry_after);
+            }
         }
         result = mcp_http_handle_post(connection, cfg, &auth, body, body_len);
         mcp_auth_result_cleanup(&auth);

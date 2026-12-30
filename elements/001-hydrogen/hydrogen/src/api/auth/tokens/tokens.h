@@ -158,8 +158,13 @@ char *access_token_issue_secret(const char *database, char *hint, size_t hint_ca
  * 0 the secret is not a live grant. -1 the database call failed.
  * client_ip may be NULL. A live grant records last use.
  */
-int access_token_accept(const char *secret, const char *client_ip,
-                         char **sub, char **roles, char **database);
+int access_token_accept_ex(const char *secret, const char *client_ip,
+                            char **sub, char **roles, char **database,
+                            int *token_id_out);
+
+/* Callers that do not need the PAT id. token_id_out is NULL. */
+#define access_token_accept(secret, client_ip, sub, roles, database) \
+    access_token_accept_ex((secret), (client_ip), (sub), (roles), (database), NULL)
 
 /**
  * When claims->pat_id is set, replace claims->roles with the live intersection.

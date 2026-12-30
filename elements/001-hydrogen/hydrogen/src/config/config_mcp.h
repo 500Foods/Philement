@@ -46,11 +46,46 @@ typedef struct MCPConfig {
     size_t AllowedOriginCount;
     int SessionIdleTimeoutSeconds;
     int MaxSessions;
+    bool StatelessSessions;
+    char *MetadataUrl;
+    char *MetadataPath;
+    char *ScopesSupported[MCP_MAX_REQUIRED_SCOPES];
+    size_t ScopesSupportedCount;
+    char *ChallengeScopes[MCP_MAX_REQUIRED_SCOPES];
+    size_t ChallengeScopeCount;
+    bool CorsEnabled;
+    char *CorsAllowedOrigins[MCP_MAX_ALLOWED_ORIGINS];
+    size_t CorsAllowedOriginCount;
+    /* OAuth binding and per-pod connection limits. All inert unless set.
+     * RequireAudience is derived after load when the JSON key is absent. */
+    bool RequireAudience;
+    int OidcAccountQueryRef;
+    int ConnectionPolicyQueryRef;
+    int ConnectionMaxInFlight;
+    int ConnectionRatePerMinute;
+    int ConnectionRateBurst;
+    char *ConnectionLimitScope;
+    char *ConnectionReplaceUrl;
+    bool ExemptPatFromClaims;
+    bool OidcProvisionOnFirstUse;
+    char *OidcProvider;
+    bool OidcRequireEmailVerified;
+    bool ConnectionPolicyAppliesToHydrogenJWT;
+    /* 200 keeps today's JSON-RPC "Overloaded". 429 is Retry-After 1. */
+    int OverloadStatus;
 } MCPConfig;
 
 bool load_mcp_config(json_t *root, AppConfig *config);
 void dump_mcp_config(const MCPConfig *config);
 void cleanup_mcp_config(MCPConfig *config);
 void mcp_config_apply_defaults(MCPConfig *config);
+bool mcp_config_http_url_ok(const char *url);
+bool mcp_config_scope_token_ok(const char *value);
+bool mcp_config_scope_list_ok(char *const *items, size_t count);
+bool mcp_config_cors_origin_ok(const char *value);
+bool mcp_config_cors_origin_list_ok(char *const *items, size_t count);
+bool mcp_config_https_url_ok(const char *url);
+bool mcp_config_limit_scope_ok(const char *value);
+bool mcp_config_provider_named(const json_t *root, const char *name);
 
 #endif /* HYDROGEN_CONFIG_MCP_H */

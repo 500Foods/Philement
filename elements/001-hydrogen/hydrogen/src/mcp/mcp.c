@@ -5,6 +5,7 @@
 #include <src/hydrogen.h>
 #include <src/mcp/mcp.h>
 #include <src/mcp/mcp_auth.h>
+#include <src/mcp/mcp_limits.h>
 #include <src/mcp/mcp_dispatch.h>
 #include <src/mcp/mcp_session.h>
 #include <src/mcp/mcp_stats.h>
@@ -21,6 +22,8 @@ void mcp_init_state(void) {
     mcp_system_shutdown = 0;
     init_service_threads(&mcp_threads, SR_MCP);
     mcp_stats_reset();
+    mcp_auth_set_pat_accept_ex_hook(NULL);
+    mcp_limit_reset();
     mcp_session_init();
     mcp_initialized = true;
 }
@@ -30,6 +33,7 @@ void mcp_shutdown(void) {
     mcp_stop_listen();
     mcp_dispatch_clear_hooks();
     mcp_session_shutdown();
+    mcp_limit_reset();
     mcp_initialized = false;
 }
 

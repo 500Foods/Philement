@@ -33,6 +33,7 @@
 #include <unity/mocks/mock_system.h>
 
 #include <src/api/auth/oidc_rp/oidc_rp_callback.h>
+#include <src/api/auth/auth_service_database.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -105,6 +106,13 @@ void test_handler_disabled_no_config(void);
 void test_handler_disabled_feature_off(void);
 void test_handler_enabled_no_provider(void);
 
+void test_post_login_disabled_is_noop(void);
+void test_post_login_skips_unverified_email(void);
+void test_post_login_query_ok_zero_denies(void);
+void test_post_login_query_continue_proceeds(void);
+void test_post_login_script_seam_records_name(void);
+void test_post_login_both_set_fails_closed(void);
+
 // A minimal provider fixture used where a provider pointer is needed.
 static OIDCRPProviderConfig g_provider = {0};
 
@@ -127,10 +135,14 @@ void setUp(void) {
     g_provider.redirect_uri = (char *)"http://localhost:5243/api/auth/oidc/callback";
     app_config = NULL;
     g_test_config = NULL;
+    oidc_rp_post_login_script_hook = NULL;
+    auth_service_database_test_clear_query_fn();
     mock_system_reset_all();
 }
 
 void tearDown(void) {
+    oidc_rp_post_login_script_hook = NULL;
+    auth_service_database_test_clear_query_fn();
     mock_system_reset_all();
     if (g_test_config) {
         free(g_test_config);
@@ -386,6 +398,178 @@ void test_handler_enabled_no_provider(void) {
 }
 
 // ---------------------------------------------------------------------------
+// Post-login hook
+// ---------------------------------------------------------------------------
+
+static int g_hook_query_calls = 0;
+static int g_hook_seen_account = -1;
+static char g_hook_seen_given[64];
+static const char *g_seen_script = NULL;
+static char g_seen_params[768];
+
+static void fill_hook_provider(OIDCRPProviderConfig *provider) {
+    memset(provider, 0, sizeof(*provider));
+    provider->name = (char *)"500nodes";
+    provider->post_login_script = (char *)"";
+    provider->post_login_on_failure = (char *)"deny";
+    provider->post_login_require_email_verified = true;
+    provider->post_login_timeout_seconds = 10;
+}
+
+static void fill_hook_claims(OidcRpIdTokenClaims *claims, bool verified) {
+    memset(claims, 0, sizeof(*claims));
+    claims->iss = (char *)"https://idp.example";
+    claims->sub = (char *)"user-1";
+    claims->email = (char *)"ada@example.com";
+    claims->email_verified = verified;
+    claims->given_name = (char *)"Ada";
+    claims->family_name = (char *)"Lovelace";
+}
+
+static QueryResult *hook_query_ok_zero(int query_ref, const char *database, json_t *params) {
+    json_t *ints = json_object_get(params, "INTEGER");
+    json_t *strs = json_object_get(params, "STRING");
+    json_t *id = ints ? json_object_get(ints, "ACCOUNTID") : NULL;
+    json_t *given = strs ? json_object_get(strs, "GIVEN_NAME") : NULL;
+    QueryResult *result;
+
+    (void)query_ref;
+    (void)database;
+    g_hook_query_calls++;
+    g_hook_seen_account = (id && json_is_integer(id)) ? (int)json_integer_value(id) : -1;
+    snprintf(g_hook_seen_given, sizeof(g_hook_seen_given), "%s",
+             (given && json_is_string(given)) ? json_string_value(given) : "");
+    result = calloc(1, sizeof(*result));
+    if (!result) {
+        return NULL;
+    }
+    result->success = true;
+    result->row_count = 1;
+    result->data_json = strdup("[{\"ok\":0}]");
+    return result;
+}
+
+static bool hook_script_record(const char *script_name, const char *params_json,
+                               int timeout_seconds, int account_id, const char *database) {
+    (void)timeout_seconds;
+    (void)account_id;
+    (void)database;
+    g_seen_script = script_name;
+    snprintf(g_seen_params, sizeof(g_seen_params), "%s", params_json ? params_json : "");
+    return true;
+}
+
+void test_post_login_disabled_is_noop(void) {
+    OIDCRPProviderConfig provider;
+    account_info_t account;
+
+    fill_hook_provider(&provider);
+    memset(&account, 0, sizeof(account));
+    account.id = 42;
+    g_hook_query_calls = 0;
+    auth_service_database_test_set_query_fn(hook_query_ok_zero);
+    TEST_ASSERT_TRUE(oidc_rp_post_login_hook(&provider, NULL, &account, "Lithium"));
+    TEST_ASSERT_EQUAL_INT(0, g_hook_query_calls);
+}
+
+void test_post_login_skips_unverified_email(void) {
+    OIDCRPProviderConfig provider;
+    OidcRpIdTokenClaims claims;
+    account_info_t account;
+
+    fill_hook_provider(&provider);
+    provider.post_login_query_ref = 12;
+    fill_hook_claims(&claims, false);
+    memset(&account, 0, sizeof(account));
+    account.id = 42;
+    g_hook_query_calls = 0;
+    auth_service_database_test_set_query_fn(hook_query_ok_zero);
+    TEST_ASSERT_TRUE(oidc_rp_post_login_hook(&provider, &claims, &account, "Lithium"));
+    TEST_ASSERT_EQUAL_INT(0, g_hook_query_calls);
+}
+
+void test_post_login_query_ok_zero_denies(void) {
+    OIDCRPProviderConfig provider;
+    OidcRpIdTokenClaims claims;
+    account_info_t account;
+
+    fill_hook_provider(&provider);
+    provider.post_login_query_ref = 12;
+    fill_hook_claims(&claims, true);
+    memset(&account, 0, sizeof(account));
+    account.id = 42;
+    account.oidc_linked_now = true;
+    g_hook_query_calls = 0;
+    g_hook_seen_account = -1;
+    g_hook_seen_given[0] = '\0';
+    auth_service_database_test_set_query_fn(hook_query_ok_zero);
+    TEST_ASSERT_FALSE(oidc_rp_post_login_hook(&provider, &claims, &account, "Lithium"));
+    TEST_ASSERT_EQUAL_INT(1, g_hook_query_calls);
+    TEST_ASSERT_EQUAL_INT(42, g_hook_seen_account);
+    TEST_ASSERT_EQUAL_STRING("Ada", g_hook_seen_given);
+}
+
+void test_post_login_query_continue_proceeds(void) {
+    OIDCRPProviderConfig provider;
+    OidcRpIdTokenClaims claims;
+    account_info_t account;
+
+    fill_hook_provider(&provider);
+    provider.post_login_query_ref = 12;
+    provider.post_login_on_failure = (char *)"continue";
+    fill_hook_claims(&claims, true);
+    memset(&account, 0, sizeof(account));
+    account.id = 7;
+    g_hook_query_calls = 0;
+    auth_service_database_test_set_query_fn(hook_query_ok_zero);
+    TEST_ASSERT_TRUE(oidc_rp_post_login_hook(&provider, &claims, &account, "Lithium"));
+    TEST_ASSERT_EQUAL_INT(1, g_hook_query_calls);
+}
+
+void test_post_login_script_seam_records_name(void) {
+    OIDCRPProviderConfig provider;
+    OidcRpIdTokenClaims claims;
+    account_info_t account;
+
+    fill_hook_provider(&provider);
+    provider.post_login_require_email_verified = false;
+    provider.post_login_script = (char *)"Amanapada.provision_tree";
+    fill_hook_claims(&claims, true);
+    memset(&account, 0, sizeof(account));
+    account.id = 42;
+    account.oidc_linked_now = true;
+    g_seen_script = NULL;
+    g_seen_params[0] = '\0';
+    oidc_rp_post_login_script_hook = hook_script_record;
+    TEST_ASSERT_TRUE(oidc_rp_post_login_hook(&provider, &claims, &account, "Lithium"));
+    TEST_ASSERT_EQUAL_STRING("Amanapada.provision_tree", g_seen_script);
+    TEST_ASSERT_NOT_NULL(strstr(g_seen_params, "\"hook\":\"post_login\""));
+    TEST_ASSERT_NOT_NULL(strstr(g_seen_params, "\"given_name\":\"Ada\""));
+    TEST_ASSERT_NOT_NULL(strstr(g_seen_params, "\"linked_now\":true"));
+}
+
+void test_post_login_both_set_fails_closed(void) {
+    OIDCRPProviderConfig provider;
+    OidcRpIdTokenClaims claims;
+    account_info_t account;
+
+    fill_hook_provider(&provider);
+    provider.post_login_query_ref = 12;
+    provider.post_login_script = (char *)"Amanapada.provision_tree";
+    provider.post_login_on_failure = (char *)"continue";
+    fill_hook_claims(&claims, true);
+    memset(&account, 0, sizeof(account));
+    account.id = 42;
+    g_hook_query_calls = 0;
+    g_seen_script = NULL;
+    auth_service_database_test_set_query_fn(hook_query_ok_zero);
+    oidc_rp_post_login_script_hook = hook_script_record;
+    TEST_ASSERT_FALSE(oidc_rp_post_login_hook(&provider, &claims, &account, "Lithium"));
+    TEST_ASSERT_EQUAL_INT(0, g_hook_query_calls);
+    TEST_ASSERT_NULL(g_seen_script);
+}
+
+// ---------------------------------------------------------------------------
 // Test Runner
 // ---------------------------------------------------------------------------
 
@@ -431,6 +615,13 @@ int main(void) {
     RUN_TEST(test_handler_disabled_no_config);
     RUN_TEST(test_handler_disabled_feature_off);
     RUN_TEST(test_handler_enabled_no_provider);
+
+    RUN_TEST(test_post_login_disabled_is_noop);
+    RUN_TEST(test_post_login_skips_unverified_email);
+    RUN_TEST(test_post_login_query_ok_zero_denies);
+    RUN_TEST(test_post_login_query_continue_proceeds);
+    RUN_TEST(test_post_login_script_seam_records_name);
+    RUN_TEST(test_post_login_both_set_fails_closed);
 
     return UNITY_END();
 }

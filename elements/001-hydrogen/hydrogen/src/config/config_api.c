@@ -23,6 +23,7 @@ bool load_api_config(json_t* root, AppConfig* config) {
     api_config->prefix = strdup("/api");
     api_config->jwt_secret = strdup("${env.JWT_SECRET}");
     api_config->cors_origin = strdup("*");
+    api_config->require_strong_jwt_secret = false;
 
     // Process all config items in sequence
     success = PROCESS_SECTION(root, "API");
@@ -30,6 +31,8 @@ bool load_api_config(json_t* root, AppConfig* config) {
     success = success && PROCESS_STRING(root, api_config, prefix, "API.Prefix", "API");
     success = success && PROCESS_SENSITIVE(root, api_config, jwt_secret, "API.JWTSecret", "API");
     success = success && PROCESS_STRING(root, api_config, cors_origin, "API.CORSOrigin", "API");
+    success = success && PROCESS_BOOL(root, api_config, require_strong_jwt_secret,
+                                      "API.RequireStrongJWTSecret", "API");
     success = success && process_api_headers_config(root, api_config);
 
     // Clean up and return on failure
@@ -126,6 +129,19 @@ void cleanup_api_config(APIConfig* config) {
     memset(config, 0, sizeof(APIConfig));
 }
 
+bool api_jwt_secret_is_strong(const char* secret) {
+    if (!secret || secret[0] == '\0') {
+        return false;
+    }
+    if (strstr(secret, "${") != NULL) {
+        return false;
+    }
+    if (strcmp(secret, "default") == 0) {
+        return false;
+    }
+    return strlen(secret) >= 32;
+}
+
 // Dump API configuration for debugging
 void dump_api_config(const APIConfig* config) {
     if (!config) {
@@ -138,6 +154,7 @@ void dump_api_config(const APIConfig* config) {
     DUMP_STRING("―― Prefix", config->prefix);
     DUMP_SECRET("―― JWTSecret", config->jwt_secret);
     DUMP_STRING("―― CORS Origin", config->cors_origin);
+    DUMP_BOOL("―― Require Strong JWT Secret", config->require_strong_jwt_secret);
 
     if (config->headers_count > 0) {
         DUMP_TEXT("――", "Custom Headers");

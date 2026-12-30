@@ -2,6 +2,7 @@
 #define HYDROGEN_MCP_DISPATCH_H
 
 #include <microhttpd.h>
+#include <time.h>
 
 #include <src/config/config_mcp.h>
 #include <src/mcp/mcp_auth.h>
@@ -31,6 +32,7 @@ ScriptingWaitResult mcp_dispatch_wait_job(const char *job_id, int timeout_second
                                           char **result_json_out);
 enum MHD_Result mcp_dispatch_queue_error(struct MHD_Connection *connection, const json_t *id,
                                          int code, const char *message, const char *session_id);
+void mcp_dispatch_note_overload(int in_flight, int cap, time_t now);
 
 enum MHD_Result mcp_dispatch_submit_protocol(struct MHD_Connection *connection,
                                              const MCPConfig *cfg,

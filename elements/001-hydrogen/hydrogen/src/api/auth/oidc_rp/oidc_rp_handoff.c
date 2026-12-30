@@ -37,6 +37,7 @@
 #include "oidc_rp_handoff.h"
 #include "oidc_rp_handoff_store.h"
 #include "oidc_rp_service.h"
+#include "oidc_rp_store_db.h"
 
 // Single failure envelope. The plan deliberately collapses every
 // failure mode (missing/expired/replay/IP-mismatch/malformed) onto
@@ -56,6 +57,22 @@ enum MHD_Result send_handoff_invalid(struct MHD_Connection *connection,
     }
     json_object_set_new(response, "error", json_string("handoff_invalid"));
     return api_send_json_response(connection, response, MHD_HTTP_UNAUTHORIZED);
+}
+
+enum MHD_Result send_handoff_unavailable(struct MHD_Connection *connection,
+                                         void **con_cls,
+                                         const char *reason_for_log) {
+    log_this(SR_AUTH,
+             "OIDC RP /handoff: returning 503 store_unavailable (%s)",
+             LOG_LEVEL_ALERT, 1,
+             reason_for_log ? reason_for_log : "(unspecified)");
+    api_free_post_buffer(con_cls);
+    json_t *response = json_object();
+    if (!response) {
+        return MHD_NO;
+    }
+    json_object_set_new(response, "error", json_string("store_unavailable"));
+    return api_send_json_response(connection, response, MHD_HTTP_SERVICE_UNAVAILABLE);
 }
 
 enum MHD_Result handle_post_auth_oidc_handoff(
@@ -149,6 +166,9 @@ enum MHD_Result handle_post_auth_oidc_handoff(
     json_decref(request);
 
     if (!record) {
+        if (oidc_rp_store_status(OIDC_RP_STORE_KIND_HANDOFF) == OIDC_RP_STORE_UNAVAILABLE) {
+            return send_handoff_unavailable(connection, con_cls, "store unavailable");
+        }
         // Either unknown, expired, or already-taken (replay). Single
         // envelope on purpose.
         return send_handoff_invalid(connection, con_cls,

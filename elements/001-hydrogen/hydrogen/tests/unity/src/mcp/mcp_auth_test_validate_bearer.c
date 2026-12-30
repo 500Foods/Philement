@@ -7,6 +7,9 @@
 #include <unity/mocks/mock_libmicrohttpd.h>
 #include <unity/mocks/mock_auth_service_jwt.h>
 #include <src/mcp/mcp_auth.h>
+#include <src/mcp/mcp_bind.h>
+#include <src/mcp/mcp_http.h>
+#include <src/mcp/mcp_limits.h>
 #include <src/mcp/mcp_prm.h>
 #include <src/mcp/mcp_stats.h>
 #include <src/config/config_mcp.h>
@@ -42,6 +45,7 @@ void test_send_unauthorized_header(void);
 void test_prm_rp_issuers(void);
 void test_auth_resource_explicit(void);
 void test_prm_metadata_empty_resource(void);
+void test_prm_metadata_uses_resource_path(void);
 void test_body_params_hydrogen(void);
 void test_validate_null_cfg(void);
 void test_scopes_and_aud_helpers(void);
@@ -66,6 +70,15 @@ void test_pat_refuses_when_claims_query_fails(void);
 void test_pat_refuses_non_positive_sub(void);
 void test_pat_user_id_only_skips_session_query(void);
 void test_pat_unknown_grant_is_not_claims(void);
+void test_aud_required_rejects_empty(void);
+void test_pat_ex_hook_policy_allow(void);
+void test_pat_policy_denied_has_no_www_authenticate(void);
+void test_pat_policy_replace_required_body(void);
+void test_pat_policy_backend_retry_after(void);
+void test_idp_account_query_binds_user(void);
+void test_pat_exempt_skips_claims(void);
+void test_hydrogen_policy_off_by_default(void);
+void test_limits_inert_concurrency_and_rate(void);
 
 /* 43-character body. pat_Acuranzo_ plus this body. */
 static const char PAT_SECRET[] =
@@ -75,6 +88,10 @@ static int g_pat_query_refs[16];
 static int g_pat_query_count;
 static int g_pat_lookup_empty;
 static int g_pat_session_mode;
+static int g_policy_mode;
+static int g_seen_account_id;
+static char g_seen_token_kind[32];
+static char g_seen_client_id[64];
 static const char *g_hook_sub;
 
 static QueryResult *pat_query_result(const char *json_body, bool success) {
@@ -114,6 +131,39 @@ static QueryResult *pat_query(int query_ref, const char *database, json_t *param
     if (query_ref == ACCESS_TOKEN_Q_TOUCH) {
         return pat_query_result("[]", true);
     }
+    if (query_ref == 4652) {
+        json_t *strs = params ? json_object_get(params, "STRING") : NULL;
+        json_t *ints = params ? json_object_get(params, "INTEGER") : NULL;
+        const json_t *kind = json_object_get(strs, "TOKEN_KIND");
+        const json_t *client = json_object_get(strs, "CLIENT_ID");
+        const json_t *account = json_object_get(ints, "ACCOUNT_ID");
+
+        g_seen_token_kind[0] = '\0';
+        g_seen_client_id[0] = '\0';
+        if (json_is_string(kind) && json_string_value(kind)) {
+            snprintf(g_seen_token_kind, sizeof(g_seen_token_kind), "%s", json_string_value(kind));
+        }
+        if (json_is_string(client) && json_string_value(client)) {
+            snprintf(g_seen_client_id, sizeof(g_seen_client_id), "%s", json_string_value(client));
+        }
+        g_seen_account_id = json_is_integer(account) ? (int)json_integer_value(account) : 0;
+        if (g_policy_mode == 2) {
+            return pat_query_result(NULL, false);
+        }
+        if (g_policy_mode == 1) {
+            return pat_query_result("[{\"allowed\":1}]", true);
+        }
+        if (g_policy_mode == 3) {
+            return pat_query_result(
+                "[{\"allowed\":0,\"reason\":\"replace_required\",\"limit_count\":1,"
+                "\"active_json\":\"[{\\\"client_id\\\":\\\"c\\\"}]\"}]",
+                true);
+        }
+        return pat_query_result("[]", true);
+    }
+    if (query_ref == 4700) {
+        return pat_query_result("[{\"account_id\":42,\"authorized\":1}]", true);
+    }
     if (query_ref == SESSION_CLAIMS_QUERY_REF_DEFAULT) {
         if (g_pat_session_mode == 3) {
             return NULL;
@@ -148,6 +198,23 @@ static int pat_accept_hook(const char *secret, const char *client_ip,
     *sub = strdup(g_hook_sub ? g_hook_sub : "");
     *roles = strdup("1");
     *database = strdup("Acuranzo");
+    if (!*sub || !*roles || !*database) {
+        return -1;
+    }
+    return 1;
+}
+
+static int pat_accept_ex_hook(const char *secret, const char *client_ip,
+                              char **sub, char **roles, char **database,
+                              int *token_id_out) {
+    (void)secret;
+    (void)client_ip;
+    *sub = strdup("9101");
+    *roles = strdup("1");
+    *database = strdup("Acuranzo");
+    if (token_id_out) {
+        *token_id_out = 77;
+    }
     if (!*sub || !*roles || !*database) {
         return -1;
     }
@@ -299,10 +366,16 @@ void setUp(void) {
     mcp_auth_set_oidc_idp_hook(NULL);
     mcp_auth_set_oidc_rp_hook(NULL);
     mcp_auth_set_pat_accept_hook(NULL);
+    mcp_auth_set_pat_accept_ex_hook(NULL);
+    mcp_limit_reset();
     auth_service_database_test_clear_query_fn();
     g_pat_query_count = 0;
     g_pat_lookup_empty = 0;
     g_pat_session_mode = 0;
+    g_policy_mode = 0;
+    g_seen_account_id = 0;
+    g_seen_token_kind[0] = '\0';
+    g_seen_client_id[0] = '\0';
     g_hook_sub = NULL;
     oidc_rp_http_test_clear_responses();
     apply_defaults();
@@ -313,6 +386,8 @@ void tearDown(void) {
     mcp_auth_set_oidc_idp_hook(NULL);
     mcp_auth_set_oidc_rp_hook(NULL);
     mcp_auth_set_pat_accept_hook(NULL);
+    mcp_auth_set_pat_accept_ex_hook(NULL);
+    mcp_limit_reset();
     auth_service_database_test_clear_query_fn();
     cleanup_database_connection(&test_app.databases.connections[0]);
     test_app.databases.connection_count = 0;
@@ -552,6 +627,39 @@ void test_prm_metadata_empty_resource(void) {
     free(url);
 }
 
+void test_prm_metadata_uses_resource_path(void) {
+    char origin[128];
+    char path[128];
+    char *url;
+    char *www;
+
+    free(test_app.mcp.Resource);
+    test_app.mcp.Resource = strdup("https://www.500nodes.com/amanapada/mcp");
+    TEST_ASSERT_TRUE(mcp_resource_split(test_app.mcp.Resource, origin, sizeof(origin),
+                                        path, sizeof(path)));
+    TEST_ASSERT_EQUAL_STRING("https://www.500nodes.com", origin);
+    TEST_ASSERT_EQUAL_STRING("/amanapada/mcp", path);
+    url = mcp_prm_metadata_url(&test_app.mcp);
+    TEST_ASSERT_EQUAL_STRING(
+        "https://www.500nodes.com/.well-known/oauth-protected-resource/amanapada/mcp", url);
+    free(url);
+
+    test_app.mcp.MetadataUrl = strdup("https://cdn.example/prm");
+    url = mcp_prm_metadata_url(&test_app.mcp);
+    TEST_ASSERT_EQUAL_STRING("https://cdn.example/prm", url);
+    free(url);
+    free(test_app.mcp.MetadataUrl);
+    test_app.mcp.MetadataUrl = NULL;
+
+    test_app.mcp.ChallengeScopes[0] = strdup("amanapada:mcp");
+    test_app.mcp.ChallengeScopes[1] = strdup("offline_access");
+    test_app.mcp.ChallengeScopeCount = 2;
+    www = mcp_www_authenticate_value(&test_app.mcp);
+    TEST_ASSERT_NOT_NULL(www);
+    TEST_ASSERT_NOT_NULL(strstr(www, "scope=\"amanapada:mcp offline_access\""));
+    free(www);
+}
+
 void test_body_params_hydrogen(void) {
     const char *body = "{\"params\":{\"_hydrogen\":{}}}";
     TEST_ASSERT_TRUE(mcp_auth_body_has_hydrogen(body, strlen(body)));
@@ -570,9 +678,10 @@ void test_scopes_and_aud_helpers(void) {
     MCPConfig cfg;
 
     memset(&claims, 0, sizeof(claims));
-    TEST_ASSERT_TRUE(mcp_auth_aud_contains(NULL, "x"));
-    TEST_ASSERT_TRUE(mcp_auth_aud_contains(&claims, ""));
-    TEST_ASSERT_TRUE(mcp_auth_aud_contains(&claims, "http://r"));
+    TEST_ASSERT_TRUE(mcp_auth_aud_contains(NULL, "x", true));
+    TEST_ASSERT_TRUE(mcp_auth_aud_contains(&claims, "", true));
+    TEST_ASSERT_TRUE(mcp_auth_aud_contains(&claims, "http://r", false));
+    TEST_ASSERT_FALSE(mcp_auth_aud_contains(&claims, "http://r", true));
 
     memset(&cfg, 0, sizeof(cfg));
     TEST_ASSERT_TRUE(mcp_auth_scopes_satisfied(NULL, NULL));
@@ -933,6 +1042,212 @@ void test_pat_unknown_grant_is_not_claims(void) {
     mcp_auth_result_cleanup(&auth);
 }
 
+void test_aud_required_rejects_empty(void) {
+    McpAuthResult auth;
+
+    test_app.mcp.RequireAudience = true;
+    test_app.mcp.AcceptHydrogenJWT = false;
+    test_app.mcp.AcceptOidcIdP = true;
+    mcp_auth_set_oidc_idp_hook(hook_idp_scope_bad);
+    TEST_ASSERT_FALSE(mcp_validate_bearer("Bearer x", NULL, 0, &test_app.mcp, &test_app, &auth));
+    TEST_ASSERT_EQUAL(MCP_AUTH_REJECT_AUD, auth.reject_reason);
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_pat_ex_hook_policy_allow(void) {
+    McpAuthResult auth;
+
+    test_app.mcp.ConnectionPolicyQueryRef = 4652;
+    g_policy_mode = 1;
+    mcp_auth_set_pat_accept_ex_hook(pat_accept_ex_hook);
+    auth_service_database_test_set_query_fn(pat_query);
+    TEST_ASSERT_TRUE(accept_pat(&auth));
+    TEST_ASSERT_TRUE(auth.is_pat);
+    TEST_ASSERT_EQUAL_INT(77, auth.pat_token_id);
+    TEST_ASSERT_EQUAL_STRING("77", auth.client_id);
+    TEST_ASSERT_EQUAL_INT(9101, auth.user_id);
+    TEST_ASSERT_EQUAL_STRING("pat", g_seen_token_kind);
+    TEST_ASSERT_EQUAL_STRING("77", g_seen_client_id);
+    TEST_ASSERT_EQUAL_INT(9101, g_seen_account_id);
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_pat_policy_denied_has_no_www_authenticate(void) {
+    McpAuthResult auth;
+    char *body;
+
+    test_app.mcp.ConnectionPolicyQueryRef = 4652;
+    g_policy_mode = 0;
+    mcp_auth_set_pat_accept_ex_hook(pat_accept_ex_hook);
+    auth_service_database_test_set_query_fn(pat_query);
+    TEST_ASSERT_FALSE(accept_pat(&auth));
+    TEST_ASSERT_EQUAL(MCP_AUTH_REJECT_DENIED, auth.reject_reason);
+    TEST_ASSERT_EQUAL_STRING("policy_denied", auth.deny_reason);
+    body = mcp_auth_denied_body(&test_app.mcp, &auth);
+    TEST_ASSERT_NOT_NULL(body);
+    TEST_ASSERT_NOT_NULL(strstr(body, "\"error\":\"connection_denied\""));
+    TEST_ASSERT_NOT_NULL(strstr(body, "\"reason\":\"policy_denied\""));
+    TEST_ASSERT_EQUAL(MHD_YES, mcp_queue_auth_json((struct MHD_Connection *)&mock_conn,
+                                                   MHD_HTTP_FORBIDDEN, body, 0));
+    TEST_ASSERT_EQUAL(MHD_HTTP_FORBIDDEN, mock_mhd_get_last_status_code());
+    TEST_ASSERT_TRUE(mock_mhd_header_was_added("Content-Type", "application/json"));
+    TEST_ASSERT_FALSE(mock_mhd_header_name_added("WWW-Authenticate"));
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_pat_policy_replace_required_body(void) {
+    McpAuthResult auth;
+    char *body;
+
+    free(test_app.mcp.ConnectionReplaceUrl);
+    test_app.mcp.ConnectionReplaceUrl = strdup("https://www.500nodes.com/amanapada/?mcp_connections=1");
+    test_app.mcp.ConnectionPolicyQueryRef = 4652;
+    g_policy_mode = 3;
+    mcp_auth_set_pat_accept_ex_hook(pat_accept_ex_hook);
+    auth_service_database_test_set_query_fn(pat_query);
+    TEST_ASSERT_FALSE(accept_pat(&auth));
+    TEST_ASSERT_EQUAL_STRING("replace_required", auth.deny_reason);
+    TEST_ASSERT_EQUAL_INT(1, auth.deny_limit);
+    body = mcp_auth_denied_body(&test_app.mcp, &auth);
+    TEST_ASSERT_NOT_NULL(body);
+    TEST_ASSERT_NOT_NULL(strstr(body, "\"limit\":1"));
+    TEST_ASSERT_NOT_NULL(strstr(body, "\"active\":[{\"client_id\":\"c\"}]"));
+    TEST_ASSERT_NOT_NULL(strstr(body, "https://www.500nodes.com/amanapada/?mcp_connections=1"));
+    free(body);
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_pat_policy_backend_retry_after(void) {
+    McpAuthResult auth;
+    char *body;
+
+    test_app.mcp.ConnectionPolicyQueryRef = 4652;
+    g_policy_mode = 2;
+    mcp_auth_set_pat_accept_ex_hook(pat_accept_ex_hook);
+    auth_service_database_test_set_query_fn(pat_query);
+    TEST_ASSERT_FALSE(accept_pat(&auth));
+    TEST_ASSERT_EQUAL(MCP_AUTH_REJECT_BACKEND, auth.reject_reason);
+    body = strdup("{\"error\":\"auth_backend_unavailable\"}");
+    TEST_ASSERT_NOT_NULL(body);
+    TEST_ASSERT_EQUAL(MHD_YES, mcp_queue_auth_json((struct MHD_Connection *)&mock_conn,
+                                                   MHD_HTTP_SERVICE_UNAVAILABLE, body, 5));
+    TEST_ASSERT_EQUAL(MHD_HTTP_SERVICE_UNAVAILABLE, mock_mhd_get_last_status_code());
+    TEST_ASSERT_TRUE(mock_mhd_header_was_added("Retry-After", "5"));
+    TEST_ASSERT_FALSE(mock_mhd_header_name_added("WWW-Authenticate"));
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_idp_account_query_binds_user(void) {
+    McpAuthResult auth;
+
+    test_app.mcp.AcceptHydrogenJWT = false;
+    test_app.mcp.AcceptOidcIdP = true;
+    test_app.mcp.Database = strdup("Acuranzo");
+    test_app.mcp.OidcAccountQueryRef = 4700;
+    mcp_auth_set_oidc_idp_hook(hook_idp_ok);
+    auth_service_database_test_set_query_fn(pat_query);
+    TEST_ASSERT_TRUE(mcp_validate_bearer("Bearer x", NULL, 0, &test_app.mcp, &test_app, &auth));
+    TEST_ASSERT_EQUAL(MCP_AUTH_KIND_OIDC_IDP, auth.kind);
+    TEST_ASSERT_EQUAL_INT(42, auth.user_id);
+    TEST_ASSERT_EQUAL_STRING("Acuranzo", auth.database);
+    TEST_ASSERT_EQUAL_INT(0, pat_ref_count(SESSION_CLAIMS_QUERY_REF_DEFAULT));
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_pat_exempt_skips_claims(void) {
+    McpAuthResult auth;
+
+    test_app.mcp.ExemptPatFromClaims = true;
+    auth_service_database_test_set_query_fn(pat_query);
+    configure_pat_claims("session.tree_id", SESSION_CLAIMS_QUERY_REF_DEFAULT);
+    TEST_ASSERT_TRUE(accept_pat(&auth));
+    TEST_ASSERT_TRUE(auth.is_pat);
+    TEST_ASSERT_EQUAL_INT(0, auth.user_id);
+    TEST_ASSERT_NULL(auth.session);
+    TEST_ASSERT_EQUAL_INT(0, pat_ref_count(SESSION_CLAIMS_QUERY_REF_DEFAULT));
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_hydrogen_policy_off_by_default(void) {
+    McpAuthResult auth;
+
+    set_valid_jwt();
+    test_app.mcp.ConnectionPolicyQueryRef = 4652;
+    auth_service_database_test_set_query_fn(pat_query);
+    TEST_ASSERT_TRUE(mcp_validate_bearer("Bearer good", NULL, 0, &test_app.mcp, &test_app, &auth));
+    TEST_ASSERT_EQUAL_INT(0, pat_ref_count(4652));
+    mcp_auth_result_cleanup(&auth);
+
+    g_pat_query_count = 0;
+    g_policy_mode = 1;
+    test_app.mcp.ConnectionPolicyAppliesToHydrogenJWT = true;
+    TEST_ASSERT_TRUE(mcp_validate_bearer("Bearer good", NULL, 0, &test_app.mcp, &test_app, &auth));
+    TEST_ASSERT_EQUAL_STRING("hydrogen_jwt", g_seen_token_kind);
+    TEST_ASSERT_GREATER_THAN(0, pat_ref_count(4652));
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_limits_inert_concurrency_and_rate(void) {
+    McpAuthResult auth;
+    int retry = 0;
+    const char *reason = NULL;
+    int i;
+    char *body;
+
+    memset(&auth, 0, sizeof(auth));
+    auth.user_id = 9;
+    auth.is_pat = true;
+    TEST_ASSERT_TRUE(mcp_limit_reserve(&test_app.mcp, &auth, &retry, &reason));
+    TEST_ASSERT_FALSE(auth.limit_held);
+
+    auth.user_id = 0;
+    test_app.mcp.ConnectionMaxInFlight = 4;
+    TEST_ASSERT_TRUE(mcp_limit_reserve(&test_app.mcp, &auth, &retry, &reason));
+    TEST_ASSERT_FALSE(auth.limit_held);
+
+    auth.user_id = 9;
+    test_app.mcp.ConnectionRatePerMinute = 0;
+    for (i = 0; i < 4; i++) {
+        McpAuthResult slot;
+
+        memset(&slot, 0, sizeof(slot));
+        slot.user_id = 9;
+        slot.is_pat = true;
+        TEST_ASSERT_TRUE(mcp_limit_reserve(&test_app.mcp, &slot, &retry, &reason));
+        TEST_ASSERT_TRUE(slot.limit_held);
+    }
+    TEST_ASSERT_FALSE(mcp_limit_reserve(&test_app.mcp, &auth, &retry, &reason));
+    TEST_ASSERT_EQUAL_STRING("concurrency", reason);
+    TEST_ASSERT_EQUAL_INT(1, retry);
+    TEST_ASSERT_FALSE(auth.limit_held);
+    mcp_limit_reset();
+
+    test_app.mcp.ConnectionMaxInFlight = 0;
+    test_app.mcp.ConnectionRatePerMinute = 2;
+    test_app.mcp.ConnectionRateBurst = 2;
+    for (i = 0; i < 2; i++) {
+        McpAuthResult slot;
+
+        memset(&slot, 0, sizeof(slot));
+        slot.user_id = 9;
+        slot.is_pat = true;
+        TEST_ASSERT_TRUE(mcp_limit_reserve(&test_app.mcp, &slot, &retry, &reason));
+    }
+    TEST_ASSERT_FALSE(mcp_limit_reserve(&test_app.mcp, &auth, &retry, &reason));
+    TEST_ASSERT_EQUAL_STRING("rate", reason);
+    TEST_ASSERT_GREATER_THAN(0, retry);
+    body = mcp_limit_rate_body(reason, retry);
+    TEST_ASSERT_NOT_NULL(body);
+    TEST_ASSERT_NOT_NULL(strstr(body, "\"error\":\"rate_limited\""));
+    TEST_ASSERT_NOT_NULL(strstr(body, "\"reason\":\"rate\""));
+    TEST_ASSERT_EQUAL(MHD_YES, mcp_queue_auth_json((struct MHD_Connection *)&mock_conn,
+                                                   MHD_HTTP_TOO_MANY_REQUESTS, body, retry));
+    TEST_ASSERT_EQUAL(MHD_HTTP_TOO_MANY_REQUESTS, mock_mhd_get_last_status_code());
+    TEST_ASSERT_TRUE(mock_mhd_header_name_added("Retry-After"));
+    TEST_ASSERT_FALSE(mock_mhd_header_name_added("WWW-Authenticate"));
+    mcp_limit_reset();
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_validate_bearer_missing);
@@ -954,6 +1269,7 @@ int main(void) {
     RUN_TEST(test_prm_rp_issuers);
     RUN_TEST(test_auth_resource_explicit);
     RUN_TEST(test_prm_metadata_empty_resource);
+    RUN_TEST(test_prm_metadata_uses_resource_path);
     RUN_TEST(test_body_params_hydrogen);
     RUN_TEST(test_validate_null_cfg);
     RUN_TEST(test_scopes_and_aud_helpers);
@@ -982,5 +1298,14 @@ int main(void) {
     RUN_TEST(test_pat_refuses_non_positive_sub);
     RUN_TEST(test_pat_user_id_only_skips_session_query);
     RUN_TEST(test_pat_unknown_grant_is_not_claims);
+    RUN_TEST(test_aud_required_rejects_empty);
+    RUN_TEST(test_pat_ex_hook_policy_allow);
+    RUN_TEST(test_pat_policy_denied_has_no_www_authenticate);
+    RUN_TEST(test_pat_policy_replace_required_body);
+    RUN_TEST(test_pat_policy_backend_retry_after);
+    RUN_TEST(test_idp_account_query_binds_user);
+    RUN_TEST(test_pat_exempt_skips_claims);
+    RUN_TEST(test_hydrogen_policy_off_by_default);
+    RUN_TEST(test_limits_inert_concurrency_and_rate);
     return UNITY_END();
 }

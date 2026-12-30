@@ -251,6 +251,7 @@ void initialize_config_defaults_api(AppConfig* config) {
         config->api.enabled = true;
         config->api.prefix = strdup("/api");
         config->api.jwt_secret = strdup("${env.JWT_SECRET}");
+        config->api.require_strong_jwt_secret = false;
 
         // NEW: CORS defaults for API
         config->api.cors_origin = strdup("*");  // Allow all origins as default
@@ -573,6 +574,8 @@ void initialize_config_defaults_oidc_rp(AppConfig* config) {
         config->oidc_rp.enabled = false;
         config->oidc_rp.provider_count = 0;
         config->oidc_rp.database = NULL;
+        config->oidc_rp.store_backend = strdup("memory");
+        config->oidc_rp.store_encryption_key_set = false;
 
         log_this(SR_CONFIG, "――― Applied config defaults for OIDC_RP", LOG_LEVEL_DEBUG, 0);
     }

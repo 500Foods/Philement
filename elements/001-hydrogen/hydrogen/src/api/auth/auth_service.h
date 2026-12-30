@@ -46,6 +46,8 @@ typedef struct {
     bool authorized;           // Account authorized flag
     char* roles;               // JSON string of user roles
     int pat_id;                // Personal access token id, or 0 for a login session
+    bool oidc_linked_now;      // OIDC linker created the (iss, sub) row on this sign-in
+    bool oidc_provisioned_now; // OIDC linker created the accounts row on this sign-in
 } account_info_t;
 
 /*

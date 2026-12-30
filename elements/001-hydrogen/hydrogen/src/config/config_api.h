@@ -29,6 +29,7 @@ typedef struct APIConfig {
     char* cors_origin;    // NEW: CORS origin for API endpoints
     HeaderRule* headers;  // Custom response header rules (URL-matched)
     size_t headers_count;
+    bool require_strong_jwt_secret;
 } APIConfig;
 
 /*
@@ -65,5 +66,9 @@ void cleanup_api_config(APIConfig* config);
  * @param config Pointer to APIConfig structure to dump
  */
 void dump_api_config(const APIConfig* config);
+
+/* True when the secret is present, is not a ${env...} placeholder,
+ * is not the literal "default", and is at least 32 bytes. */
+bool api_jwt_secret_is_strong(const char* secret);
 
 #endif /* HYDROGEN_CONFIG_API_H */

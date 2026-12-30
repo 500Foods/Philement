@@ -200,6 +200,8 @@ OidcRpLinkResult oidc_rp_link_provision_only(const OIDCRPProviderConfig *provide
 
     account_info_t *account = oidc_rp_link_build_account_info(new_account_id, claims);
     if (!account) return OIDC_RP_LINK_DB_ERROR;
+    account->oidc_provisioned_now = true;
+    account->oidc_linked_now = new_identity_id >= 0;
     *out_account = account;
     return OIDC_RP_LINK_OK;
 }

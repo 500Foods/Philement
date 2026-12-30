@@ -29,6 +29,7 @@
 #include <src/logging/logging.h>
 
 #include "oidc_rp_handoff_store.h"
+#include "oidc_rp_store_db.h"
 
 #include <pthread.h>
 #include <stdlib.h>
@@ -377,16 +378,21 @@ bool oidc_rp_handoff_store_put(const char *handoff,
                                const char *client_ip,
                                time_t      expires_at,
                                int         ttl_seconds) {
-    if (!g_handoff_store) {
-        log_this(SR_AUTH,
-                 "OIDC RP handoff-store: put called before init",
-                 LOG_LEVEL_ERROR, 0);
-        return false;
-    }
     if (!handoff || !*handoff || !jwt) {
         log_this(SR_AUTH,
                  "OIDC RP handoff-store: put rejected — missing required field",
                  LOG_LEVEL_ALERT, 0);
+        return false;
+    }
+    if (oidc_rp_store_is_database()) {
+        return oidc_rp_store_db_put_handoff(handoff, jwt, account_id, username,
+                                            roles, client_ip, expires_at,
+                                            ttl_seconds);
+    }
+    if (!g_handoff_store) {
+        log_this(SR_AUTH,
+                 "OIDC RP handoff-store: put called before init",
+                 LOG_LEVEL_ERROR, 0);
         return false;
     }
 
@@ -434,7 +440,17 @@ bool oidc_rp_handoff_store_put(const char *handoff,
 }
 
 OidcRpHandoffRecord *oidc_rp_handoff_store_take(const char *handoff) {
-    if (!g_handoff_store || !handoff || !*handoff) return NULL;
+    if (!handoff || !*handoff) {
+        oidc_rp_store_note(OIDC_RP_STORE_KIND_HANDOFF, OIDC_RP_STORE_MISS);
+        return NULL;
+    }
+    if (oidc_rp_store_is_database()) {
+        return oidc_rp_store_db_take_handoff(handoff);
+    }
+    if (!g_handoff_store) {
+        oidc_rp_store_note(OIDC_RP_STORE_KIND_HANDOFF, OIDC_RP_STORE_MISS);
+        return NULL;
+    }
 
     pthread_mutex_lock(&g_handoff_store->lock);
     size_t b = handoff_bucket_for(handoff);
@@ -452,6 +468,7 @@ OidcRpHandoffRecord *oidc_rp_handoff_store_take(const char *handoff) {
             // semantics (single error envelope for all failures).
             if (handoff_entry_expired(cur, time(NULL))) {
                 handoff_free_entry(cur);
+                oidc_rp_store_note(OIDC_RP_STORE_KIND_HANDOFF, OIDC_RP_STORE_MISS);
                 return NULL;
             }
 
@@ -459,6 +476,7 @@ OidcRpHandoffRecord *oidc_rp_handoff_store_take(const char *handoff) {
             OidcRpHandoffRecord *out = calloc(1, sizeof(*out));
             if (!out) {
                 handoff_free_entry(cur);
+                oidc_rp_store_note(OIDC_RP_STORE_KIND_HANDOFF, OIDC_RP_STORE_UNAVAILABLE);
                 return NULL;
             }
             *out = cur->record;
@@ -466,12 +484,14 @@ OidcRpHandoffRecord *oidc_rp_handoff_store_take(const char *handoff) {
             // prevent double-free when we release the entry shell.
             memset(&cur->record, 0, sizeof(cur->record));
             free(cur);
+            oidc_rp_store_note(OIDC_RP_STORE_KIND_HANDOFF, OIDC_RP_STORE_OK);
             return out;
         }
         prev = cur;
         cur  = cur->next;
     }
     pthread_mutex_unlock(&g_handoff_store->lock);
+    oidc_rp_store_note(OIDC_RP_STORE_KIND_HANDOFF, OIDC_RP_STORE_MISS);
     return NULL;
 }
 

@@ -201,6 +201,10 @@ OidcRpLinkResult oidc_rp_link_match_email_then_provision(
                 return OIDC_RP_LINK_DB_ERROR;
             }
 
+            /* Capture before a UNIQUE-race refetch. A refetch means another
+             * pod created the link, so this sign-in did not. */
+            bool created_link = new_identity_id >= 0;
+
             /* Handle UNIQUE race: re-fetch if #081 returned no identity_id. */
             if (new_identity_id < 0) {
                 int refetch_identity_id = -1;
@@ -236,6 +240,7 @@ OidcRpLinkResult oidc_rp_link_match_email_then_provision(
             account_info_t *account =
                 oidc_rp_link_build_account_info(email_account_id, claims);
             if (!account) return OIDC_RP_LINK_DB_ERROR;
+            account->oidc_linked_now = created_link;
             *out_account = account;
             return OIDC_RP_LINK_OK;
         }
@@ -330,6 +335,8 @@ OidcRpLinkResult oidc_rp_link_match_email_then_provision(
 
     account_info_t *account = oidc_rp_link_build_account_info(new_account_id, claims);
     if (!account) return OIDC_RP_LINK_DB_ERROR;
+    account->oidc_provisioned_now = true;
+    account->oidc_linked_now = prov_identity_id >= 0;
     *out_account = account;
     return OIDC_RP_LINK_OK;
 }

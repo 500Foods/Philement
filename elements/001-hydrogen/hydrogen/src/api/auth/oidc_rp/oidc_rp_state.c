@@ -20,6 +20,7 @@
 #include <src/logging/logging.h>
 
 #include "oidc_rp_state.h"
+#include "oidc_rp_store_db.h"
 
 #include <pthread.h>
 #include <stdlib.h>
@@ -359,16 +360,21 @@ bool oidc_rp_state_put(const char *state,
                        const char *client_ip,
                        const char *provider_name,
                        int ttl_seconds) {
-    if (!g_store) {
-        log_this(SR_AUTH,
-                 "OIDC RP state-store: put called before init",
-                 LOG_LEVEL_ERROR, 0);
-        return false;
-    }
     if (!state || !*state || !nonce || !code_verifier) {
         log_this(SR_AUTH,
                  "OIDC RP state-store: put rejected — missing required field",
                  LOG_LEVEL_ALERT, 0);
+        return false;
+    }
+    if (oidc_rp_store_is_database()) {
+        return oidc_rp_store_db_put_state(state, nonce, code_verifier, database,
+                                          return_to, client_ip, provider_name,
+                                          ttl_seconds);
+    }
+    if (!g_store) {
+        log_this(SR_AUTH,
+                 "OIDC RP state-store: put called before init",
+                 LOG_LEVEL_ERROR, 0);
         return false;
     }
 
@@ -418,7 +424,17 @@ bool oidc_rp_state_put(const char *state,
 }
 
 OidcRpStateRecord *oidc_rp_state_take(const char *state) {
-    if (!g_store || !state || !*state) return NULL;
+    if (!state || !*state) {
+        oidc_rp_store_note(OIDC_RP_STORE_KIND_STATE, OIDC_RP_STORE_MISS);
+        return NULL;
+    }
+    if (oidc_rp_store_is_database()) {
+        return oidc_rp_store_db_take_state(state);
+    }
+    if (!g_store) {
+        oidc_rp_store_note(OIDC_RP_STORE_KIND_STATE, OIDC_RP_STORE_MISS);
+        return NULL;
+    }
 
     pthread_mutex_lock(&g_store->lock);
     size_t b = bucket_for(state);
@@ -434,6 +450,7 @@ OidcRpStateRecord *oidc_rp_state_take(const char *state) {
             // apart, which matches the plan's "state_invalid" semantics.
             if (state_entry_expired(cur, time(NULL))) {
                 free_entry(cur);
+                oidc_rp_store_note(OIDC_RP_STORE_KIND_STATE, OIDC_RP_STORE_MISS);
                 return NULL;
             }
 
@@ -441,6 +458,7 @@ OidcRpStateRecord *oidc_rp_state_take(const char *state) {
             OidcRpStateRecord *out = calloc(1, sizeof(*out));
             if (!out) {
                 free_entry(cur);
+                oidc_rp_store_note(OIDC_RP_STORE_KIND_STATE, OIDC_RP_STORE_UNAVAILABLE);
                 return NULL;
             }
             *out = cur->record;
@@ -448,12 +466,14 @@ OidcRpStateRecord *oidc_rp_state_take(const char *state) {
             // prevent double-free when we release the entry shell.
             memset(&cur->record, 0, sizeof(cur->record));
             free(cur);
+            oidc_rp_store_note(OIDC_RP_STORE_KIND_STATE, OIDC_RP_STORE_OK);
             return out;
         }
         prev = cur;
         cur  = cur->next;
     }
     pthread_mutex_unlock(&g_store->lock);
+    oidc_rp_store_note(OIDC_RP_STORE_KIND_STATE, OIDC_RP_STORE_MISS);
     return NULL;
 }
 

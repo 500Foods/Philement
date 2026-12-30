@@ -361,6 +361,8 @@ void test_build_account_info_roles_empty_and_enabled(void) {
     TEST_ASSERT_TRUE(account->authorized);
     TEST_ASSERT_NOT_NULL(account->roles);
     TEST_ASSERT_EQUAL_STRING("", account->roles);
+    TEST_ASSERT_FALSE(account->oidc_linked_now);
+    TEST_ASSERT_FALSE(account->oidc_provisioned_now);
     free_account_info(account);
 }
 

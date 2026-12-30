@@ -229,7 +229,8 @@ static char* make_standard_payload(const char* iss,
         "\"preferred_username\":\"alice\",\"name\":\"Alice Example\","
         "\"currency\":\"CAD\",\"preferred_language\":\"en\","
         "\"referral_source\":\"search\",\"learner_type\":\"student\","
-        "\"country\":\"CA\",\"age_band\":\"25_34\"}",
+        "\"country\":\"CA\",\"age_band\":\"25_34\","
+        "\"given_name\":\"Ada\",\"family_name\":\"Lovelace\"}",
         iss, aud_json_value, iat, exp, nonce);
     TEST_ASSERT_TRUE(rc > 0);
     return buf;
@@ -382,6 +383,8 @@ void test_validate_happy_path(void) {
     TEST_ASSERT_TRUE(claims->email_verified);
     TEST_ASSERT_EQUAL_STRING("alice", claims->preferred_username);
     TEST_ASSERT_EQUAL_STRING("Alice Example", claims->name);
+    TEST_ASSERT_EQUAL_STRING("Ada", claims->given_name);
+    TEST_ASSERT_EQUAL_STRING("Lovelace", claims->family_name);
     TEST_ASSERT_EQUAL_STRING("CAD", claims->currency);
     TEST_ASSERT_EQUAL_STRING("en", claims->preferred_language);
     TEST_ASSERT_EQUAL_STRING("search", claims->referral_source);

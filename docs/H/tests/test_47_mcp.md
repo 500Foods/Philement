@@ -16,7 +16,8 @@ Validates across all seven database engines (parallel):
 - Unauthenticated `GET <Path>/healthz` and RFC 9728 PRM well-known → **200**
 - Missing Bearer on `Path` → **401** with `WWW-Authenticate` `resource_metadata`
 - Present mismatched `Origin` → **403**
-- `GET Path` → **405** (no SSE in v1)
+- Unauthenticated `GET Path` → **401** with `WWW-Authenticate` `resource_metadata`
+- Authenticated `GET Path` → **405** (no SSE in v1)
 - `initialize` → `serverInfo` + `instructions` + `Mcp-Session-Id`
 - `notifications/initialized` → **202**
 - `tools/list` includes `Mcp.Echo` / `Mcp.EchoStrict` with `inputSchema`
@@ -99,7 +100,7 @@ contain MCP seeds (`Mcp.Server` / Echo / EchoStrict / Sleep /
 ## Test Flow (per engine)
 
 1. Start Hydrogen; wait for `READY FOR REQUESTS`
-2. Probe healthz / PRM / 401 / Origin / GET 405
+2. Probe healthz / PRM / 401 / Origin / unauthenticated GET 401
 3. `POST /api/auth/login` as demo user on database `Acuranzo`
 4. MCP initialize, tools/list, tools/call, resources/*, prompts/*, session,
    timeout, DELETE

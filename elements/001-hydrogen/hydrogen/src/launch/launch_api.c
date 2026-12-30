@@ -95,6 +95,33 @@ LaunchReadiness check_api_launch_readiness(void) {
         } else {
             add_launch_message(&messages, &count, &capacity, strdup("  Go:      JWT secret configured"));
         }
+
+        if (app_config->api.require_strong_jwt_secret && app_config->api.enabled) {
+            if (!api_jwt_secret_is_strong(app_config->api.jwt_secret)) {
+                add_launch_message(&messages, &count, &capacity,
+                    strdup("  No-Go:   API.JWTSecret is shorter than 32 bytes"));
+                ready = false;
+            }
+        }
+
+        if (!oidc_rp_store_launch_ready(&app_config->oidc_rp)) {
+            add_launch_message(&messages, &count, &capacity,
+                strdup("  No-Go:   OIDC_RP database store needs Database and StoreEncryptionKey"));
+            ready = false;
+        } else if (app_config->oidc_rp.store_backend &&
+                   strcmp(app_config->oidc_rp.store_backend, "database") == 0) {
+            add_launch_message(&messages, &count, &capacity,
+                strdup("  Go:      OIDC_RP database store is configured"));
+            if (!app_config->api.require_strong_jwt_secret &&
+                !api_jwt_secret_is_strong(app_config->api.jwt_secret)) {
+                log_this(SR_API,
+                         "API.JWTSecret is weak while OIDC_RP.StoreBackend is database",
+                         LOG_LEVEL_ALERT, 0);
+            }
+        } else {
+            add_launch_message(&messages, &count, &capacity,
+                strdup("  Go:      OIDC_RP store backend is memory"));
+        }
     }
 
     // Final decision

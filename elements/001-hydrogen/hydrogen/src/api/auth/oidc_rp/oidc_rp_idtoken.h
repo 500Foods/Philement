@@ -124,6 +124,8 @@ typedef struct OidcRpIdTokenClaims {
     long  exp;                                       // Unix seconds
     long  iat;                                       // Unix seconds
     long  nbf;                                       // 0 if not present
+    char* given_name;                                // Optional PII
+    char* family_name;                               // Optional PII
 } OidcRpIdTokenClaims;
 
 /**

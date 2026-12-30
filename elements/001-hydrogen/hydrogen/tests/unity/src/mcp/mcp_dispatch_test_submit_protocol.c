@@ -2,9 +2,11 @@
 #include <src/hydrogen.h>
 #include <unity.h>
 #include <src/mcp/mcp_dispatch.h>
+#include <src/mcp/mcp_limits.h>
 #include <src/mcp/mcp_rpc.h>
 #include <src/mcp/mcp_stats.h>
 #include <src/config/config_mcp.h>
+#include <unity/mocks/mock_logging.h>
 #include <src/scripting/scoreboard.h>
 #include <src/scripting/scripting.h>
 #include <src/scripting/worker_pool.h>
@@ -24,6 +26,8 @@ static char last_params[4096];
 void test_mcp_dispatch_build_params_injects_hydrogen(void);
 void test_mcp_dispatch_build_params_result_caps(void);
 void test_mcp_dispatch_overload_does_not_enqueue(void);
+void test_mcp_dispatch_overload_429_releases_limit(void);
+void test_mcp_dispatch_overload_log_once_per_ten_seconds(void);
 void test_mcp_dispatch_timeout_32603(void);
 void test_mcp_dispatch_lua_error_32603(void);
 void test_mcp_dispatch_shutdown_32603(void);
@@ -251,12 +255,87 @@ void test_mcp_dispatch_overload_does_not_enqueue(void) {
     mcp_stats_add_rpc_in_flight(2);
     TEST_ASSERT_EQUAL(MHD_YES, mcp_dispatch_submit_protocol(
         (struct MHD_Connection *)&mock_conn, &test_cfg.mcp, &auth, &env, "s1"));
+    TEST_ASSERT_EQUAL(200, test_cfg.mcp.OverloadStatus);
     TEST_ASSERT_EQUAL(MHD_HTTP_OK, mock_mhd_get_last_status_code());
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32000,\"message\":\"Overloaded\"}}",
+        mock_mhd_get_last_body());
+    TEST_ASSERT_FALSE(mock_mhd_header_name_added("WWW-Authenticate"));
     TEST_ASSERT_EQUAL(0, submit_calls);
     TEST_ASSERT_EQUAL(0, mock_mhd_get_suspend_count());
     mcp_collect_metrics(&snap);
     TEST_ASSERT_EQUAL_UINT64(2, snap.rpc_in_flight);
     TEST_ASSERT_EQUAL_UINT64(1, snap.rpc_failed);
+}
+
+void test_mcp_dispatch_overload_429_releases_limit(void) {
+    McpAuthResult second;
+    McpMetrics snap;
+    int retry = 0;
+    const char *reason = NULL;
+
+    test_cfg.mcp.OverloadStatus = 429;
+    test_cfg.mcp.CorsEnabled = true;
+    test_cfg.mcp.CorsAllowedOrigins[0] = strdup("*");
+    test_cfg.mcp.CorsAllowedOriginCount = 1;
+    test_cfg.mcp.ConnectionMaxInFlight = 1;
+    test_cfg.mcp.ConnectionPolicyAppliesToHydrogenJWT = true;
+    auth.user_id = 42;
+    free(auth.client_id);
+    auth.client_id = strdup("client-a");
+    mcp_limit_reset();
+    TEST_ASSERT_TRUE(mcp_limit_reserve(&test_cfg.mcp, &auth, NULL, NULL));
+    TEST_ASSERT_TRUE(auth.limit_held);
+
+    parse_ok("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
+    mcp_stats_add_rpc_in_flight(2);
+    TEST_ASSERT_EQUAL(MHD_YES, mcp_dispatch_submit_protocol(
+        (struct MHD_Connection *)&mock_conn, &test_cfg.mcp, &auth, &env, "s1"));
+    TEST_ASSERT_EQUAL(MHD_HTTP_TOO_MANY_REQUESTS, mock_mhd_get_last_status_code());
+    TEST_ASSERT_TRUE(mock_mhd_header_was_added("Retry-After", "1"));
+    TEST_ASSERT_FALSE(mock_mhd_header_name_added("WWW-Authenticate"));
+    TEST_ASSERT_FALSE(mock_mhd_header_name_added("Mcp-Session-Id"));
+    TEST_ASSERT_TRUE(mock_mhd_header_was_added("Access-Control-Allow-Origin", "*"));
+    TEST_ASSERT_TRUE(mock_mhd_header_was_added(
+        "Access-Control-Expose-Headers", "www-authenticate, mcp-session-id, retry-after"));
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"error\":\"rate_limited\",\"reason\":\"overloaded\",\"retry_after\":1}",
+        mock_mhd_get_last_body());
+    TEST_ASSERT_EQUAL(0, submit_calls);
+    TEST_ASSERT_TRUE(auth.limit_held);
+
+    memset(&second, 0, sizeof(second));
+    second.user_id = 42;
+    second.kind = MCP_AUTH_KIND_HYDROGEN_JWT;
+    second.client_id = strdup("client-a");
+    TEST_ASSERT_FALSE(mcp_limit_reserve(&test_cfg.mcp, &second, &retry, &reason));
+    TEST_ASSERT_EQUAL_STRING("concurrency", reason);
+    TEST_ASSERT_EQUAL(1, retry);
+
+    mcp_auth_result_cleanup(&auth);
+    TEST_ASSERT_FALSE(auth.limit_held);
+    TEST_ASSERT_TRUE(mcp_limit_reserve(&test_cfg.mcp, &second, NULL, NULL));
+    TEST_ASSERT_TRUE(second.limit_held);
+    mcp_auth_result_cleanup(&second);
+    mcp_limit_reset();
+
+    mcp_collect_metrics(&snap);
+    TEST_ASSERT_EQUAL_UINT64(2, snap.rpc_in_flight);
+    TEST_ASSERT_EQUAL_UINT64(1, snap.rpc_failed);
+}
+
+void test_mcp_dispatch_overload_log_once_per_ten_seconds(void) {
+    int calls;
+
+    mock_logging_reset_all();
+    mcp_dispatch_note_overload(3, 2, (time_t)5000);
+    TEST_ASSERT_TRUE(mock_logging_message_contains("MCP overloaded: in_flight=3 cap=2"));
+    calls = mock_logging_get_call_count();
+    mcp_dispatch_note_overload(4, 2, (time_t)5009);
+    TEST_ASSERT_EQUAL(calls, mock_logging_get_call_count());
+    mcp_dispatch_note_overload(5, 2, (time_t)5010);
+    TEST_ASSERT_EQUAL(calls + 1, mock_logging_get_call_count());
+    TEST_ASSERT_TRUE(mock_logging_message_contains("MCP overloaded: in_flight=5 cap=2"));
 }
 
 void test_mcp_dispatch_timeout_32603(void) {
@@ -414,8 +493,20 @@ void test_mcp_dispatch_build_params_oidc(void) {
     scopes = json_object_get(h, "scopes");
     TEST_ASSERT_TRUE(json_is_array(scopes));
     TEST_ASSERT_EQUAL_STRING("mcp.read", json_string_value(json_array_get(scopes, 0)));
+    TEST_ASSERT_NULL(json_object_get(h, "user_id"));
     json_decref(root);
     free(params);
+
+    auth.user_id = 4242;
+    params = mcp_dispatch_build_params(&env, &auth, "sess-oidc");
+    TEST_ASSERT_NOT_NULL(params);
+    root = json_loads(params, 0, &err);
+    TEST_ASSERT_NOT_NULL(root);
+    h = json_object_get(root, "_hydrogen");
+    TEST_ASSERT_EQUAL_INT(4242, (int)json_integer_value(json_object_get(h, "user_id")));
+    json_decref(root);
+    free(params);
+    auth.user_id = 0;
     free(scope0);
     auth.scopes = NULL;
     auth.scope_count = 0;
@@ -486,6 +577,8 @@ int main(void) {
     RUN_TEST(test_mcp_dispatch_build_params_injects_hydrogen);
     RUN_TEST(test_mcp_dispatch_build_params_result_caps);
     RUN_TEST(test_mcp_dispatch_overload_does_not_enqueue);
+    RUN_TEST(test_mcp_dispatch_overload_429_releases_limit);
+    RUN_TEST(test_mcp_dispatch_overload_log_once_per_ten_seconds);
     RUN_TEST(test_mcp_dispatch_timeout_32603);
     RUN_TEST(test_mcp_dispatch_lua_error_32603);
     RUN_TEST(test_mcp_dispatch_shutdown_32603);

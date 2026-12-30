@@ -10,6 +10,8 @@
 # run_disabled()
 
 # CHANGELOG
+# 1.6.0 - 2026-12-30 - Unauthenticated GET on MCP.Path expects 401 with
+#                     resource_metadata (R4.5 / R6). Authenticated GET stays 405.
 # 1.5.0 - 2026-11-09 - Soft-skip SQLite full-fixture check when sqlite not in HYDROGEN_ENGINES
 # 1.4.0 - 2026-11-09 - Engines filtered by HYDROGEN_ENGINES (tests/lib/engine_utils.sh)
 # 1.3.1 - 2026-10-01 - sqlite3 skips ~/.sqliterc; MySQL login retries HTTP 503
@@ -40,7 +42,7 @@ TEST_NAME="MCP Server"
 TEST_ABBR="MCP"
 TEST_NUMBER="47"
 TEST_COUNTER=0
-TEST_VERSION="1.5.0"
+TEST_VERSION="1.6.0"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "$(dirname "${BASH_SOURCE[0]}")/lib/framework.sh"
@@ -198,11 +200,13 @@ run_engine() {
     fi
 
     http_st=$(mcp_http "GET" "${mcp_url}" "" "${body}" "${hdr}" "" "" "" 10)
-    if [[ "${http_st}" == "405" ]]; then
-        record_case "${result_file}" "get_path_405" 1
+    www=$(header_value "${hdr}" "WWW-Authenticate")
+    if [[ "${http_st}" == "401" && "${www}" == *resource_metadata=* ]]; then
+        record_case "${result_file}" "get_path_401" 1
     else
-        record_case "${result_file}" "get_path_405" 0
+        record_case "${result_file}" "get_path_401" 0
         echo "GET_PATH_HTTP=${http_st}" >> "${result_file}"
+        echo "GET_PATH_WWW=${www}" >> "${result_file}"
     fi
 
     # shellcheck disable=SC2312 # curl exit ignored; HTTP code is the signal
@@ -287,6 +291,14 @@ run_engine() {
     fi
     echo "LOGIN_OK=1" >> "${result_file}"
     record_case "${result_file}" "login" 1
+
+    http_st=$(mcp_http "GET" "${mcp_url}" "" "${body}" "${hdr}" "${jwt}" "" "" 10)
+    if [[ "${http_st}" == "405" ]]; then
+        record_case "${result_file}" "get_path_405" 1
+    else
+        record_case "${result_file}" "get_path_405" 0
+        echo "GET_AUTH_HTTP=${http_st}" >> "${result_file}"
+    fi
 
     http_st=$(api_request "GET" "${base_url}/api/mcp/status" "" "${body}" "${jwt}" 15)
     if [[ "${http_st}" == "200" ]] && jq -e '.enabled == true' "${body}" >/dev/null 2>&1; then

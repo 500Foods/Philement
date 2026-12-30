@@ -11,6 +11,10 @@
 // Global includes
 #include <src/hydrogen.h>
 
+#include <string.h>
+
+#include <src/utils/utils_crypto.h>
+
 // Local includes
 #include "config_oidc_rp.h"
 
@@ -176,6 +180,12 @@ static size_t take_string_array(json_t* obj, const char* key,
     p->role_mapping.source = OIDC_RP_ROLE_SRC_DATABASE;
     p->role_mapping.idp_role_claim = strdup("realm_access.roles");
     p->role_mapping.idp_role_prefix = strdup("");
+
+    p->post_login_query_ref = 0;
+    p->post_login_script = strdup("");
+    p->post_login_require_email_verified = true;
+    p->post_login_on_failure = strdup("deny");
+    p->post_login_timeout_seconds = 10;
 }
 
 // Free everything inside a single provider. Does not touch the slot itself.
@@ -207,6 +217,9 @@ static size_t take_string_array(json_t* obj, const char* key,
         free(p->account_linking.allowed_email_domains[i]);
     }
     p->account_linking.allowed_email_domain_count = 0;
+
+    free(p->post_login_script);
+    free(p->post_login_on_failure);
 
     memset(p, 0, sizeof(*p));
 }
@@ -346,6 +359,23 @@ static size_t take_string_array(json_t* obj, const char* key,
             p->role_mapping.idp_role_prefix = resolved ? resolved : strdup(raw ? raw : "");
         }
     }
+
+    json_t* hook = json_object_get(obj, "PostLoginHook");
+    if (hook && json_is_object(hook)) {
+        p->post_login_query_ref = config_oidc_rp_take_int_or_default(hook, "QueryRef", 0);
+        if ((v = config_oidc_rp_take_string_or_null(hook, "Script"))) {
+            free(p->post_login_script);
+            p->post_login_script = v;
+        }
+        p->post_login_require_email_verified = config_oidc_rp_take_bool_or_default(
+            hook, "RequireEmailVerified", p->post_login_require_email_verified);
+        if ((v = config_oidc_rp_take_string_or_null(hook, "OnFailure"))) {
+            free(p->post_login_on_failure);
+            p->post_login_on_failure = v;
+        }
+        p->post_login_timeout_seconds = config_oidc_rp_take_int_or_default(
+            hook, "TimeoutSeconds", p->post_login_timeout_seconds);
+    }
 }
 
 bool load_oidc_rp_config(json_t* root, AppConfig* config) {
@@ -361,9 +391,13 @@ bool load_oidc_rp_config(json_t* root, AppConfig* config) {
     // here so load_oidc_rp_config remains correct even if invoked
     // independently.)
     if (rp->provider_count == 0 && !rp->database) {
+        free(rp->store_backend);
+        explicit_bzero(rp->store_encryption_key, sizeof(rp->store_encryption_key));
         memset(rp, 0, sizeof(*rp));
         rp->enabled = false;
         rp->database = NULL;
+        rp->store_backend = strdup("memory");
+        rp->store_encryption_key_set = false;
     }
 
     // Missing root or missing OIDC_RP section is not an error — just keep
@@ -386,6 +420,36 @@ bool load_oidc_rp_config(json_t* root, AppConfig* config) {
     if (db) {
         free(rp->database);
         rp->database = db;
+    }
+
+    {
+        char* backend = config_oidc_rp_take_string_or_null(section, "StoreBackend");
+        char* key_text = NULL;
+        if (backend) {
+            if (strcmp(backend, "memory") != 0 && strcmp(backend, "database") != 0) {
+                log_this(SR_AUTH, "OIDC_RP.StoreBackend must be memory or database",
+                         LOG_LEVEL_ERROR, 0);
+                free(backend);
+                return false;
+            }
+            free(rp->store_backend);
+            rp->store_backend = backend;
+        }
+        key_text = config_oidc_rp_take_string_or_null(section, "StoreEncryptionKey");
+        if (key_text && key_text[0] != '\0') {
+            if (!oidc_rp_decode_store_key(key_text, rp->store_encryption_key)) {
+                log_this(SR_AUTH, "OIDC_RP.StoreEncryptionKey is not 32 bytes",
+                         LOG_LEVEL_ERROR, 0);
+                explicit_bzero(key_text, strlen(key_text));
+                free(key_text);
+                return false;
+            }
+            rp->store_encryption_key_set = true;
+        }
+        if (key_text) {
+            explicit_bzero(key_text, strlen(key_text));
+            free(key_text);
+        }
     }
 
     json_t* providers = json_object_get(section, "Providers");
@@ -414,6 +478,45 @@ bool load_oidc_rp_config(json_t* root, AppConfig* config) {
         }
     }
 
+    for (size_t i = 0; i < rp->provider_count; i++) {
+        if (!oidc_rp_provider_post_login_ok(&rp->providers[i])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool oidc_rp_provider_post_login_ok(const OIDCRPProviderConfig* p) {
+    bool script_set;
+
+    if (!p) {
+        return false;
+    }
+    script_set = p->post_login_script && p->post_login_script[0] != '\0';
+    if (p->post_login_query_ref < 0) {
+        log_this(SR_AUTH, "OIDC_RP PostLoginHook.QueryRef must be >= 0",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
+    if (p->post_login_timeout_seconds < 1 || p->post_login_timeout_seconds > 30) {
+        log_this(SR_AUTH, "OIDC_RP PostLoginHook.TimeoutSeconds must be 1..30",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
+    if (!p->post_login_on_failure ||
+        (strcmp(p->post_login_on_failure, "deny") != 0 &&
+         strcmp(p->post_login_on_failure, "continue") != 0)) {
+        log_this(SR_AUTH, "OIDC_RP PostLoginHook.OnFailure must be deny or continue",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
+    if (p->post_login_query_ref > 0 && script_set) {
+        log_this(SR_AUTH,
+                 "OIDC_RP PostLoginHook QueryRef and Script are mutually exclusive",
+                 LOG_LEVEL_ERROR, 0);
+        return false;
+    }
     return true;
 }
 
@@ -427,6 +530,10 @@ void cleanup_oidc_rp_config(OIDCRelyingPartyConfig* config) {
 
     free(config->database);
     config->database = NULL;
+    free(config->store_backend);
+    config->store_backend = NULL;
+    explicit_bzero(config->store_encryption_key, sizeof(config->store_encryption_key));
+    config->store_encryption_key_set = false;
 
     config->enabled = false;
     memset(config, 0, sizeof(*config));
@@ -440,6 +547,8 @@ void dump_oidc_rp_config(const OIDCRelyingPartyConfig* config) {
 
     DUMP_BOOL("Enabled", config->enabled);
     DUMP_STRING("Database", config->database);
+    DUMP_STRING("Store Backend", config->store_backend);
+    DUMP_BOOL("Store Encryption Key Set", config->store_encryption_key_set);
     DUMP_SIZE("Provider Count", config->provider_count);
 
     for (size_t i = 0; i < config->provider_count; i++) {
@@ -483,5 +592,79 @@ void dump_oidc_rp_config(const OIDCRelyingPartyConfig* config) {
         DUMP_STRING("――――――Source", oidc_rp_role_source_name(p->role_mapping.source));
         DUMP_STRING("――――――IdP Role Claim", p->role_mapping.idp_role_claim);
         DUMP_STRING("――――――IdP Role Prefix", p->role_mapping.idp_role_prefix);
+
+        DUMP_TEXT("――――", "Post Login Hook");
+        DUMP_INT("――――――Query Ref", p->post_login_query_ref);
+        DUMP_STRING("――――――Script", p->post_login_script);
+        DUMP_BOOL("――――――Require Email Verified", p->post_login_require_email_verified);
+        DUMP_STRING("――――――On Failure", p->post_login_on_failure);
+        DUMP_INT("――――――Timeout Seconds", p->post_login_timeout_seconds);
     }
+}
+
+int oidc_rp_store_key_nibble(char c) {
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+    }
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    return -1;
+}
+
+bool oidc_rp_decode_store_key(const char* text, unsigned char out[32]) {
+    size_t length;
+
+    if (!text || !out) {
+        return false;
+    }
+    length = strlen(text);
+    if (length == 64) {
+        bool hex = true;
+        size_t i;
+
+        for (i = 0; i < 64; i++) {
+            if (oidc_rp_store_key_nibble(text[i]) < 0) {
+                hex = false;
+                break;
+            }
+        }
+        if (hex) {
+            for (i = 0; i < 32; i++) {
+                int high = oidc_rp_store_key_nibble(text[i * 2u]);
+                int low = oidc_rp_store_key_nibble(text[(i * 2u) + 1u]);
+                out[i] = (unsigned char)((high << 4) | low);
+            }
+            return true;
+        }
+    }
+
+    {
+        size_t decoded_len = 0;
+        unsigned char* decoded = utils_base64_decode(text, &decoded_len);
+        if (!decoded || decoded_len != 32) {
+            if (decoded) {
+                explicit_bzero(decoded, decoded_len);
+                free(decoded);
+            }
+            return false;
+        }
+        memcpy(out, decoded, 32);
+        explicit_bzero(decoded, decoded_len);
+        free(decoded);
+        return true;
+    }
+}
+
+bool oidc_rp_store_launch_ready(const OIDCRelyingPartyConfig* config) {
+    if (!config || !config->store_backend || strcmp(config->store_backend, "database") != 0) {
+        return true;
+    }
+    if (!config->database || config->database[0] == '\0' || !config->store_encryption_key_set) {
+        return false;
+    }
+    return true;
 }

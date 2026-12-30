@@ -34,6 +34,7 @@
  *     id_token_<x>     id_token validation failed (per OidcRpIdTokenError)
  *     no_account       linker returned no account
  *     no_api_key       OIDC_RP.SystemApiKey unset or rejected
+ *     post_login_failed post-login hook denied the sign-in
  *     server_error     internal allocation/JWT-mint failure
  *
  * Disabled-feature responses still use the canonical Phase 6
@@ -50,6 +51,8 @@
 #include <src/hydrogen.h>
 #include <microhttpd.h>
 #include <src/config/config_oidc_rp.h>  // OIDCRPProviderConfig
+#include <src/api/auth/auth_service.h>
+#include <src/api/auth/oidc_rp/oidc_rp_idtoken.h>
 
 /**
  * @brief Handle GET /api/auth/oidc/callback requests.
@@ -98,5 +101,44 @@ char *build_spa_cancel_url(const char *redirect_uri, const char *return_to);
 bool oidc_rp_is_silent_idp_error(const char *error_code);
 enum MHD_Result redirect_with_error(struct MHD_Connection *connection, const OIDCRPProviderConfig *provider, const char *error_code, const char *return_to);
 void callback_scrub_free(char *s);
+
+/*
+ * Post-login hook. Returns true when sign-in may continue.
+ * Disabled (QueryRef 0 and empty Script) returns true.
+ * RequireEmailVerified skips the hook when the ID token is unverified.
+ * OnFailure "continue" logs and returns true after a hook failure.
+ * Both QueryRef and Script set, or a hook failure under "deny", returns false.
+ */
+bool oidc_rp_post_login_hook(const OIDCRPProviderConfig *provider,
+                             const OidcRpIdTokenClaims *claims,
+                             const account_info_t *account,
+                             const char *database);
+
+/* Empty string when value is NULL or empty. */
+const char *oidc_rp_post_login_nz(const char *value);
+
+/* True when a query row or script result does not set ok to false or 0. */
+bool oidc_rp_post_login_row_ok(const json_t *row);
+bool oidc_rp_post_login_body_ok(const char *data_json);
+
+bool oidc_rp_post_login_run_query(const OIDCRPProviderConfig *provider,
+                                  const OidcRpIdTokenClaims *claims,
+                                  const account_info_t *account,
+                                  const char *database);
+bool oidc_rp_post_login_run_script(const OIDCRPProviderConfig *provider,
+                                   const OidcRpIdTokenClaims *claims,
+                                   const account_info_t *account,
+                                   const char *database);
+
+/*
+ * NULL in production. Unity sets this so a script hook does not start
+ * the scripting subsystem. Return true when the script succeeded.
+ */
+typedef bool (*OidcRpPostLoginScriptFn)(const char *script_name,
+                                        const char *params_json,
+                                        int timeout_seconds,
+                                        int account_id,
+                                        const char *database);
+extern OidcRpPostLoginScriptFn oidc_rp_post_login_script_hook;
 
 #endif // OIDC_RP_CALLBACK_H

@@ -59,6 +59,7 @@ void mock_mhd_add_value(enum MHD_ValueKind kind, const char *key, const char *va
 void mock_mhd_clear_values(void);
 int mock_mhd_get_value_count(void);
 bool mock_mhd_header_was_added(const char *header, const char *content);
+bool mock_mhd_header_name_added(const char *header);
 void mock_mhd_set_lookup_result(const char *result);
 const char* mock_mhd_get_lookup_result(void);
 void mock_mhd_add_lookup(const char* key, const char* value);
@@ -68,6 +69,7 @@ void mock_mhd_set_create_callback_response_should_fail(bool should_fail);
 void mock_mhd_set_add_header_should_fail(bool should_fail);
 void mock_mhd_set_queue_response_result(enum MHD_Result result);
 unsigned int mock_mhd_get_last_status_code(void);
+const char *mock_mhd_get_last_body(void);
 void mock_mhd_set_start_daemon_should_fail(bool should_fail);
 void mock_mhd_set_daemon_info_result(const union MHD_DaemonInfo *info);
 int mock_mhd_get_suspend_count(void);

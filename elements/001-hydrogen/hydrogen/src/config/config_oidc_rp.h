@@ -140,6 +140,15 @@ typedef struct OIDCRPProviderConfig {
 
     OIDCRPAccountLinking account_linking;
     OIDCRPRoleMapping role_mapping;
+
+    /* Post-login hook. Off when QueryRef is 0 and Script is empty.
+     * Exactly one of those may be set. Runs after account linking and
+     * before the Hydrogen JWT is minted. */
+    int post_login_query_ref;
+    char* post_login_script;
+    bool post_login_require_email_verified;
+    char* post_login_on_failure;
+    int post_login_timeout_seconds;
 } OIDCRPProviderConfig;
 
 // Top-level OIDC RP configuration block.
@@ -152,6 +161,9 @@ typedef struct OIDCRelyingPartyConfig {
     OIDCRPProviderConfig providers[OIDC_RP_MAX_PROVIDERS];
     size_t provider_count;
     char* database;                   // Default DB name for minted JWT (overridable per request)
+    char* store_backend;              // "memory" (default) or "database"
+    unsigned char store_encryption_key[32];
+    bool store_encryption_key_set;
 } OIDCRelyingPartyConfig;
 
 /*
@@ -229,5 +241,14 @@ int config_oidc_rp_take_int_or_default(json_t* obj, const char* key, int default
 void config_oidc_rp_provider_apply_defaults(OIDCRPProviderConfig* p);
 void config_oidc_rp_provider_cleanup(OIDCRPProviderConfig* p);
 void config_oidc_rp_provider_load_from_json(OIDCRPProviderConfig* p, json_t* obj);
+bool oidc_rp_provider_post_login_ok(const OIDCRPProviderConfig* p);
+
+int oidc_rp_store_key_nibble(char c);
+
+/* Decode a 64-char hex string or standard base64 into exactly 32 bytes. */
+bool oidc_rp_decode_store_key(const char* text, unsigned char out[32]);
+
+/* False only when StoreBackend is database and Database or the key is missing. */
+bool oidc_rp_store_launch_ready(const OIDCRelyingPartyConfig* config);
 
 #endif /* CONFIG_OIDC_RP_H */

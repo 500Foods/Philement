@@ -19,6 +19,7 @@ static bool mock_mhd_create_callback_response_should_fail = false;
 static bool mock_mhd_add_header_should_fail = false;
 static enum MHD_Result mock_mhd_queue_response_result = MHD_YES;
 static unsigned int mock_mhd_last_status_code = 0;
+static char *mock_mhd_last_body = NULL;
 static bool mock_mhd_start_daemon_should_fail = false;
 static const union MHD_DaemonInfo* mock_mhd_daemon_info_result = NULL;
 static bool mock_mhd_suspend_should_fail = false;
@@ -137,12 +138,25 @@ const union MHD_DaemonInfo* MHD_get_daemon_info(struct MHD_Daemon *daemon,
  * Mock implementation of MHD_create_response_from_buffer
  */
 __attribute__((weak))
+// cppcheck-suppress[constParameterPointer] - libmicrohttpd requires void *buffer
 struct MHD_Response* MHD_create_response_from_buffer(size_t size, void *buffer,
                                                     enum MHD_ResponseMemoryMode mode) {
-    (void)size; (void)buffer; (void)mode;
+    (void)mode;
 
     if (mock_mhd_create_response_should_fail) {
         return NULL;
+    }
+
+    free(mock_mhd_last_body);
+    mock_mhd_last_body = NULL;
+    if (buffer && size > 0) {
+        mock_mhd_last_body = malloc(size + 1);
+        if (mock_mhd_last_body) {
+            memcpy(mock_mhd_last_body, buffer, size);
+            mock_mhd_last_body[size] = '\0';
+        }
+    } else {
+        mock_mhd_last_body = calloc(1, 1);
     }
 
     // Return a dummy non-NULL pointer to simulate success
@@ -276,6 +290,8 @@ void mock_mhd_reset_all(void) {
     mock_mhd_add_header_should_fail = false;
     mock_mhd_queue_response_result = MHD_YES;
     mock_mhd_last_status_code = 0;
+    free(mock_mhd_last_body);
+    mock_mhd_last_body = NULL;
     mock_mhd_start_daemon_should_fail = false;
     mock_mhd_daemon_info_result = NULL;
     mock_mhd_suspend_count = 0;
@@ -295,6 +311,10 @@ void mock_mhd_reset_all(void) {
     mock_mhd_clear_values();
 }
 
+const char *mock_mhd_get_last_body(void) {
+    return mock_mhd_last_body;
+}
+
 bool mock_mhd_header_was_added(const char *header, const char *content) {
     int i;
 
@@ -304,6 +324,20 @@ bool mock_mhd_header_was_added(const char *header, const char *content) {
     for (i = 0; i < mock_header_count; i++) {
         if (strcmp(mock_header_names[i], header) == 0 &&
             strcmp(mock_header_values[i], content) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool mock_mhd_header_name_added(const char *header) {
+    int i;
+
+    if (!header) {
+        return false;
+    }
+    for (i = 0; i < mock_header_count; i++) {
+        if (strcmp(mock_header_names[i], header) == 0) {
             return true;
         }
     }

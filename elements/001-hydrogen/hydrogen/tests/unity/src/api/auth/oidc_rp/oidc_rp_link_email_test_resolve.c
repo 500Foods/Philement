@@ -278,6 +278,8 @@ void test_match_email_only_sub_hit_uses_fast_path(void) {
     TEST_ASSERT_EQUAL(OIDC_RP_LINK_OK, r);
     TEST_ASSERT_NOT_NULL(account);
     TEST_ASSERT_EQUAL_INT(5, account->id);
+    TEST_ASSERT_FALSE(account->oidc_linked_now);
+    TEST_ASSERT_FALSE(account->oidc_provisioned_now);
 
     /* Only #080 and #084 — NO call to #082 or #081. */
     TEST_ASSERT_EQUAL_INT(2, g_call_count);
@@ -332,6 +334,8 @@ void test_match_email_only_email_link_populates_account_id(void) {
     TEST_ASSERT_EQUAL(OIDC_RP_LINK_OK, r);
     TEST_ASSERT_NOT_NULL(account);
     TEST_ASSERT_EQUAL_INT(42, account->id);
+    TEST_ASSERT_TRUE(account->oidc_linked_now);
+    TEST_ASSERT_FALSE(account->oidc_provisioned_now);
 
     free_account_info(account);
 }
@@ -515,6 +519,8 @@ void test_match_email_only_081_race_still_returns_ok(void) {
     TEST_ASSERT_EQUAL(OIDC_RP_LINK_OK, r);
     TEST_ASSERT_NOT_NULL(account);
     TEST_ASSERT_EQUAL_INT(9, account->id);
+    TEST_ASSERT_FALSE(account->oidc_linked_now);
+    TEST_ASSERT_FALSE(account->oidc_provisioned_now);
 
     free_account_info(account);
 }

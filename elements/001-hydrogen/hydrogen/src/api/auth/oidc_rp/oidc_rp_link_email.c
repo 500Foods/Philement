@@ -122,6 +122,10 @@ OidcRpLinkResult oidc_rp_link_match_email_only(const OIDCRPProviderConfig *provi
         return OIDC_RP_LINK_DB_ERROR;
     }
 
+    /* Capture before a UNIQUE-race refetch. A refetch means another pod
+     * created the link, so this sign-in did not. */
+    bool created_link = new_identity_id >= 0;
+
     /* If #081 hit a UNIQUE race (new_identity_id == -1), re-fetch via #080
      * to get the real identity_id. Use separate temporaries so we do NOT
      * overwrite email_account_id (Phase 19 lesson #3). */
@@ -156,6 +160,7 @@ OidcRpLinkResult oidc_rp_link_match_email_only(const OIDCRPProviderConfig *provi
 
     account_info_t *account = oidc_rp_link_build_account_info(email_account_id, claims);
     if (!account) return OIDC_RP_LINK_DB_ERROR;
+    account->oidc_linked_now = created_link;
     *out_account = account;
     return OIDC_RP_LINK_OK;
 }

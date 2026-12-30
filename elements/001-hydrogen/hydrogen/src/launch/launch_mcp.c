@@ -7,6 +7,7 @@
 
 #include <src/hydrogen.h>
 #include <src/mcp/mcp.h>
+#include <src/mcp/mcp_prm.h>
 #include <src/registry/registry_integration.h>
 #include <src/threads/threads.h>
 
@@ -141,6 +142,7 @@ int launch_mcp_subsystem(void) {
         log_this(SR_MCP, "ALERT: MCP.RequireJWT is false; unauthenticated POST is allowed (test-only)",
                  LOG_LEVEL_ALERT, 0);
     }
+    mcp_prm_warn_if_no_authorization_server(&app_config->mcp, app_config);
 
     mcp_init_state();
     if (!mcp_start_listen(&app_config->mcp)) {

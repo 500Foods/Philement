@@ -356,8 +356,8 @@ int oidc_rp_link_query_083_provision(const OidcRpIdTokenClaims *claims,
     if (!username || !*username) username = claims->sub;
 
     json_object_set_new(string_params, "USERNAME",   json_string(username));
-    /* given_name / family_name not in Phase 12 claims struct; pass empty
-     * strings. Phase 22 may extend OidcRpIdTokenClaims for these. */
+    /* The post-login hook reads given_name and family_name from the ID
+     * token. #083 still inserts the account with empty name columns. */
     json_object_set_new(string_params, "FIRST_NAME", json_string(""));
     json_object_set_new(string_params, "LAST_NAME",  json_string(""));
     json_object_set_new(string_params, "SUMMARY",    json_string(""));

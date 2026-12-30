@@ -15,10 +15,16 @@ int mcp_http_thread_pool_size(void);
 
 bool mcp_url_is_path(const char *url, const char *path);
 bool mcp_url_is_healthz(const char *url, const char *path);
-bool mcp_url_is_prm(const char *url, const char *path);
+bool mcp_url_is_prm(const char *url, const MCPConfig *cfg);
 bool mcp_origin_allowed(const char *origin, const MCPConfig *cfg);
+bool mcp_cors_allow_value(const MCPConfig *cfg, struct MHD_Connection *connection,
+                          const char **out);
+void mcp_cors_apply(struct MHD_Response *response, struct MHD_Connection *connection,
+                    const MCPConfig *cfg);
 bool mcp_fill_bind_addr(const MCPConfig *cfg, struct sockaddr_storage *out);
 enum MHD_Result mcp_send_prm(struct MHD_Connection *connection, const MCPConfig *cfg);
+enum MHD_Result mcp_send_prm_options(struct MHD_Connection *connection);
+enum MHD_Result mcp_send_cors_preflight(struct MHD_Connection *connection, const MCPConfig *cfg);
 
 enum MHD_Result mcp_handle_request(void *cls,
                                    struct MHD_Connection *connection,
@@ -64,6 +70,11 @@ enum MHD_Result mcp_queue_static(struct MHD_Connection *connection,
                                  const char *content_type);
 enum MHD_Result mcp_queue_owned(struct MHD_Connection *connection,
                                 unsigned int status,
-                                char *body);
+                                char *body,
+                                bool prm_headers);
+enum MHD_Result mcp_queue_auth_json(struct MHD_Connection *connection,
+                                    unsigned int status,
+                                    char *body,
+                                    int retry_after);
 
 #endif

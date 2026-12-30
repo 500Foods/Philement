@@ -2,6 +2,7 @@
 #include <src/api/auth/auth_service.h>
 #include <src/mcp/mcp_dispatch.h>
 #include <src/mcp/mcp_http.h>
+#include <src/mcp/mcp_limits.h>
 #include <src/mcp/mcp_stats.h>
 #include <src/scripting/orchestrator.h>
 #include <src/scripting/scoreboard.h>
@@ -10,6 +11,7 @@
 
 #include <pthread.h>
 #include <string.h>
+#include <time.h>
 
 extern AppConfig *app_config;
 
@@ -21,6 +23,17 @@ McpDispatchLoadSourceFn mcp_dispatch_load_source_hook = NULL;
 char *mcp_dispatch_protocol_source = NULL;
 
 static const char MCP_DISPATCH_NOT_FOUND_BODY[] = "{\"error\":\"not found\"}";
+static time_t mcp_overload_warned_at = 0;
+
+void mcp_dispatch_note_overload(int in_flight, int cap, time_t now) {
+    if (mcp_overload_warned_at != 0 && now >= mcp_overload_warned_at &&
+        (now - mcp_overload_warned_at) < 10) {
+        return;
+    }
+    mcp_overload_warned_at = now;
+    log_this(SR_MCP, "MCP overloaded: in_flight=%d cap=%d", LOG_LEVEL_ALERT, 2,
+             in_flight, cap);
+}
 
 void mcp_dispatch_set_submit_hook(McpDispatchSubmitFn fn) {
     mcp_dispatch_submit_hook = fn;
@@ -163,6 +176,9 @@ char *mcp_dispatch_build_params(const McpRpcEnvelope *env, const McpAuthResult *
     }
 
     json_object_set_new(hydrogen, "sub", json_string(auth && auth->sub ? auth->sub : ""));
+    if (auth && auth->user_id > 0) {
+        json_object_set_new(hydrogen, "user_id", json_integer(auth->user_id));
+    }
     if (auth && auth->iss) {
         json_object_set_new(hydrogen, "iss", json_string(auth->iss));
     }
@@ -179,6 +195,12 @@ char *mcp_dispatch_build_params(const McpRpcEnvelope *env, const McpAuthResult *
     json_object_set_new(hydrogen, "scopes", scopes ? scopes : json_array());
     json_object_set_new(hydrogen, "database",
                         json_string(auth && auth->database ? auth->database : ""));
+    if (auth && auth->pat_token_id > 0) {
+        json_object_set_new(hydrogen, "token_id", json_integer(auth->pat_token_id));
+    }
+    if (auth && auth->client_id && auth->client_id[0] != '\0') {
+        json_object_set_new(hydrogen, "client_id", json_string(auth->client_id));
+    }
     json_object_set_new(hydrogen, "session_id", json_string(session_id ? session_id : ""));
     json_object_set_new(hydrogen, "protocol_version",
                         json_string(env && env->protocol_version ? env->protocol_version
@@ -268,9 +290,25 @@ enum MHD_Result mcp_dispatch_submit_protocol(struct MHD_Connection *connection,
     }
 
     cap = mcp_dispatch_worker_cap();
-    if ((int)mcp_stats_get_rpc_in_flight() >= cap) {
-        return mcp_dispatch_queue_error(connection, env->id, MCP_RPC_OVERLOAD,
-                                        "Overloaded", session_id);
+    {
+        int in_flight = (int)mcp_stats_get_rpc_in_flight();
+
+        if (in_flight >= cap) {
+            mcp_dispatch_note_overload(in_flight, cap, time(NULL));
+            /* Anything other than 429, including an unset 0, stays HTTP 200. */
+            if (cfg && cfg->OverloadStatus == 429) {
+                char *limited = mcp_limit_rate_body("overloaded", 1);
+
+                if (!limited) {
+                    return MHD_NO;
+                }
+                mcp_stats_inc_rpc_failed();
+                mcp_stats_add_bytes_out((unsigned long long)strlen(limited));
+                return mcp_queue_auth_json(connection, MHD_HTTP_TOO_MANY_REQUESTS, limited, 1);
+            }
+            return mcp_dispatch_queue_error(connection, env->id, MCP_RPC_OVERLOAD,
+                                            "Overloaded", session_id);
+        }
     }
 
     script_name = (cfg && cfg->Protocol) ? cfg->Protocol : NULL;
@@ -310,7 +348,7 @@ enum MHD_Result mcp_dispatch_submit_protocol(struct MHD_Connection *connection,
         jwt_claims_t borrowed;
 
         memset(&borrowed, 0, sizeof(borrowed));
-        if (auth && auth->kind == MCP_AUTH_KIND_HYDROGEN_JWT &&
+        if (auth && auth->kind != MCP_AUTH_KIND_NONE &&
             auth->database && auth->database[0] != '\0') {
             borrowed.user_id = auth->user_id;
             borrowed.database = auth->database;

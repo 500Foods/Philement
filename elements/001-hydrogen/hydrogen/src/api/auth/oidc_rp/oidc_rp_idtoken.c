@@ -51,6 +51,8 @@ void oidc_rp_idtoken_claims_free(OidcRpIdTokenClaims* claims) {
     scrub_and_free(claims->email);            // PII
     free(claims->preferred_username);
     free(claims->name);
+    scrub_and_free(claims->given_name);       // PII
+    scrub_and_free(claims->family_name);      // PII
     free(claims->currency);
     free(claims->preferred_language);
     free(claims->referral_source);
@@ -512,6 +514,8 @@ OidcRpIdTokenError parse_payload_and_check(const char* payload_b64,
     ok &= copy_string_field(root, "email", &claims->email);
     ok &= copy_string_field(root, "preferred_username", &claims->preferred_username);
     ok &= copy_string_field(root, "name", &claims->name);
+    ok &= copy_string_field(root, "given_name", &claims->given_name);
+    ok &= copy_string_field(root, "family_name", &claims->family_name);
     ok &= copy_string_field(root, "currency", &claims->currency);
     ok &= copy_string_field(root, "preferred_language", &claims->preferred_language);
     ok &= copy_string_field(root, "referral_source", &claims->referral_source);

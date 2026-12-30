@@ -23,6 +23,10 @@ void test_cleanup_mcp_config_null(void);
 void test_dump_mcp_config_null(void);
 void test_dump_mcp_config_smoke(void);
 void test_mcp_config_apply_defaults_null(void);
+void test_load_mcp_config_discovery_and_cors(void);
+void test_load_mcp_config_discovery_rejected(void);
+void test_load_mcp_config_oauth_binding(void);
+void test_load_mcp_config_overload_status(void);
 
 void setUp(void) {
 }
@@ -56,6 +60,24 @@ void test_load_mcp_config_null_root(void) {
     TEST_ASSERT_EQUAL(1048576, config.mcp.MaxBodyBytes);
     TEST_ASSERT_EQUAL(MCP_MAX_RESULT_BYTES_DEFAULT, config.mcp.MaxResultBytes);
     TEST_ASSERT_EQUAL(0, config.mcp.AllowedOriginCount);
+    TEST_ASSERT_FALSE(config.mcp.StatelessSessions);
+    TEST_ASSERT_FALSE(config.mcp.CorsEnabled);
+    TEST_ASSERT_NULL(config.mcp.MetadataUrl);
+    TEST_ASSERT_EQUAL(0, config.mcp.ChallengeScopeCount);
+    TEST_ASSERT_EQUAL(0, config.mcp.CorsAllowedOriginCount);
+    TEST_ASSERT_FALSE(config.mcp.RequireAudience);
+    TEST_ASSERT_EQUAL(0, config.mcp.OidcAccountQueryRef);
+    TEST_ASSERT_EQUAL(0, config.mcp.ConnectionPolicyQueryRef);
+    TEST_ASSERT_EQUAL(0, config.mcp.ConnectionMaxInFlight);
+    TEST_ASSERT_EQUAL(0, config.mcp.ConnectionRatePerMinute);
+    TEST_ASSERT_EQUAL_STRING("account_client", config.mcp.ConnectionLimitScope);
+    TEST_ASSERT_EQUAL_STRING("", config.mcp.ConnectionReplaceUrl);
+    TEST_ASSERT_FALSE(config.mcp.ExemptPatFromClaims);
+    TEST_ASSERT_FALSE(config.mcp.OidcProvisionOnFirstUse);
+    TEST_ASSERT_EQUAL_STRING("", config.mcp.OidcProvider);
+    TEST_ASSERT_TRUE(config.mcp.OidcRequireEmailVerified);
+    TEST_ASSERT_FALSE(config.mcp.ConnectionPolicyAppliesToHydrogenJWT);
+    TEST_ASSERT_EQUAL(200, config.mcp.OverloadStatus);
 
     cleanup_mcp_config(&config.mcp);
 }
@@ -68,6 +90,7 @@ void test_load_mcp_config_missing_section(void) {
     TEST_ASSERT_TRUE(load_mcp_config(root, &config));
     TEST_ASSERT_FALSE(config.mcp.Enabled);
     TEST_ASSERT_EQUAL(3100, config.mcp.Port);
+    TEST_ASSERT_EQUAL(200, config.mcp.OverloadStatus);
 
     json_decref(root);
     cleanup_mcp_config(&config.mcp);
@@ -111,6 +134,7 @@ void test_load_mcp_config_full_custom(void) {
     TEST_ASSERT_EQUAL_STRING("Mcp.Server", config.mcp.Protocol);
     TEST_ASSERT_TRUE(config.mcp.AcceptOidcIdP);
     TEST_ASSERT_EQUAL(8, config.mcp.ThreadPoolSize);
+    TEST_ASSERT_TRUE(config.mcp.RequireAudience);
     TEST_ASSERT_EQUAL(1, config.mcp.AllowedOriginCount);
     TEST_ASSERT_EQUAL_STRING("http://localhost:3000", config.mcp.AllowedOrigins[0]);
     TEST_ASSERT_EQUAL(1, config.mcp.RequiredScopeCount);
@@ -172,6 +196,235 @@ void test_mcp_config_apply_defaults_null(void) {
     mcp_config_apply_defaults(NULL);
 }
 
+void test_load_mcp_config_discovery_and_cors(void) {
+    AppConfig config = {0};
+    json_t *root = json_object();
+    json_t *mcp = json_object();
+    json_t *scopes = json_array();
+    json_t *challenge = json_array();
+    json_t *cors = json_array();
+
+    initialize_config_defaults(&config);
+    json_object_set_new(mcp, "MetadataUrl", json_string("https://www.500nodes.com/.well-known/oauth-protected-resource/amanapada/mcp"));
+    json_object_set_new(mcp, "MetadataPath", json_string("/custom/prm"));
+    json_array_append_new(scopes, json_string("amanapada:mcp"));
+    json_array_append_new(scopes, json_string("offline_access"));
+    json_object_set_new(mcp, "ScopesSupported", scopes);
+    json_array_append_new(challenge, json_string("amanapada:mcp"));
+    json_object_set_new(mcp, "ChallengeScopes", challenge);
+    json_object_set_new(mcp, "CorsEnabled", json_true());
+    json_array_append_new(cors, json_string("*"));
+    json_array_append_new(cors, json_string("https://browser.example:8443"));
+    json_object_set_new(mcp, "CorsAllowedOrigins", cors);
+    json_object_set_new(root, "MCP", mcp);
+
+    TEST_ASSERT_TRUE(load_mcp_config(root, &config));
+    TEST_ASSERT_EQUAL_STRING("https://www.500nodes.com/.well-known/oauth-protected-resource/amanapada/mcp",
+                             config.mcp.MetadataUrl);
+    TEST_ASSERT_EQUAL_STRING("/custom/prm", config.mcp.MetadataPath);
+    TEST_ASSERT_EQUAL(2, config.mcp.ScopesSupportedCount);
+    TEST_ASSERT_EQUAL_STRING("offline_access", config.mcp.ScopesSupported[1]);
+    TEST_ASSERT_EQUAL(1, config.mcp.ChallengeScopeCount);
+    TEST_ASSERT_TRUE(config.mcp.CorsEnabled);
+    TEST_ASSERT_EQUAL(2, config.mcp.CorsAllowedOriginCount);
+    TEST_ASSERT_TRUE(mcp_config_http_url_ok("http://127.0.0.1/prm"));
+    TEST_ASSERT_TRUE(mcp_config_scope_token_ok("amanapada:mcp"));
+    TEST_ASSERT_FALSE(mcp_config_scope_token_ok("has space"));
+    TEST_ASSERT_TRUE(mcp_config_cors_origin_ok("*"));
+    TEST_ASSERT_FALSE(mcp_config_cors_origin_ok("http://browser.example"));
+    TEST_ASSERT_FALSE(mcp_config_cors_origin_ok("https://"));
+    TEST_ASSERT_TRUE(mcp_config_cors_origin_ok("https://browser.example"));
+
+    json_decref(root);
+    cleanup_mcp_config(&config.mcp);
+}
+
+void test_load_mcp_config_discovery_rejected(void) {
+    AppConfig config = {0};
+    json_t *root = json_object();
+    json_t *mcp = json_object();
+
+    initialize_config_defaults(&config);
+    json_object_set_new(mcp, "MetadataUrl", json_string("ftp://bad.example/prm"));
+    json_object_set_new(root, "MCP", mcp);
+    TEST_ASSERT_FALSE(load_mcp_config(root, &config));
+    json_decref(root);
+    cleanup_mcp_config(&config.mcp);
+
+    root = json_object();
+    mcp = json_object();
+    initialize_config_defaults(&config);
+    json_object_set_new(mcp, "MetadataPath", json_string("mcp"));
+    json_object_set_new(root, "MCP", mcp);
+    TEST_ASSERT_FALSE(load_mcp_config(root, &config));
+    json_decref(root);
+    cleanup_mcp_config(&config.mcp);
+
+    root = json_object();
+    mcp = json_object();
+    {
+        json_t *cors = json_array();
+        initialize_config_defaults(&config);
+        json_array_append_new(cors, json_string("https://ok.example/path"));
+        json_object_set_new(mcp, "CorsAllowedOrigins", cors);
+        json_object_set_new(root, "MCP", mcp);
+        TEST_ASSERT_FALSE(load_mcp_config(root, &config));
+        json_decref(root);
+        cleanup_mcp_config(&config.mcp);
+    }
+}
+
+static void expect_reject(json_t *root) {
+    AppConfig config = {0};
+
+    initialize_config_defaults(&config);
+    TEST_ASSERT_FALSE(load_mcp_config(root, &config));
+    json_decref(root);
+    cleanup_mcp_config(&config.mcp);
+}
+
+void test_load_mcp_config_overload_status(void) {
+    AppConfig config = {0};
+    json_t *root = json_object();
+    json_t *mcp = json_object();
+
+    initialize_config_defaults(&config);
+    json_object_set_new(mcp, "OverloadStatus", json_integer(429));
+    json_object_set_new(root, "MCP", mcp);
+    TEST_ASSERT_TRUE(load_mcp_config(root, &config));
+    TEST_ASSERT_EQUAL(429, config.mcp.OverloadStatus);
+    json_decref(root);
+    cleanup_mcp_config(&config.mcp);
+
+    root = json_object();
+    mcp = json_object();
+    initialize_config_defaults(&config);
+    json_object_set_new(mcp, "OverloadStatus", json_integer(200));
+    json_object_set_new(root, "MCP", mcp);
+    TEST_ASSERT_TRUE(load_mcp_config(root, &config));
+    TEST_ASSERT_EQUAL(200, config.mcp.OverloadStatus);
+    json_decref(root);
+    cleanup_mcp_config(&config.mcp);
+
+    root = json_object();
+    mcp = json_object();
+    json_object_set_new(mcp, "OverloadStatus", json_integer(201));
+    json_object_set_new(root, "MCP", mcp);
+    expect_reject(root);
+
+    root = json_object();
+    mcp = json_object();
+    json_object_set_new(mcp, "OverloadStatus", json_integer(0));
+    json_object_set_new(root, "MCP", mcp);
+    expect_reject(root);
+}
+
+void test_load_mcp_config_oauth_binding(void) {
+    AppConfig config = {0};
+    json_t *root = json_object();
+    json_t *mcp = json_object();
+    json_t *oidc;
+    json_t *providers;
+    json_t *provider;
+
+    initialize_config_defaults(&config);
+    json_object_set_new(mcp, "AcceptOidcIdP", json_true());
+    json_object_set_new(mcp, "Resource", json_string("https://www.500nodes.com/amanapada/mcp"));
+    json_object_set_new(mcp, "RequireAudience", json_false());
+    json_object_set_new(root, "MCP", mcp);
+    TEST_ASSERT_TRUE(load_mcp_config(root, &config));
+    TEST_ASSERT_FALSE(config.mcp.RequireAudience);
+    json_decref(root);
+    cleanup_mcp_config(&config.mcp);
+
+    root = json_object();
+    mcp = json_object();
+    initialize_config_defaults(&config);
+    json_object_set_new(mcp, "AcceptOidcRp", json_true());
+    json_object_set_new(mcp, "Resource", json_string("https://www.500nodes.com/amanapada/mcp"));
+    json_object_set_new(root, "MCP", mcp);
+    TEST_ASSERT_TRUE(load_mcp_config(root, &config));
+    TEST_ASSERT_TRUE(config.mcp.RequireAudience);
+    json_decref(root);
+    cleanup_mcp_config(&config.mcp);
+
+    root = json_object();
+    mcp = json_object();
+    json_object_set_new(mcp, "ConnectionMaxInFlight", json_integer(65));
+    json_object_set_new(root, "MCP", mcp);
+    expect_reject(root);
+
+    root = json_object();
+    mcp = json_object();
+    json_object_set_new(mcp, "ConnectionRatePerMinute", json_integer(-1));
+    json_object_set_new(root, "MCP", mcp);
+    expect_reject(root);
+
+    root = json_object();
+    mcp = json_object();
+    json_object_set_new(mcp, "ConnectionReplaceUrl", json_string("http://example.com/replace"));
+    json_object_set_new(root, "MCP", mcp);
+    expect_reject(root);
+
+    root = json_object();
+    mcp = json_object();
+    json_object_set_new(mcp, "ConnectionLimitScope", json_string("*"));
+    json_object_set_new(root, "MCP", mcp);
+    expect_reject(root);
+
+    root = json_object();
+    mcp = json_object();
+    json_object_set_new(mcp, "OidcProvisionOnFirstUse", json_true());
+    json_object_set_new(root, "MCP", mcp);
+    expect_reject(root);
+
+    root = json_object();
+    mcp = json_object();
+    json_object_set_new(mcp, "AcceptOidcRp", json_true());
+    json_object_set_new(mcp, "Database", json_string("Acuranzo"));
+    json_object_set_new(mcp, "OidcProvisionOnFirstUse", json_true());
+    json_object_set_new(mcp, "OidcProvider", json_string("missing"));
+    json_object_set_new(root, "MCP", mcp);
+    expect_reject(root);
+
+    root = json_object();
+    mcp = json_object();
+    provider = json_object();
+    providers = json_array();
+    oidc = json_object();
+    initialize_config_defaults(&config);
+    json_object_set_new(provider, "Name", json_string("amanapada"));
+    json_array_append_new(providers, provider);
+    json_object_set_new(oidc, "Providers", providers);
+    json_object_set_new(root, "OIDC_RP", oidc);
+    json_object_set_new(mcp, "AcceptOidcRp", json_true());
+    json_object_set_new(mcp, "Database", json_string("Acuranzo"));
+    json_object_set_new(mcp, "OidcProvisionOnFirstUse", json_true());
+    json_object_set_new(mcp, "OidcProvider", json_string("amanapada"));
+    json_object_set_new(mcp, "ConnectionPolicyQueryRef", json_integer(4652));
+    json_object_set_new(mcp, "ConnectionMaxInFlight", json_integer(4));
+    json_object_set_new(mcp, "ConnectionRatePerMinute", json_integer(120));
+    json_object_set_new(mcp, "ConnectionRateBurst", json_integer(0));
+    json_object_set_new(mcp, "ConnectionReplaceUrl",
+                        json_string("https://www.500nodes.com/amanapada/?mcp_connections=1"));
+    json_object_set_new(root, "MCP", mcp);
+    TEST_ASSERT_TRUE(load_mcp_config(root, &config));
+    TEST_ASSERT_TRUE(config.mcp.OidcProvisionOnFirstUse);
+    TEST_ASSERT_EQUAL_STRING("amanapada", config.mcp.OidcProvider);
+    TEST_ASSERT_EQUAL(4652, config.mcp.ConnectionPolicyQueryRef);
+    TEST_ASSERT_EQUAL(4, config.mcp.ConnectionMaxInFlight);
+    TEST_ASSERT_EQUAL(0, config.mcp.ConnectionRateBurst);
+    TEST_ASSERT_TRUE(mcp_config_https_url_ok(config.mcp.ConnectionReplaceUrl));
+    TEST_ASSERT_TRUE(mcp_config_https_url_ok(""));
+    TEST_ASSERT_FALSE(mcp_config_https_url_ok("https://"));
+    TEST_ASSERT_TRUE(mcp_config_limit_scope_ok("account"));
+    TEST_ASSERT_FALSE(mcp_config_limit_scope_ok("account_client_extra"));
+    TEST_ASSERT_TRUE(mcp_config_provider_named(root, ""));
+    TEST_ASSERT_FALSE(mcp_config_provider_named(root, "other"));
+    json_decref(root);
+    cleanup_mcp_config(&config.mcp);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_load_mcp_config_null_config);
@@ -184,5 +437,9 @@ int main(void) {
     RUN_TEST(test_dump_mcp_config_null);
     RUN_TEST(test_dump_mcp_config_smoke);
     RUN_TEST(test_mcp_config_apply_defaults_null);
+    RUN_TEST(test_load_mcp_config_discovery_and_cors);
+    RUN_TEST(test_load_mcp_config_discovery_rejected);
+    RUN_TEST(test_load_mcp_config_oauth_binding);
+    RUN_TEST(test_load_mcp_config_overload_status);
     return UNITY_END();
 }

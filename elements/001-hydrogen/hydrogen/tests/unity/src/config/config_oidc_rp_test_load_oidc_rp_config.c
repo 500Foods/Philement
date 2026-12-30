@@ -60,6 +60,15 @@ void test_oidc_rp_parse_auth_method_known(void);
 void test_oidc_rp_parse_auth_method_unknown_falls_back(void);
 void test_oidc_rp_auth_method_name_known(void);
 void test_oidc_rp_auth_method_name_out_of_range(void);
+void test_oidc_rp_store_backend_defaults_to_memory(void);
+void test_oidc_rp_store_backend_database_accepts_hex_key(void);
+void test_oidc_rp_store_backend_unknown_is_rejected(void);
+void test_oidc_rp_store_key_invalid_is_rejected(void);
+void test_oidc_rp_store_key_empty_is_unset(void);
+void test_oidc_rp_post_login_rejects_both(void);
+void test_oidc_rp_post_login_rejects_timeout(void);
+void test_oidc_rp_post_login_rejects_on_failure(void);
+void test_oidc_rp_post_login_query_only_keeps_defaults(void);
 
 void setUp(void) {
     // Some tests poke at HYDROGEN_OIDC_CLIENT_SECRET — make sure we start
@@ -289,6 +298,11 @@ void test_oidc_rp_provider_defaults_when_partial(void) {
     TEST_ASSERT_EQUAL_INT(OIDC_RP_ROLE_SRC_DATABASE, prov->role_mapping.source);
     TEST_ASSERT_EQUAL_STRING("realm_access.roles", prov->role_mapping.idp_role_claim);
     TEST_ASSERT_EQUAL_STRING("", prov->role_mapping.idp_role_prefix);
+    TEST_ASSERT_EQUAL_INT(0, prov->post_login_query_ref);
+    TEST_ASSERT_EQUAL_STRING("", prov->post_login_script);
+    TEST_ASSERT_TRUE(prov->post_login_require_email_verified);
+    TEST_ASSERT_EQUAL_STRING("deny", prov->post_login_on_failure);
+    TEST_ASSERT_EQUAL_INT(10, prov->post_login_timeout_seconds);
 
     json_decref(root);
     cleanup_oidc_rp_config(&config.oidc_rp);
@@ -671,6 +685,178 @@ void test_oidc_rp_auth_method_name_out_of_range(void) {
     TEST_ASSERT_EQUAL_STRING("unknown", oidc_rp_auth_method_name((OIDCRPAuthMethod)999));
 }
 
+void test_oidc_rp_store_backend_defaults_to_memory(void) {
+    AppConfig config;
+    memset(&config, 0, sizeof(config));
+
+    TEST_ASSERT_TRUE(load_oidc_rp_config(NULL, &config));
+    TEST_ASSERT_EQUAL_STRING("memory", config.oidc_rp.store_backend);
+    TEST_ASSERT_FALSE(config.oidc_rp.store_encryption_key_set);
+    TEST_ASSERT_TRUE(oidc_rp_store_launch_ready(&config.oidc_rp));
+    cleanup_oidc_rp_config(&config.oidc_rp);
+}
+
+void test_oidc_rp_store_backend_database_accepts_hex_key(void) {
+    AppConfig config;
+    json_t *root = json_object();
+    json_t *section = json_object();
+    char hex[65];
+    size_t i;
+
+    memset(&config, 0, sizeof(config));
+    for (i = 0; i < 32; i++) {
+        snprintf(hex + (i * 2u), 3, "%02x", 0xab);
+    }
+    json_object_set_new(section, "StoreBackend", json_string("database"));
+    json_object_set_new(section, "Database", json_string("Acuranzo"));
+    json_object_set_new(section, "StoreEncryptionKey", json_string(hex));
+    json_object_set_new(root, "OIDC_RP", section);
+
+    TEST_ASSERT_TRUE(load_oidc_rp_config(root, &config));
+    TEST_ASSERT_EQUAL_STRING("database", config.oidc_rp.store_backend);
+    TEST_ASSERT_EQUAL_STRING("Acuranzo", config.oidc_rp.database);
+    TEST_ASSERT_TRUE(config.oidc_rp.store_encryption_key_set);
+    TEST_ASSERT_EQUAL_UINT8(0xab, config.oidc_rp.store_encryption_key[0]);
+    TEST_ASSERT_TRUE(oidc_rp_store_launch_ready(&config.oidc_rp));
+
+    json_decref(root);
+    cleanup_oidc_rp_config(&config.oidc_rp);
+}
+
+void test_oidc_rp_store_backend_unknown_is_rejected(void) {
+    AppConfig config;
+    json_t *root = json_object();
+    json_t *section = json_object();
+
+    memset(&config, 0, sizeof(config));
+    json_object_set_new(section, "StoreBackend", json_string("redis"));
+    json_object_set_new(root, "OIDC_RP", section);
+
+    TEST_ASSERT_FALSE(load_oidc_rp_config(root, &config));
+    json_decref(root);
+    cleanup_oidc_rp_config(&config.oidc_rp);
+}
+
+void test_oidc_rp_store_key_invalid_is_rejected(void) {
+    AppConfig config;
+    json_t *root = json_object();
+    json_t *section = json_object();
+
+    memset(&config, 0, sizeof(config));
+    json_object_set_new(section, "StoreBackend", json_string("memory"));
+    json_object_set_new(section, "StoreEncryptionKey", json_string("not-a-key"));
+    json_object_set_new(root, "OIDC_RP", section);
+
+    TEST_ASSERT_FALSE(load_oidc_rp_config(root, &config));
+    TEST_ASSERT_FALSE(config.oidc_rp.store_encryption_key_set);
+    json_decref(root);
+    cleanup_oidc_rp_config(&config.oidc_rp);
+}
+
+void test_oidc_rp_store_key_empty_is_unset(void) {
+    AppConfig config;
+    json_t *root = json_object();
+    json_t *section = json_object();
+
+    memset(&config, 0, sizeof(config));
+    json_object_set_new(section, "StoreEncryptionKey", json_string(""));
+    json_object_set_new(root, "OIDC_RP", section);
+
+    TEST_ASSERT_TRUE(load_oidc_rp_config(root, &config));
+    TEST_ASSERT_EQUAL_STRING("memory", config.oidc_rp.store_backend);
+    TEST_ASSERT_FALSE(config.oidc_rp.store_encryption_key_set);
+    json_decref(root);
+    cleanup_oidc_rp_config(&config.oidc_rp);
+}
+
+static json_t *post_login_root(json_t *hook) {
+    json_t *root = json_object();
+    json_t *section = json_object();
+    json_t *providers = json_array();
+    json_t *provider = json_object();
+
+    json_object_set_new(provider, "Name", json_string("p"));
+    if (hook) {
+        json_object_set_new(provider, "PostLoginHook", hook);
+    }
+    json_array_append_new(providers, provider);
+    json_object_set_new(section, "Enabled", json_true());
+    json_object_set_new(section, "Providers", providers);
+    json_object_set_new(root, "OIDC_RP", section);
+    return root;
+}
+
+void test_oidc_rp_post_login_rejects_both(void) {
+    AppConfig config;
+    json_t *hook = json_object();
+    json_t *root;
+
+    json_object_set_new(hook, "QueryRef", json_integer(12));
+    json_object_set_new(hook, "Script", json_string("Amanapada.provision_tree"));
+    root = post_login_root(hook);
+    memset(&config, 0, sizeof(config));
+    TEST_ASSERT_FALSE(load_oidc_rp_config(root, &config));
+    json_decref(root);
+    cleanup_oidc_rp_config(&config.oidc_rp);
+}
+
+void test_oidc_rp_post_login_rejects_timeout(void) {
+    AppConfig config;
+    json_t *hook = json_object();
+    json_t *root;
+
+    json_object_set_new(hook, "QueryRef", json_integer(12));
+    json_object_set_new(hook, "TimeoutSeconds", json_integer(0));
+    root = post_login_root(hook);
+    memset(&config, 0, sizeof(config));
+    TEST_ASSERT_FALSE(load_oidc_rp_config(root, &config));
+    json_decref(root);
+    cleanup_oidc_rp_config(&config.oidc_rp);
+
+    hook = json_object();
+    json_object_set_new(hook, "QueryRef", json_integer(12));
+    json_object_set_new(hook, "TimeoutSeconds", json_integer(31));
+    root = post_login_root(hook);
+    memset(&config, 0, sizeof(config));
+    TEST_ASSERT_FALSE(load_oidc_rp_config(root, &config));
+    json_decref(root);
+    cleanup_oidc_rp_config(&config.oidc_rp);
+}
+
+void test_oidc_rp_post_login_rejects_on_failure(void) {
+    AppConfig config;
+    json_t *hook = json_object();
+    json_t *root;
+
+    json_object_set_new(hook, "QueryRef", json_integer(12));
+    json_object_set_new(hook, "OnFailure", json_string("ignore"));
+    root = post_login_root(hook);
+    memset(&config, 0, sizeof(config));
+    TEST_ASSERT_FALSE(load_oidc_rp_config(root, &config));
+    json_decref(root);
+    cleanup_oidc_rp_config(&config.oidc_rp);
+}
+
+void test_oidc_rp_post_login_query_only_keeps_defaults(void) {
+    AppConfig config;
+    json_t *hook = json_object();
+    json_t *root;
+    const OIDCRPProviderConfig *provider;
+
+    json_object_set_new(hook, "QueryRef", json_integer(12));
+    root = post_login_root(hook);
+    memset(&config, 0, sizeof(config));
+    TEST_ASSERT_TRUE(load_oidc_rp_config(root, &config));
+    provider = &config.oidc_rp.providers[0];
+    TEST_ASSERT_EQUAL_INT(12, provider->post_login_query_ref);
+    TEST_ASSERT_EQUAL_STRING("", provider->post_login_script);
+    TEST_ASSERT_TRUE(provider->post_login_require_email_verified);
+    TEST_ASSERT_EQUAL_STRING("deny", provider->post_login_on_failure);
+    TEST_ASSERT_EQUAL_INT(10, provider->post_login_timeout_seconds);
+    json_decref(root);
+    cleanup_oidc_rp_config(&config.oidc_rp);
+}
+
 // ---------------------------------------------------------------------------
 // Test runner
 // ---------------------------------------------------------------------------
@@ -713,6 +899,16 @@ int main(void) {
     RUN_TEST(test_oidc_rp_parse_auth_method_unknown_falls_back);
     RUN_TEST(test_oidc_rp_auth_method_name_known);
     RUN_TEST(test_oidc_rp_auth_method_name_out_of_range);
+
+    RUN_TEST(test_oidc_rp_store_backend_defaults_to_memory);
+    RUN_TEST(test_oidc_rp_store_backend_database_accepts_hex_key);
+    RUN_TEST(test_oidc_rp_store_backend_unknown_is_rejected);
+    RUN_TEST(test_oidc_rp_store_key_invalid_is_rejected);
+    RUN_TEST(test_oidc_rp_store_key_empty_is_unset);
+    RUN_TEST(test_oidc_rp_post_login_rejects_both);
+    RUN_TEST(test_oidc_rp_post_login_rejects_timeout);
+    RUN_TEST(test_oidc_rp_post_login_rejects_on_failure);
+    RUN_TEST(test_oidc_rp_post_login_query_only_keeps_defaults);
 
     return UNITY_END();
 }
