@@ -12,6 +12,7 @@
 # run_all_tests_parallel() 
 
 # CHANGELOG
+# 8.5.1 - 2026-12-30 - The default suite skips Test 71 until diagram generation walks each engine once. Naming the test still runs it
 # 8.5.0 - 2026-11-28 - Results table render is checked: a tables failure (e.g. 139 = segfault) prints a visible warning with the exit code and layout/data paths; the rest of test 00 still runs
 # 8.4.0 - 2026-11-09 - Added --range=START-END,N to run tests by number (e.g. --range=30-34,39)
 # 8.3.1 - 2026-09-06 - Fixed TEST/PASS/FAIL pairing: command availability results now emit as INFO# messages under the subtest, with a single final print_result (PASS or FAIL)
@@ -67,7 +68,7 @@ TEST_NAME="Test Suite Orchestration"
 TEST_ABBR="ORC"
 TEST_NUMBER="00"
 TEST_COUNTER=0
-TEST_VERSION="8.5.0"
+TEST_VERSION="8.5.1"
 export TEST_NAME TEST_ABBR TEST_NUMBER TEST_VERSION
  
 # shellcheck disable=SC1091 # Resolve path statically
@@ -267,6 +268,9 @@ show_help() {
         echo "  ${test_name}"
     done
     echo ""
+    echo "Held out of the default suite (name the test to run it):"
+    echo "  71_database_diagrams           # Replays every migration per missing SVG"
+    echo ""
     echo "Examples:"
     echo "  $0                             # Run all tests in parallel batches"
     echo "  $0 01_compilation              # Run specific test"
@@ -287,9 +291,17 @@ TEST_SCRIPTS=()
 # Add all other tests except 00
 # shellcheck disable=SC2154 # Defined externally in framework.sh
 while IFS= read -r script; do
-    if [[ "${script}" != *"test_00_all.sh" ]]; then
-        TEST_SCRIPTS+=("${script}")
+    if [[ "${script}" == *"test_00_all.sh" ]]; then
+        continue
     fi
+    # Test 71 runs lua once per earlier migration for every missing SVG.
+    # That saturates the CPU. The full suite skips it until get_diagram.sh
+    # walks each engine once. A named test, or --range that includes 71,
+    # still runs it through run_specific_test.
+    if [[ ${#TEST_ARGS[@]} -eq 0 && "${script}" == *"test_71_database_diagrams.sh" ]]; then
+        continue
+    fi
+    TEST_SCRIPTS+=("${script}")
 done < <("${FIND}" "${SCRIPT_DIR}" -name "test_*.sh" -type f | sort || true)
 
 # Expand --range=30-34,39 style specs into test names (inclusive, test order; combines with named tests)

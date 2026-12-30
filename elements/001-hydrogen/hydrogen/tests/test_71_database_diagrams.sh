@@ -7,6 +7,7 @@
 # generate_database_diagram()
 
 # CHANGELOG
+# 3.3.1 - 2026-12-30 - Default suite skips this test until each engine is walked once
 # 3.3.0 - 2026-11-09 - Engines filtered by HYDROGEN_ENGINES
 # 3.2.3 - 2026-10-17 - A migration with no diagram block yet is a skip, not a failure
 # 3.2.2 - 2026-10-16 - Include courses; a design with no migrations is not drawn
@@ -26,7 +27,7 @@ TEST_NAME="Database Diagrams"
 TEST_ABBR="ERD"
 TEST_NUMBER="71"
 TEST_COUNTER=0
-TEST_VERSION="3.3.0"
+TEST_VERSION="3.3.1"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "$(dirname "${BASH_SOURCE[0]}")/lib/framework.sh"

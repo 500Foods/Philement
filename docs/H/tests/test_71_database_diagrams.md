@@ -12,6 +12,8 @@
 
 Test 71 generates SVG database diagrams for all supported database engine and design combinations. This test creates visual representations of database schemas using migration files from the Helium project and stores them in the appropriate Helium design directories.
 
+The default suite does not launch this test. Each missing SVG replays every earlier migration, and that saturates the CPU. Name `71_database_diagrams` on `test_00_all.sh` to run it. The hold stays until `get_diagram.sh` walks each engine once.
+
 ## Purpose
 
 - **Schema Visualization**: Creates visual diagrams of database structures

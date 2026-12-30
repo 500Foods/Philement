@@ -121,7 +121,7 @@ Test 01 builds the targets. Test 10 runs the Unity executables, which call proje
 ### Deliverables
 
 - **[test_70_installer.sh](/docs/H/tests/test_70_installer.md)**: Bash script for end-user installation
-- **[test_71_database_diagrams.sh](/docs/H/tests/test_71_database_diagrams.md)**: Database diagram generation
+- **[test_71_database_diagrams.sh](/docs/H/tests/test_71_database_diagrams.md)**: Database diagram generation. The default suite does not launch it until `get_diagram.sh` walks each engine once. Name `71_database_diagrams` to run it.
 - **[test_72_schemahelper.sh](/docs/H/tests/test_72_schemahelper.md)**: SchemaHelper fixture validation and luacheck (no live DB required)
 - **[test_73_argent_mcp.sh](/docs/H/tests/test_73_argent_mcp.md)**: Argent MCP tools and validation variants (8 engines, WebServer 1573x, MCP 1574x)
 - **[test_74_blob.sh](/docs/H/tests/test_74_blob.md)**: Blob REST probe, put, get, and info (WebServer port 15750)

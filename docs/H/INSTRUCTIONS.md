@@ -153,7 +153,7 @@ This list is every `tests/test_*.sh` script. When a script is added or renamed, 
 - tests/test_63_conduit_webhook.sh - Conduit webhook ingress (HMAC signatures, alias, error paths, 8 engines, WebServer ports 1563x)
 - tests/test_64_queryref_transactions.sh - QueryRef transaction blocks on `/api/conduit/alt_query` (QueryRefs 156–158, WebServer port 5640)
 - tests/test_70_installer.sh - Standalone installer build
-- tests/test_71_database_diagrams.sh - Database diagram generation
+- tests/test_71_database_diagrams.sh - Database diagram generation. The default suite does not launch it until `get_diagram.sh` walks each engine once. Name `71_database_diagrams` to run it.
 - tests/test_72_schemahelper.sh - SchemaHelper fixture and luacheck (no live DB)
 - tests/test_73_argent_mcp.sh - Argent MCP tools and validation variants (8 engines; WebServer 1573x, MCP 1574x)
 - tests/test_74_blob.sh - Blob REST on one SQLite database (WebServer port 15750). Page: [`test_74_blob.md`](/docs/H/tests/test_74_blob.md)
