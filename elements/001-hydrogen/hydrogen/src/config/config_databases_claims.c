@@ -1,8 +1,9 @@
 /*
  * Per-connection session-claim configuration.
  *
- * ClaimParams, RequiredAuthParams, and SessionClaimsQueryRef.
- * Absent keys leave the feature off. A bad value fails config load.
+ * ClaimParams, RequiredAuthParams, SessionClaimsQueryRef, BlobCell, and
+ * BlobCellQuotaQueryRef. Absent keys leave the feature off. A bad value
+ * fails config load.
  */
 
 // Global includes
@@ -82,6 +83,9 @@ void cleanup_database_claim_config(DatabaseConnection* conn) {
     }
     conn->required_auth_param_count = 0;
     conn->session_claims_query_ref = 0;
+    free(conn->blob_cell);
+    conn->blob_cell = NULL;
+    conn->blob_cell_quota_query_ref = 0;
 }
 
 bool database_claim_config_fail(DatabaseConnection* conn, const char* detail) {
@@ -126,12 +130,25 @@ void dump_database_claim_config(const DatabaseConnection* conn) {
     } else {
         log_this(SR_CONFIG_CURRENT, "――― SessionClaimsQueryRef: (not used)", LOG_LEVEL_STATE, 0);
     }
+    if (conn->blob_cell) {
+        log_this(SR_CONFIG_CURRENT, "――― BlobCell: %s", LOG_LEVEL_STATE, 1, conn->blob_cell);
+        if (conn->blob_cell_quota_query_ref > 0) {
+            log_this(SR_CONFIG_CURRENT, "――― BlobCellQuotaQueryRef: %d", LOG_LEVEL_STATE, 1,
+                     conn->blob_cell_quota_query_ref);
+        } else {
+            log_this(SR_CONFIG_CURRENT, "――― BlobCellQuotaQueryRef: (not used)", LOG_LEVEL_STATE, 0);
+        }
+    } else {
+        log_this(SR_CONFIG_CURRENT, "――― BlobCell: off", LOG_LEVEL_STATE, 0);
+    }
 }
 
 bool load_database_claim_config(const json_t* conn_obj, DatabaseConnection* conn) {
     json_t* claims;
     json_t* required;
     json_t* ref_obj;
+    json_t* blob_key;
+    json_t* quota;
     bool uses_session = false;
     const char* key;
     json_t* value;
@@ -147,9 +164,17 @@ bool load_database_claim_config(const json_t* conn_obj, DatabaseConnection* conn
     claims = json_object_get(conn_obj, "ClaimParams");
     required = json_object_get(conn_obj, "RequiredAuthParams");
     ref_obj = json_object_get(conn_obj, "SessionClaimsQueryRef");
+    blob_key = json_object_get(conn_obj, "BlobCell");
+    quota = json_object_get(conn_obj, "BlobCellQuotaQueryRef");
 
-    if (!claims && !required && !ref_obj) {
+    if (!claims && !required && !ref_obj && !blob_key && !quota) {
         return true;
+    }
+    if (quota && !blob_key) {
+        return database_claim_config_fail(conn, "BlobCellQuotaQueryRef requires BlobCell");
+    }
+    if (blob_key && !claims) {
+        return database_claim_config_fail(conn, "BlobCell requires ClaimParams");
     }
     if (required && !claims) {
         return database_claim_config_fail(conn, "RequiredAuthParams requires ClaimParams");
@@ -272,6 +297,34 @@ bool load_database_claim_config(const json_t* conn_obj, DatabaseConnection* conn
         conn->session_claims_query_ref = (int)raw;
     } else if (uses_session) {
         conn->session_claims_query_ref = SESSION_CLAIMS_QUERY_REF_DEFAULT;
+    }
+
+    if (blob_key) {
+        const char* name;
+
+        if (!json_is_string(blob_key)) {
+            return database_claim_config_fail(conn, "BlobCell must be a string");
+        }
+        name = json_string_value(blob_key);
+        if (!database_claim_token_ok(name)) {
+            return database_claim_config_fail(conn, "BlobCell must be an identifier");
+        }
+        conn->blob_cell = strdup(name);
+        if (!conn->blob_cell) {
+            return database_claim_config_fail(conn, "BlobCell out of memory");
+        }
+    }
+    if (quota) {
+        json_int_t raw;
+
+        if (!json_is_integer(quota)) {
+            return database_claim_config_fail(conn, "BlobCellQuotaQueryRef must be a JSON integer");
+        }
+        raw = json_integer_value(quota);
+        if (raw < 1 || raw > 999999) {
+            return database_claim_config_fail(conn, "BlobCellQuotaQueryRef must be a positive integer");
+        }
+        conn->blob_cell_quota_query_ref = (int)raw;
     }
     return true;
 }

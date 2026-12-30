@@ -4,7 +4,7 @@
 
 **Date:** 2026-12-29 (PCT)
 **Author:** Amaranth (for Andrew)
-**Status:** Phase 0 complete 2026-12-29. Andrew confirmed the cell-lock lease the same day. Session Claims is closed: a validated token already carries `session` on `jwt_claims_t`, and a script or MCP job invoked with a Hydrogen JWT already carries it in the trusted session store. No source, migration, or config has been changed. `BlobCell` is not parsed. Next file is `acuranzo_1535.lua`. Next caller-facing QueryRef is #185.
+**Status:** Phase 2 complete 2026-12-29. Phase 1 remains packet handed over: `acuranzo_1535.lua` through `acuranzo_1543.lua`, caller-facing QueryRefs #185–#191. The eight test databases report `APPLY = 1543`. SchemaTool was not run. Andrew has not reported the apply on the databases he owns. `BlobCell` and `BlobCellQuotaQueryRef` are parsed. Cell paths and per-cell temp sweeps are in place. HTTP and Lua still use the legacy layout. Next file is `acuranzo_1544.lua`. Next caller-facing QueryRef is #192. Re-check both before writing another file. Phase 3 has not started.
 **Target:** Hydrogen Blob API, blob storage core, blob registry, Lua `H.blob`. Adoption by amanapada is an appendix.
 **Related:** [`SESSION_CLAIMS_COMPLETE.md`](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md), [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md), [`blob_operator.md`](/docs/H/api/blob/blob_operator.md)
 
@@ -183,7 +183,7 @@ Because each database connection has its own registry tables, two databases can 
 
 These tables do not track references between cells or between databases. Each row belongs to one physical copy in one store and one cell of that database.
 
-Leave the existing `blobs` table and QueryRefs 181–183 unchanged for deployments without `BlobCell`. Add internal queries for the new tables. Phase 0 re-checked the disk on 2026-12-29: the highest file is `acuranzo_1534.lua` (QueryRef #184), #185–#199 are free, and the table below is still the next band. Phase 1 re-checks again before writing a file.
+Leave the existing `blobs` table and QueryRefs 181–183 unchanged for deployments without `BlobCell`. Add internal queries for the new tables. Phase 0 re-checked the disk on 2026-12-29: the highest file was `acuranzo_1534.lua` (QueryRef #184), and #185–#199 were free. Phase 1 wrote the band below the same day. The next free file is `acuranzo_1544.lua`. The next caller-facing QueryRef is #192. Re-check both before writing another file.
 
 | Migration | QueryRef | Purpose |
 | --- | --- | --- |
@@ -191,7 +191,10 @@ Leave the existing `blobs` table and QueryRefs 181–183 unchanged for deploymen
 | `acuranzo_1537.lua` | #185 | Register cell blob |
 | `acuranzo_1538.lua` | #186 | Get cell blob |
 | `acuranzo_1539.lua` | #187 | List cell blobs |
-| `acuranzo_1540.lua` onward | #188 onward | Acquire and release the cell lock |
+| `acuranzo_1540.lua` | #188 | Ensure the cell lock row |
+| `acuranzo_1541.lua` | #189 | Acquire or extend the cell lock |
+| `acuranzo_1542.lua` | #190 | Release the cell lock |
+| `acuranzo_1543.lua` | #191 | Read the cell lock |
 
 The application's quota query is supplied by the application under its own QueryRef, for example one of amanapada's application query numbers.
 
@@ -308,7 +311,7 @@ amanapada runs several Hydrogen replicas on one shared filesystem. The existing 
 | Phase | Scope | Effort | Status |
 | --- | --- | --- | --- |
 | 0 | Baseline and numbering | Easy | Complete 2026-12-29 |
-| 1 | Acuranzo cell registry and locks | Medium | |
+| 1 | Acuranzo cell registry and locks | Medium | Packet handed over 2026-12-29 |
 | 2 | Configuration and cell paths | Medium | |
 | 3 | Cell enforcement for HTTP and Lua | Medium | |
 | 4 | Usage and quotas | Medium | |
@@ -367,12 +370,48 @@ How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for
 
 **Work items.**
 
-- [ ] Add `blob_cell_objects`, `blob_cell_locks`, and their internal queries for every supported database engine.
-- [ ] Update `elements/002-helium/acuranzo/README.md`.
+- [x] Add `blob_cell_objects`, `blob_cell_locks`, and their internal queries for every supported database engine.
+- [x] Update `elements/002-helium/acuranzo/README.md`.
 
 **Done means.** Migrations apply and reverse cleanly; existing blob tables are unchanged.
 
 **Exit gate.** `tests/test_31_migrations.sh`, engine migration tests `test_32` through `test_39`, `tests/test_98_luacheck.sh`.
+
+**Status.** Packet handed over 2026-12-29. Exit gate green. Files `acuranzo_1535.lua` through `acuranzo_1543.lua`. Caller-facing QueryRefs #185 Register Cell Blob, #186 Get Cell Blob, #187 List Cell Blobs, #188 Ensure Cell Lock, #189 Acquire Cell Lock, #190 Release Cell Lock, and #191 Read Cell Lock. The seven query rows are `TYPE_INTERNAL_SQL`. The eight test databases report `AVAIL = LOAD = APPLY = 1543`. SchemaTool and SchemaHelper were not run. This phase is complete when Andrew reports the apply on the databases he owns. Variance: tests 32–39 log `Test Migration disabled` and skip the reverse phase. Reverse SQL is in the files. A live reverse was not run.
+
+**Accomplished.**
+
+- `acuranzo_1535.lua` creates `blob_cell_objects` with primary key `(store, cell_id, id)`, columns `byte_len` and `content_type`, and `${COMMON_CREATE}`. `store` is `${VARCHAR_100}`. `BLOBS_NAME_MAX` is 32 and there is no `${VARCHAR_32}`. The summary records the 1–32 character store-name rule. There is no `CHECK`. Reverse is `DROP_CHECK` then `DROP TABLE`, after 1539, 1538, and 1537.
+- `acuranzo_1536.lua` creates `blob_cell_locks` with only `cell_id` `${INTEGER}` primary key, nullable `owner` `${VARCHAR_100}`, and nullable `expires_unix` `${INTEGER_BIG}`. There is no `${COMMON_CREATE}`. Reverse is `DROP_CHECK` then `DROP TABLE`, after 1543, 1542, 1541, and 1540.
+- `acuranzo_1537.lua` is QueryRef #185, insert-if-absent on `(store, cell_id, id)`, same engine split as `acuranzo_1529.lua`. A conflict does not update `content_type` or `created_at`. Binds `STORE`, `CELL_ID`, `ID`, `BYTE_LEN`, and `CONTENT_TYPE` once each. Inner queue `QTC_SLOW`.
+- `acuranzo_1538.lua` is QueryRef #186. It returns `id`, `byte_len`, `content_type`, and `created_at` for one store, cell, and id. `acuranzo_1539.lua` is QueryRef #187. It returns `id` and `byte_len` for one store and cell, ordered by `id`. Both use inner queue `QTC_MEDIUM`.
+- `acuranzo_1540.lua` is QueryRef #188. It inserts `cell_id` with `owner` and `expires_unix` null when the row is absent. A duplicate is success. `acuranzo_1541.lua` is QueryRef #189. It does not insert. One source `SELECT` binds `CELL_ID`, `OWNER`, `EXPIRES_UNIX`, and `NOW_UNIX` once, and the `UPDATE` or `MERGE` copies those aliases. `TRIM` is on `OWNER` only. `acuranzo_1542.lua` is QueryRef #190. It clears `owner` and `expires_unix` when `owner` still matches. `acuranzo_1543.lua` is QueryRef #191. It returns `owner` and `expires_unix` for one `cell_id`. Lock queries use inner queue `QTC_MEDIUM`.
+- The existing `blobs` table and QueryRefs 181–183 are unchanged. `acuranzo_1528.lua` was not edited.
+- `elements/002-helium/scripts/migration_index.sh` rewrote the Acuranzo table. Totals are 468 files, 2785 statements, 468 diagram cells. 1535 and 1536 are 6 statements with a diagram. 1537–1543 are 4 statements each.
+- Payload regenerated with `payloads/payload-generate.sh`. `hydrogen_coverage` was deleted and rebuilt with the coverage target so the archive was embedded once. Tests 32–39 used that binary.
+- Test 98, version 1.1.1, run `test_98_20261229_170444_744723479_1129830`: 2 pass, 0 fail, 9.886s. 756 Lua files.
+- Test 31, version 1.15.0, run `test_31_20261229_170444_737362986_1129823`: 5369 pass, 0 fail, 131.310s. 3 designs, 671 migrations, 5368 combinations.
+- Engine tests, each 6 pass and 0 fail, and each log `APPLY = 1543`: PostgreSQL 1.1.2 `test_32_20261229_170742_182382733_1261257` in 4.779s, MySQL 1.1.2 `test_33_20261229_170742_188153096_1261262` in 7.912s, SQLite 1.1.2 `test_34_20261229_170742_214734194_1261277` in 4.082s, DB2 1.1.2 `test_35_20261229_170742_230810370_1261300` in 11.572s, MariaDB 1.1.2 `test_36_20261229_170742_305661870_1261327` in 16.913s, Firebird 1.4.2 `test_37_20261229_170742_319399764_1261361` in 6.506s, YugabyteDB 1.1.1 `test_38_20261229_170742_402403806_1261400` in 12.628s, MSSQL 1.0.2 `test_39_20261229_170742_376191986_1261401` in 8.025s. YugabyteDB applied 9 migrations in 10.719s and did not run a second cycle.
+
+**Lessons learned.**
+
+- The parameter binder stores each name once. On engines that use `?`, a repeated `:NAME` becomes two placeholders and one bound value. Acquire, register, and ensure put each name in one source `SELECT`.
+- `TRIM` belongs on `OWNER` only. `CAST AS char(100)` can pad, and a later string compare of the holder has to match. Store, id, and content type keep the casts from `acuranzo_1529.lua`.
+- MySQL and MariaDB report changed rows. A second extend in the same unix second can report `affected_rows` 0 while this holder still owns the lease. Read QueryRef #191 before treating 0 as busy.
+- Test 31 lints the outer expanded migration. `replace_query` stores the inner statement as base64, and a block over 1024 bytes as brotli, so sqruff does not see the acquire or register SQL. A green Test 31 is not proof of that inner DML. The eight live applies are.
+- `PAYLOAD_MARKER` is compiled into the binary from `src/globals.h`. A marker count of 3 after one embed is the code copies plus the trailer. The file tail is one marker and the 8-byte size. `embed_payload.sh` appends, so a second embed on an already-embedded binary stacks a payload. Delete the binary and relink, then embed once.
+- A cycle under 10 seconds makes tests 32–39 run a second time. The footer time includes both. `mig: 0` counts reverse lines. These configs log `Test Migration disabled` and skip the reverse phase. Apply still reached 1543.
+- These migrations are Lua. This project does not use Python to generate them.
+
+**Handoff.**
+
+- Phase 2 waits until Andrew reports the apply on the databases he owns. Do not start it in this sitting.
+- The next free file is `acuranzo_1544.lua`. The next caller-facing QueryRef is #192. Re-check both on disk before writing.
+- QueryRef #188 inserts the lock row. QueryRef #189 does not. Call #188 first, then retry #189. A missing row updates nothing.
+- Phase 4 must not treat a MySQL or MariaDB `affected_rows` of 0 on a same-second extend as busy until QueryRef #191 says another holder owns the row.
+- Cell checks read `scripting_session_export`. An unbound job on a cell-enabled database fails closed.
+- Leave the existing `blobs` table and QueryRefs 181–183 unchanged.
+- `hydrogen`, `hydrogen_debug`, and `hydrogen_release` may still carry the payload from before this packet. The migration tests used `hydrogen_coverage`.
 
 ## Phase 2 — Configuration and Cell Paths
 
@@ -382,13 +421,49 @@ How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for
 
 **Work items.**
 
-- [ ] Parse and validate `BlobCell` and `BlobCellQuotaQueryRef`.
-- [ ] Add cell-aware paths for objects, temp files, and quarantine, and per-cell temp sweeping.
-- [ ] Test path safety and symlinks, and test two databases with separate roots that use the same cell number and sha without colliding.
+- [x] Parse and validate `BlobCell` and `BlobCellQuotaQueryRef`.
+- [x] Add cell-aware paths for objects, temp files, and quarantine, and per-cell temp sweeping.
+- [x] Test path safety and symlinks, and test two databases with separate roots that use the same cell number and sha without colliding.
 
 **Done means.** Paths resolve to the caller's cell when configured and to the existing layout otherwise.
 
 **Exit gate.** `tests/test_10_unity.sh`, `tests/test_74_blob.sh`.
+
+**Status.** Complete 2026-12-29. Exit gate green. Variance: Phase 1 is still packet handed over, and Andrew continued before reporting the apply on the databases he owns. No new migration file and no new QueryRef. The next file is still `acuranzo_1544.lua`. The next caller-facing QueryRef is still #192. SchemaTool was not run. HTTP and Lua do not pass a cell yet, so current call sites and Test 74 stay on the legacy layout.
+
+**Accomplished.**
+
+- `BlobCell` and `BlobCellQuotaQueryRef` are read in `load_database_claim_config` before the absent-key return. `BlobCell` must be a plain identifier, and it requires `ClaimParams`. `BlobCellQuotaQueryRef` requires `BlobCell`, must be a JSON integer from 1 to 999999, and stays 0 when omitted. It is not defaulted to 190. Cleanup frees `blob_cell`. The dump logs the key, the quota, or `BlobCell: off`.
+- `blob_cell_object_path`, `blob_cell_temp_path`, and `blob_cell_quarantine_path` prefix a positive cell. Cell 0 is the legacy path. The unlock file stays at `<root>/.blob-unlock`. A missing cell directory is a valid path and is not created. `lstat` refuses a symlink or a non-directory at the cell or at its `sha256`, `tmp`, or quarantine slot.
+- `blob_sweep_temp` still sweeps `<root>/tmp` with the old failure rules, then walks immediate children whose names are a canonical positive 32-bit decimal. A missing cell `tmp` is skipped. A refused cell is logged and does not take the store down. `blob_stores_open` still ignores the sweep result.
+- `put`, `get`, `probe`, and `reconcile` signatures are unchanged. No payload was regenerated.
+- Trial build `mkq` completed in 4m 46s. The dead-function list is 359. The new cell helpers are not on it.
+- Unity: `config_databases_test_blob_cell` 5/5, `blob_path_test_cell` 3/3, `blob_store_test_cell_sweep` 4/4, `config_databases_test_claim_config` 45/45.
+- Test 91, version 3.2.0, run `test_91_20261229_174402_643522827_1385506`: 2 pass, 0 fail, 162.755s. 2,366 files.
+- Test 10, version 3.5.0, run `test_10_20261229_174716_844714343_1396185`: harness 1438 pass, 0 fail, 97.894s. 13,504/13,504 unit tests. 0 cached. 1,435 executables ran.
+- Test 74, version 1.0.2, run `test_74_20261229_174704_261504270_1395203`: 22 pass, 0 fail, 4.269s. The binary was `hydrogen`.
+
+**Lessons learned.**
+
+- The claim loader returned before optional keys that sit beside `ClaimParams`. Read `BlobCell` before that return, or a connection that sets only the new key is accepted and stored as off.
+- Cell 0 wrappers call the new path functions. That keeps them in the hydrogen link and leaves every current caller on the old layout.
+- `lstat` is the symlink check. A symlink to a real directory is refused, and the sweep does not open it, so a `.part` in the target stays.
+- A missing cell `tmp` is success. A missing legacy `tmp` is still failure, and that failure returns before the cell walk.
+- `BlobCellQuotaQueryRef` has no default. 190 is Release Cell Lock. The accepted range is 1..999999, the same bound as `SessionClaimsQueryRef`.
+- `mkt` deletes `hydrogen_*`. Test 74 then uses `./hydrogen`.
+- `-Wwrite-strings` rejects a string literal assigned to `connection_name`. The Unity fixture uses a `char` array. Cleanup does not free that field.
+
+**Handoff.**
+
+- Phase 3 passes the resolved cell into the new path functions. Do not mutate the shared store `Root`. Unlock and free-space checks stay on the real root. One unlock file serves every cell.
+- Create the cell directory on the first upload only. A read or probe of a missing cell returns not found and creates nothing. There is no fallback from a cell path to the flat layout.
+- Check the claim before metadata or filesystem work. For uploads, check in `blob_api_put_first()` before buffering, and save the cell and user id on `BlobUpload`.
+- Read the cell from `scripting_session_export`. Do not trust the JSON copy of `params._hydrogen`. An unbound job on a cell-enabled database fails closed.
+- A missing, null, zero, string, boolean, float, array, object, negative, or out-of-range cell is 403 `{"error":"Authenticated parameter mismatch","code":"auth_param_mismatch"}`. Log at `LOG_LEVEL_ALERT` with the store, account, and claim name. Do not log the claimed value or the blob content.
+- The directory name is the canonical decimal of a positive 32-bit integer, from 1 through 2147483647.
+- The MySQL and MariaDB same-second `affected_rows` of 0 stays a Phase 4 rule. Read QueryRef #191 before treating 0 as busy.
+- `configuration.md` does not list these keys. Phase 6 owns that page. `lua_api.md` still says per-cell storage is not enabled, which remains true until Phase 3 passes a cell.
+- Do not default `BlobCellQuotaQueryRef`. Do not assign file 1544 or QueryRef #192 unless a later phase needs them, and re-check the disk first. Do not run SchemaTool. Phase 1 is still waiting on Andrew's apply report.
 
 ## Phase 3 — Cell Enforcement
 
@@ -532,3 +607,11 @@ Update `tests/isolation/verify-isolation.mjs`, `tests/isolation/fixture.mjs`, an
 ### 2026-12-29 — Phase 0
 
 Andrew opened Blob Auth and confirmed the lease: `cell_id` `${INTEGER}`, `owner` `${VARCHAR_100}`, `expires_unix` `${INTEGER_BIG}`; 30-second lease the holder may extend; 2 seconds of retries, then 503 `{"error":"busy"}`. Disk check: next file `acuranzo_1535.lua`, next caller-facing QueryRef #185. Test 31 `test_31_20261229_162332_620217682_952413` is 5297/5297 in 159.214s. Test 10 `test_10_20261229_162612_453717398_1020069` is harness 4/4 in 13.577s, with 13,492/13,492 unit tests served from cache and 0 binaries executed. Test 74 `test_74_20261229_162626_246599590_1023835` is 22/22 in 2.168s. No source change. Phase 1 is next.
+
+### 2026-12-29 — Phase 1
+
+Packet handed over. Files `acuranzo_1535.lua` through `acuranzo_1543.lua`. QueryRefs #185–#191. No C change. SchemaTool was not run. Test databases report `APPLY = 1543`. Test 98 `test_98_20261229_170444_744723479_1129830` is 2/2 in 9.886s. Test 31 `test_31_20261229_170444_737362986_1129823` is 5369/5369 in 131.310s. Engine tests are 6/6: PostgreSQL `test_32_20261229_170742_182382733_1261257` 4.779s, MySQL `test_33_20261229_170742_188153096_1261262` 7.912s, SQLite `test_34_20261229_170742_214734194_1261277` 4.082s, DB2 `test_35_20261229_170742_230810370_1261300` 11.572s, MariaDB `test_36_20261229_170742_305661870_1261327` 16.913s, Firebird `test_37_20261229_170742_319399764_1261361` 6.506s, YugabyteDB `test_38_20261229_170742_402403806_1261400` 12.628s (9 migrations in 10.719s), MSSQL `test_39_20261229_170742_376191986_1261401` 8.025s. Live reverse was not run. Phase 2 waits on Andrew's apply report. Next file is `acuranzo_1544.lua`. Next caller-facing QueryRef is #192.
+
+### 2026-12-29 — Phase 2
+
+Andrew continued before reporting the owner apply. Phase 1 stays packet handed over. `BlobCell` and `BlobCellQuotaQueryRef` are parsed on the database connection. Cell 0 keeps the legacy paths. A positive cell prefixes object, temp, and quarantine paths. Symlinks are refused. Temp sweep covers canonical cell directories and still sweeps `<root>/tmp`. No new file and no new QueryRef. Test 91 `test_91_20261229_174402_643522827_1385506` is 2/2 in 162.755s. Test 10 `test_10_20261229_174716_844714343_1396185` is 13,504/13,504 in 97.894s, with 0 cached and 1,435 executables run. Test 74 `test_74_20261229_174704_261504270_1395203` is 22/22 in 4.269s on `hydrogen`. Phase 3 has not started.

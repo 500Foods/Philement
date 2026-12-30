@@ -521,23 +521,20 @@ BlobUnlockStatus blob_unlock(const BlobStoreConfig *store) {
     return BLOB_UNLOCK_OPEN;
 }
 
-bool blob_sweep_temp(const BlobStoreConfig *store, time_t now) {
-    char dirpath[PATH_MAX];
+bool blob_sweep_temp_dir(const BlobStoreConfig *store, const char *dirpath,
+                         time_t now, bool missing_ok) {
     DIR *dir;
     int removed = 0;
     time_t limit;
 
-    if (!store || !store->Root || store->Root[0] != '/') {
-        return false;
-    }
-    if (store->TempMaxAgeHours < 1 || store->TempMaxAgeHours > BLOBS_MAX_TEMP_AGE_HOURS) {
-        return false;
-    }
-    if (!blob_join(dirpath, sizeof(dirpath), store->Root, "tmp")) {
+    if (!store || !dirpath) {
         return false;
     }
     dir = opendir(dirpath);
     if (!dir) {
+        if (missing_ok && errno == ENOENT) {
+            return true;
+        }
         log_this(SR_BLOB, "Blobs store \"%s\" could not read temp: %s", LOG_LEVEL_ERROR, 2,
                  blob_store_label(store), strerror(errno));
         return false;
@@ -579,6 +576,64 @@ bool blob_sweep_temp(const BlobStoreConfig *store, time_t now) {
                  LOG_LEVEL_STATE, 2, blob_store_label(store), removed);
     }
     return true;
+}
+
+bool blob_sweep_cell_temps(const BlobStoreConfig *store, time_t now) {
+    DIR *dir;
+    bool ok = true;
+
+    if (!store || !store->Root || store->Root[0] != '/') {
+        return false;
+    }
+    dir = opendir(store->Root);
+    if (!dir) {
+        log_this(SR_BLOB, "Blobs store \"%s\" could not read cells: %s", LOG_LEVEL_ERROR, 2,
+                 blob_store_label(store), strerror(errno));
+        return false;
+    }
+    for (;;) {
+        struct dirent *ent = readdir(dir);
+        int32_t cell = 0;
+        char cell_root[PATH_MAX];
+        char tmp[PATH_MAX];
+
+        if (!ent) {
+            break;
+        }
+        if (!blob_cell_dirname_ok(ent->d_name, &cell)) {
+            continue;
+        }
+        if (!blob_cell_root(store->Root, cell, cell_root, sizeof(cell_root))) {
+            log_this(SR_BLOB, "Blobs store \"%s\" refused cell %d", LOG_LEVEL_ERROR, 2,
+                     blob_store_label(store), (int)cell);
+            ok = false;
+            continue;
+        }
+        if (!blob_join(tmp, sizeof(tmp), cell_root, "tmp") ||
+            !blob_sweep_temp_dir(store, tmp, now, true)) {
+            ok = false;
+        }
+    }
+    closedir(dir);
+    return ok;
+}
+
+bool blob_sweep_temp(const BlobStoreConfig *store, time_t now) {
+    char dirpath[PATH_MAX];
+
+    if (!store || !store->Root || store->Root[0] != '/') {
+        return false;
+    }
+    if (store->TempMaxAgeHours < 1 || store->TempMaxAgeHours > BLOBS_MAX_TEMP_AGE_HOURS) {
+        return false;
+    }
+    if (!blob_join(dirpath, sizeof(dirpath), store->Root, "tmp")) {
+        return false;
+    }
+    if (!blob_sweep_temp_dir(store, dirpath, now, false)) {
+        return false;
+    }
+    return blob_sweep_cell_temps(store, now);
 }
 
 bool blob_store_is_ready(size_t index) {

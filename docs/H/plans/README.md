@@ -83,7 +83,7 @@ Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed,
 
 ### [BLOB AUTH PLAN](/docs/H/plans/BLOB_AUTH_PLAN.md)
 
-Per-cell blob folders (`BlobCell`). Design questions answered 2026-12-29. Session Claims closed the same day. Phase 0 closed 2026-12-29: next file `acuranzo_1535.lua`, next caller-facing QueryRef #185, and the cell-lock lease is `cell_id`, `owner`, and `expires_unix`. No source, migration, or config has been changed for cells. `BlobCell` is not parsed. Phase 1 is next.
+Per-cell blob folders (`BlobCell`). Design questions answered 2026-12-29. Session Claims closed the same day. Phase 0 closed 2026-12-29. Phase 1 is packet handed over the same day: `acuranzo_1535.lua` through `acuranzo_1543.lua`, QueryRefs #185–#191. Test databases report `APPLY = 1543`. SchemaTool was not run. Phase 2 closed 2026-12-29: `BlobCell` is parsed, and cell paths resolve when a caller passes a positive cell. HTTP and Lua still use the legacy layout. Phase 3 has not started.
 
 ### [OATH 21 PLAN](/docs/H/plans/OAUTH_21_PLAN.md)
 

@@ -53,6 +53,21 @@ typedef enum BlobExistingKind {
 bool blob_id_ok(const char *id);
 bool blob_uuid_ok(const char *uuid);
 bool blob_join(char *buf, size_t buflen, const char *root, const char *rel);
+/* cell 0 is the legacy layout directly under root. A positive cell is
+ * <root>/<cell>/, rendered as a canonical decimal. The unlock file stays
+ * at <root>/.blob-unlock and is not cell-scoped. */
+bool blob_cell_name(int32_t cell, char *buf, size_t buflen);
+bool blob_cell_dirname_ok(const char *name, int32_t *out);
+bool blob_dir_slot_ok(const char *path);
+bool blob_cell_root(const char *root, int32_t cell, char *buf, size_t buflen);
+bool blob_path_under_cell(const char *root, int32_t cell, const char *rel,
+                          char *buf, size_t buflen);
+bool blob_cell_object_path(const char *root, int32_t cell, const char *id,
+                           char *buf, size_t buflen);
+bool blob_cell_temp_path(const char *root, int32_t cell, const char *uuid,
+                         char *buf, size_t buflen);
+bool blob_cell_quarantine_path(const char *root, int32_t cell, const char *uuid,
+                               char *buf, size_t buflen);
 bool blob_object_path(const char *root, const char *id, char *buf, size_t buflen);
 bool blob_temp_path(const char *root, const char *uuid, char *buf, size_t buflen);
 bool blob_quarantine_path(const char *root, const char *uuid, char *buf, size_t buflen);
@@ -92,6 +107,9 @@ bool blob_unlock_matches(const BlobStoreConfig *store, const char *path);
 BlobPublishStatus blob_publish(const BlobStoreConfig *store, const char *id,
                                const unsigned char *plain, size_t plain_len);
 BlobUnlockStatus blob_unlock(const BlobStoreConfig *store);
+bool blob_sweep_temp_dir(const BlobStoreConfig *store, const char *dirpath,
+                         time_t now, bool missing_ok);
+bool blob_sweep_cell_temps(const BlobStoreConfig *store, time_t now);
 bool blob_sweep_temp(const BlobStoreConfig *store, time_t now);
 void blob_stores_open(const BlobsConfig *blobs);
 bool blob_store_is_ready(size_t index);

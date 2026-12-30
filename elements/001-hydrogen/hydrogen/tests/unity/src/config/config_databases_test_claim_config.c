@@ -33,7 +33,7 @@ static void test_claim_config_thirty_two_entries(void);
 static void test_claim_config_name_at_limit(void);
 static void test_claim_config_session_key_at_limit(void);
 static void test_claim_config_ref_at_limit(void);
-static void test_claim_config_blobcell_ignored(void);
+static void test_claim_config_blobcell_stored(void);
 static void test_claim_config_disabled_valid(void);
 static void test_claim_config_object_format(void);
 static void test_claim_config_dump_lines(void);
@@ -411,7 +411,7 @@ static void test_claim_config_ref_at_limit(void) {
     release_config(&config, root);
 }
 
-static void test_claim_config_blobcell_ignored(void) {
+static void test_claim_config_blobcell_stored(void) {
     AppConfig config;
     json_t* root = NULL;
     json_t* conn = base_conn();
@@ -428,6 +428,8 @@ static void test_claim_config_blobcell_ignored(void) {
     TEST_ASSERT_EQUAL_INT(1, count);
     TEST_ASSERT_EQUAL_INT(SESSION_CLAIMS_QUERY_REF_DEFAULT,
                           config.databases.connections[0].session_claims_query_ref);
+    TEST_ASSERT_EQUAL_STRING("tree_id", config.databases.connections[0].blob_cell);
+    TEST_ASSERT_EQUAL_INT(0, config.databases.connections[0].blob_cell_quota_query_ref);
     release_config(&config, root);
 }
 
@@ -947,7 +949,7 @@ int main(void) {
     RUN_TEST(test_claim_config_name_at_limit);
     RUN_TEST(test_claim_config_session_key_at_limit);
     RUN_TEST(test_claim_config_ref_at_limit);
-    RUN_TEST(test_claim_config_blobcell_ignored);
+    RUN_TEST(test_claim_config_blobcell_stored);
     RUN_TEST(test_claim_config_disabled_valid);
     RUN_TEST(test_claim_config_object_format);
     RUN_TEST(test_claim_config_dump_lines);

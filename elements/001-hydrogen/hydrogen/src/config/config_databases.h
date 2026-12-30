@@ -70,6 +70,11 @@ typedef struct DatabaseConnection {
     char* required_auth_params[MAX_CLAIM_PARAMS];
     int required_auth_param_count;
     int session_claims_query_ref;
+    /* Blob cells. blob_cell is NULL when the key is absent. It is the
+     * session-object key name, such as tree_id, never session.tree_id.
+     * blob_cell_quota_query_ref is 0 when no quota query is configured. */
+    char* blob_cell;
+    int blob_cell_quota_query_ref;
 } DatabaseConnection;
 
 // Structure for overall database configuration
@@ -129,10 +134,11 @@ void dump_database_config(const DatabaseConfig* config);
 // Load database configuration from JSON
 bool load_database_config(json_t* root, struct AppConfig* config);
 
-/* ClaimParams, RequiredAuthParams, and SessionClaimsQueryRef on one connection.
- * Absent keys leave the claim fields zero and return true. A present key of
- * the wrong JSON type, or a path that is not user_id or session.<identifier>,
- * logs LOG_LEVEL_ERROR and returns false. */
+/* ClaimParams, RequiredAuthParams, SessionClaimsQueryRef, BlobCell, and
+ * BlobCellQuotaQueryRef on one connection. Absent keys leave the fields
+ * zero and return true. A present key of the wrong JSON type, a path that
+ * is not user_id or session.<identifier>, or a BlobCell value that is not
+ * a plain identifier logs LOG_LEVEL_ERROR and returns false. */
 bool load_database_claim_config(const json_t* conn_obj, DatabaseConnection* conn);
 bool database_claim_config_fail(DatabaseConnection* conn, const char* detail);
 bool database_claim_token_ok(const char* token);
