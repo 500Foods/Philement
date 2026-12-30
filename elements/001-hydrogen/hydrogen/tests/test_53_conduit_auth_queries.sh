@@ -12,6 +12,7 @@
 # analyze_conduit_results()
 
 # CHANGELOG
+# 1.3.0 - 2026-12-29 - Unused ACCOUNT_ID on an auth batch item stays success
 # 1.2.0 - 2026-11-09 - Engines filtered by HYDROGEN_ENGINES (exercise_filter_config)
 # 1.1.4 - 2026-10-30 - Score a conduit server startup failure as a FAIL
 # 1.1.3 - 2026-10-01 - Eighth engine: MSSQL (Demo_MS, schema demoms)
@@ -36,7 +37,7 @@ TEST_NAME="Conduit Auth Queries"
 TEST_ABBR="CAM"
 TEST_NUMBER="53"
 TEST_COUNTER=0
-TEST_VERSION="1.2.0"
+TEST_VERSION="1.3.0"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "$(dirname "${BASH_SOURCE[0]}")/lib/framework.sh"
@@ -136,6 +137,41 @@ EOF
         # shellcheck disable=SC2310 # We want to continue even if the test fails
         if validate_conduit_request "${base_url}/api/conduit/auth_queries" "POST" "${payload}" "200" "${response_file}" "${jwt_token}" "${db_engine} Auth Multiple Queries: Lookups List + Themes"; then
             tests_passed=$(( tests_passed + 1 ))
+        fi
+        total_tests=$(( total_tests + 1 ))
+
+        # Unused parameters, including a claim-shaped name, do not fail the item.
+        local payload_unused
+        payload_unused=$(cat <<EOF
+{
+  "queries": [
+    {
+      "query_ref": 30,
+      "params": {
+        "INTEGER": {
+          "ACCOUNT_ID": 1
+        }
+      }
+    }
+  ]
+}
+EOF
+)
+
+        local response_file_unused="${result_file}.auth_unused_${db_engine}.json"
+
+        # shellcheck disable=SC2310 # We want to continue even if the test fails
+        if validate_conduit_request "${base_url}/api/conduit/auth_queries" "POST" "${payload_unused}" "200" "${response_file_unused}" "${jwt_token}" "${db_engine} Auth Multiple Queries: Unused ACCOUNT_ID"; then
+            tests_passed=$(( tests_passed + 1 ))
+        fi
+        total_tests=$(( total_tests + 1 ))
+
+        print_subtest "${TEST_NUMBER}" "${TEST_COUNTER}" "Unused ACCOUNT_ID item success (${db_engine})"
+        if jq -e '.results[0].success == true and (.results[0].message | tostring | contains("Unused Parameters"))' "${response_file_unused}" >/dev/null; then
+            print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 0 "Unused ACCOUNT_ID item succeeded (${db_engine})"
+            tests_passed=$(( tests_passed + 1 ))
+        else
+            print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "Unused ACCOUNT_ID item did not succeed (${db_engine})"
         fi
         total_tests=$(( total_tests + 1 ))
 

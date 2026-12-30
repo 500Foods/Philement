@@ -90,6 +90,9 @@ static void test_process_query_parameters_valid_params_success(void);
 static void test_process_query_parameters_unused_params_with_warning(void);
 static void test_process_query_parameters_invalid_param_types(void);
 static void test_process_query_parameters_combined_messages(void);
+static void test_process_query_parameters_ex_unused_is_warning(void);
+static void test_process_query_parameters_ex_missing_is_error(void);
+static void test_process_query_parameters_ex_invalid_type_is_error(void);
 static void test_select_query_queue_with_error_handling_success(void);
 static void test_select_query_queue_with_error_handling_failure(void);
 static void test_generate_query_id_with_error_handling_success(void);
@@ -187,6 +190,82 @@ void test_process_query_parameters_invalid_param_types(void) {
     free(result);
 }
 
+static void free_processed(json_t *params, ParameterList *param_list,
+                           char *converted_sql, TypedParameter **ordered_params,
+                           char *warning) {
+    json_decref(params);
+    free_parameter_list(param_list);
+    free(converted_sql);
+    free(ordered_params);
+    free(warning);
+}
+
+void test_process_query_parameters_ex_unused_is_warning(void) {
+    json_t *params = json_object();
+    json_t *integer_obj = json_object();
+    json_t *string_obj = json_object();
+    ParameterList *param_list = NULL;
+    char *converted_sql = NULL;
+    TypedParameter **ordered_params = NULL;
+    size_t param_count = 0;
+    char *warning = NULL;
+    char *error;
+
+    json_object_set_new(integer_obj, "userId", json_integer(123));
+    json_object_set_new(params, "INTEGER", integer_obj);
+    json_object_set_new(string_obj, "unusedParam", json_string("extra"));
+    json_object_set_new(params, "STRING", string_obj);
+
+    error = process_query_parameters_ex(params, test_cache_entry, test_db_queue,
+                                        &param_list, &converted_sql, &ordered_params,
+                                        &param_count, &warning);
+    TEST_ASSERT_NULL(error);
+    TEST_ASSERT_NOT_NULL(warning);
+    TEST_ASSERT_NOT_NULL(strstr(warning, "Unused Parameters"));
+    TEST_ASSERT_NULL(strstr(warning, "Unused parameters:"));
+    free_processed(params, param_list, converted_sql, ordered_params, warning);
+}
+
+void test_process_query_parameters_ex_missing_is_error(void) {
+    json_t *params = json_object();
+    ParameterList *param_list = NULL;
+    char *converted_sql = NULL;
+    TypedParameter **ordered_params = NULL;
+    size_t param_count = 0;
+    char *warning = NULL;
+    char *error;
+
+    error = process_query_parameters_ex(params, test_cache_entry, test_db_queue,
+                                        &param_list, &converted_sql, &ordered_params,
+                                        &param_count, &warning);
+    TEST_ASSERT_NOT_NULL(error);
+    TEST_ASSERT_NULL(warning);
+    TEST_ASSERT_NOT_NULL(strstr(error, "userId"));
+    free(error);
+    free_processed(params, param_list, converted_sql, ordered_params, NULL);
+}
+
+void test_process_query_parameters_ex_invalid_type_is_error(void) {
+    json_t *params = json_object();
+    json_t *string_obj = json_object();
+    ParameterList *param_list = NULL;
+    char *converted_sql = NULL;
+    TypedParameter **ordered_params = NULL;
+    size_t param_count = 0;
+    char *warning = NULL;
+    char *error;
+
+    json_object_set_new(string_obj, "userId", json_integer(123));
+    json_object_set_new(params, "STRING", string_obj);
+    error = process_query_parameters_ex(params, test_cache_entry, test_db_queue,
+                                        &param_list, &converted_sql, &ordered_params,
+                                        &param_count, &warning);
+    TEST_ASSERT_NOT_NULL(error);
+    TEST_ASSERT_NULL(warning);
+    free(error);
+    free_processed(params, param_list, converted_sql, ordered_params, NULL);
+}
+
 void test_process_query_parameters_combined_messages(void) {
     // Test scenario where both unused warning and validation message exist
     // This would require a more complex setup with validation messages
@@ -264,6 +343,9 @@ int main(void) {
     RUN_TEST(test_process_query_parameters_unused_params_with_warning);
     RUN_TEST(test_process_query_parameters_invalid_param_types);
     RUN_TEST(test_process_query_parameters_combined_messages);
+    RUN_TEST(test_process_query_parameters_ex_unused_is_warning);
+    RUN_TEST(test_process_query_parameters_ex_missing_is_error);
+    RUN_TEST(test_process_query_parameters_ex_invalid_type_is_error);
 
     // Error handling helper tests
     RUN_TEST(test_select_query_queue_with_error_handling_success);

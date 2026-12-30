@@ -81,6 +81,8 @@ Validation runs when the configuration loads. A bad value stops startup. The log
 - `RequiredAuthParams` or `SessionClaimsQueryRef` without `ClaimParams` is rejected.
 - An empty `ClaimParams` object is rejected. Omitting `ClaimParams` leaves the feature off.
 - A `session.*` path stores a positive `SessionClaimsQueryRef`. When the key is omitted, Hydrogen uses 184. Whether that query row exists is checked when a token is minted. A successful row stores that JSON object on the token as `session`. A missing query, a failed query, or a result that is not one JSON object refuses the token. Renewal runs the query again.
+- `BlobCell` requires `ClaimParams`. It is one identifier, the same shape as a claim name. It names a key in the token `session` object. `tree_id` reads `session.tree_id`. A path such as `session.tree_id` is rejected.
+- `BlobCellQuotaQueryRef` requires `BlobCell`. It is a JSON integer from 1 to 999999. The application supplies that query. Hydrogen binds `CELL_ID` and reads one integer `quota_bytes`. Omitting it leaves the quota check off.
 
 ### Parameter naming rule
 
@@ -96,7 +98,7 @@ A mapped parameter is checked when the request contains it. It must be one JSON 
 
 Get Session Claims is QueryRef #184, [acuranzo_1534.lua](/elements/002-helium/acuranzo/migrations/acuranzo_1534.lua). The query type is internal SQL. The column is `session_claims`. The bind is `:ACCOUNTID`. Hydrogen calls it only when `ClaimParams` is configured.
 
-The Blob API does not read `session`. Paths, registry queries, upload tokens, and responses stay as documented in [Blob endpoints](/docs/H/api/blob/blob_endpoints.md). Per-cell folders are [Blob Auth](/docs/H/plans/BLOB_AUTH_PLAN.md) and are not enabled.
+When `BlobCell` is set, blob HTTP and `H.blob` read that session key and store objects under `<root>/<cell>/`. An omitted `BlobCell` leaves the legacy layout. The routes and the quota response are in [Blob endpoints](/docs/H/api/blob/blob_endpoints.md). The folder layout is in [blob_operator.md](/docs/H/api/blob/blob_operator.md).
 
 A script or MCP tool invoked with a Hydrogen JWT enforces the same integers on `H.query`, `H.altquery`, and `H.authquery`. Lua sets the handle error to `Missing required authenticated parameter: <name>` or `Authenticated parameter mismatch` and does not submit the query. That path does not use the HTTP codes above. The Orchestrator and webhook jobs are not checked on `H.query` or `H.altquery`.
 

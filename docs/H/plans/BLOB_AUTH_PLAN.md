@@ -4,9 +4,9 @@
 
 **Date:** 2026-12-29 (PCT)
 **Author:** Amaranth (for Andrew)
-**Status:** Phase 2 complete 2026-12-29. Phase 1 remains packet handed over: `acuranzo_1535.lua` through `acuranzo_1543.lua`, caller-facing QueryRefs #185–#191. The eight test databases report `APPLY = 1543`. SchemaTool was not run. Andrew has not reported the apply on the databases he owns. `BlobCell` and `BlobCellQuotaQueryRef` are parsed. Cell paths and per-cell temp sweeps are in place. HTTP and Lua still use the legacy layout. Next file is `acuranzo_1544.lua`. Next caller-facing QueryRef is #192. Re-check both before writing another file. Phase 3 has not started.
+**Status:** Phase 4 complete 2026-12-29. Phase 1 remains packet handed over: `acuranzo_1535.lua` through `acuranzo_1543.lua`, caller-facing QueryRefs #185–#191. The eight test databases report `APPLY = 1543`. SchemaTool was not run. Andrew has not reported the apply on the databases he owns. `GET /api/blob/{store}/usage` and `H.blob.usage` report the caller's cell. A configured `BlobCellQuotaQueryRef` blocks a new upload that would pass that cell's plaintext quota. Next file is `acuranzo_1544.lua`. Next caller-facing QueryRef is #192. Re-check both before writing another file. Phase 5 has not started.
 **Target:** Hydrogen Blob API, blob storage core, blob registry, Lua `H.blob`. Adoption by amanapada is an appendix.
-**Related:** [`SESSION_CLAIMS_COMPLETE.md`](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md), [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md), [`blob_operator.md`](/docs/H/api/blob/blob_operator.md)
+**Related:** [`SESSION_CLAIMS_COMPLETE.md`](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md), [`SESSION_CLAIMS_SUPPLEMENT.md`](/docs/H/plans/SESSION_CLAIMS_SUPPLEMENT.md), [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md), [`blob_operator.md`](/docs/H/api/blob/blob_operator.md)
 
 ## Decision
 
@@ -312,9 +312,9 @@ amanapada runs several Hydrogen replicas on one shared filesystem. The existing 
 | --- | --- | --- | --- |
 | 0 | Baseline and numbering | Easy | Complete 2026-12-29 |
 | 1 | Acuranzo cell registry and locks | Medium | Packet handed over 2026-12-29 |
-| 2 | Configuration and cell paths | Medium | |
-| 3 | Cell enforcement for HTTP and Lua | Medium | |
-| 4 | Usage and quotas | Medium | |
+| 2 | Configuration and cell paths | Medium | Complete 2026-12-29 |
+| 3 | Cell enforcement for HTTP and Lua | Medium | Complete 2026-12-29 |
+| 4 | Usage and quotas | Medium | Complete 2026-12-29 |
 | 5 | amanapada preparation and migration | Medium | |
 | 6 | Docs and full regression | Easy | |
 
@@ -473,15 +473,50 @@ How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for
 
 **Work items.**
 
-- [ ] Carry validated claims through immediate HTTP requests and buffered uploads.
-- [ ] Enforce cells for GET, info, probe, PUT, reconcile, and all Lua `H.blob` functions.
-- [ ] Return identical 404 responses for another cell's blob and a nonexistent blob.
-- [ ] Return the session-claims security error for a missing or invalid cell claim.
-- [ ] Bind upload tokens to database and cell; make `created` reflect the caller's cell.
+- [x] Carry validated claims through immediate HTTP requests and buffered uploads.
+- [x] Enforce cells for GET, info, probe, PUT, reconcile, and all Lua `H.blob` functions.
+- [x] Return identical 404 responses for another cell's blob and a nonexistent blob.
+- [x] Return the session-claims security error for a missing or invalid cell claim.
+- [x] Bind upload tokens to database and cell; make `created` reflect the caller's cell.
 
 **Done means.** Two cells are isolated in both directions for photos, documents, and audio; unconfigured stores pass existing tests.
 
 **Exit gate.** `tests/test_74_blob.sh`, `tests/test_10_unity.sh`, `tests/test_43_scripting.sh`, `tests/test_11_leaks_like_a_sieve.sh`, `tests/test_91_cppcheck.sh`.
+
+**Status.** Complete 2026-12-29. Exit gate green. Variance: Phase 1 is still packet handed over, and Andrew has not reported the apply on the databases he owns. No new migration file and no new QueryRef. The next file is still `acuranzo_1544.lua`. The next caller-facing QueryRef is still #192. SchemaTool was not run. No payload was regenerated. `configuration.md` and `lua_api.md` were left for Phase 6.
+
+**Accomplished.**
+
+- HTTP resolves the cell from `jwt.claims->session` while that session is alive. `blob_api_put_first` does it before buffering and stores the cell and user id on `BlobUpload`. A missing store stays 404. A method that is not allowed stays 405. A down store still resolves the cell, so a bad claim is 403 before 503. The denial body is `{"error":"Authenticated parameter mismatch","code":"auth_param_mismatch"}`.
+- GET, info, probe, PUT, and reconcile pass the cell. Lua `H.blob` put, probe, get, and info call `H_lua_blob_select_cell`, which reads `scripting_session_export`. An unbound job on a cell-enabled database returns `Authenticated parameter mismatch`. A bound job uses the trusted database. Cell 0 and an unset `BlobCell` call `blob_put`, `blob_probe`, `blob_get`, `blob_reconcile`, `blob_register_row`, and the legacy token sign and accept.
+- A positive cell uses `<root>/<cell>/` for objects, temp, and quarantine. The directory is created on the first accepted upload. A read or probe of a missing cell returns not found and creates nothing. Symlinks are refused. Unlock and free-space checks stay on the real store root. The shared `BlobStoreConfig` is not mutated.
+- Registry queries switch only when the cell is positive: #185 register, #186 get, #187 list. QueryRefs 181–183 stay the cell-0 path. `created` follows `affected_rows`: a same-cell duplicate is false, and the same sha in another cell is an independent file and true. A cell row whose file is missing is 404. A legacy get of a bad tag stays 500.
+- Another cell's blob and a missing blob both return 404 `{"error":"not found"}`. A cell-enabled response queues `Cache-Control: private, no-store`. A cell token's canonical text includes the database and the cell. A cell-0 token keeps the existing text.
+- Unity covers two-cell isolation for a PNG (`image/png`), a PDF (`application/pdf`), and a WAV body (`application/octet-stream`), plus the claim rules, the token binding, the identical 404 bodies, and the Lua trusted-database path. `blob_cell_test_session` 3/3, `blob_core_test_cell` 3/3, `blob_token_test_cell` 2/2, `blob_http_test_cell` 2/2, `scripting_api_blob_test_cell` 4/4.
+- Trial build `mkq` completed in 2m 58s. The dead-function list is 359 of 3654. The only blob names on it are `blob_repo_set_executor`, `blob_repo_set_hooks`, `blob_set_free_space_fn`, and `blob_set_inflight_hook`.
+- Test 74, version 1.0.2, run `test_74_20261229_184534_421631899_1754400`: 22 pass, 0 fail, 2.061s, binary `hydrogen_debug`.
+- Test 10, version 3.5.0, run `test_10_20261229_184536_553675220_1755113`: harness 1443 pass, 0 fail, 85.130s. 13,518/13,518 unit tests. 0 cached. 1,440 executables ran. Unity coverage 77.821% (64,006/82,248 lines, 467/468 files).
+- Test 43, version 2.10.0, run `test_43_20261229_184701_883342769_1798941`: 55 pass, 0 fail, 19.280s. 16/16 engine variants. Binary `hydrogen_debug`.
+- Test 11, version 4.3.0, run `test_11_20261229_184721_557675050_1754354`: 6 pass, 0 fail, 0.597s. Direct leaks 0. Indirect leaks 0.
+- Test 91, version 3.2.0, run `test_91_20261229_184515_352408951_1751069`: 2 pass, 0 fail, 8.295s. 2,372 files.
+
+**Lessons learned.**
+
+- A JSON integer from 1 through 2147483647 is a ready cell. The log check has to reject some other value, such as the string `424242`, and then assert that text is absent from the alert. The alert names the store, the account, and the claim.
+- Calling only the `*_in` functions drops `blob_put`, `blob_get`, `blob_probe`, `blob_reconcile`, `blob_register_row`, `blob_api_token_sign`, and `blob_api_token_accept` from the hydrogen link. The cell-0 branch has to call those wrappers. The dead count returned to 359.
+- `snprintf` of a `PATH_MAX` root plus a suffix into a `PATH_MAX` buffer fails `-Werror=format-truncation`. `blob_join` is the path builder.
+- `scripting_session_export` takes `const lua_State *`. `H_lua_blob_select_cell` has to match, or cppcheck reports `constParameterPointer`.
+- Once `hydrogen_debug` exists, `find_hydrogen_binary` selects it ahead of `./hydrogen`. Test 74 on that binary stayed 22/22.
+- A probe-miss token is unstable across a one-second boundary. The identity test raises `ProbeMinBytes` above the body so the miss has no token field.
+
+**Handoff.**
+
+- Phase 4 adds the usage endpoint and the Lua usage function, and enforces `BlobCellQuotaQueryRef` on uploads, including concurrent uploads. Do not default that ref. 190 is Release Cell Lock.
+- The lease is still the Phase 0 decision: call #188, then retry #189; 30 seconds; the holder may extend; 2 seconds, then 503 `{"error":"busy"}`. On MySQL and MariaDB, read #191 before treating a same-second `affected_rows` of 0 as busy.
+- Re-check the next file and QueryRef on disk before writing. They are `acuranzo_1544.lua` and #192 until something else lands. Do not run SchemaTool. Phase 1 is still waiting on Andrew's apply report.
+- `docs/H/core/subsystems/scripting/lua_api.md` still says `H.blob` does not read `session`, that a configured `ClaimParams` object does not change these calls, and that per-cell storage is not enabled. Those three claims are now false when `BlobCell` is set. Phase 6 owns that page and `configuration.md`.
+- Keep the cell-0 branches calling the legacy wrappers. The dead-function list stays 359. Do not add the four blob names above to `tests/.static-baseline.txt`.
+- Unlock and free-space checks stay on the real root. One unlock file serves every cell. Create the cell directory on the first accepted upload only.
 
 ## Phase 4 — Usage and Quotas
 
@@ -491,14 +526,47 @@ How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for
 
 **Work items.**
 
-- [ ] Add the usage endpoint and Lua usage function.
-- [ ] Enforce `BlobCellQuotaQueryRef` in shared upload code, including concurrent uploads.
-- [ ] Test binary quota values and "MB"/"GB" display.
-- [ ] Test duplicate uploads, exact quota, quota exceeded, query failure, and values above 2 GiB.
+- [x] Add the usage endpoint and Lua usage function.
+- [x] Enforce `BlobCellQuotaQueryRef` in shared upload code, including concurrent uploads.
+- [x] Test binary quota values and "MB"/"GB" display.
+- [x] Test duplicate uploads, exact quota, quota exceeded, query failure, and values above 2 GiB.
 
 **Done means.** No HTTP or Lua upload can exceed a configured quota.
 
 **Exit gate.** `tests/test_74_blob.sh`, `tests/test_10_unity.sh`, `tests/test_11_leaks_like_a_sieve.sh`.
+
+**Status.** Complete 2026-12-29. Exit gate green. Variance: Phase 1 is still packet handed over, and Andrew has not reported the apply on the databases he owns. No new migration file and no new QueryRef. The next file is still `acuranzo_1544.lua`. The next caller-facing QueryRef is still #192. SchemaTool was not run. No payload was regenerated. `configuration.md` and `lua_api.md` were left for Phase 6.
+
+**Accomplished.**
+
+- `GET /api/blob/{store}/usage` and `H.blob.usage` report the caller's own cell. The path does not accept a cell. Any JWT of the database may call it. The JSON fields are `store`, `cell`, `files`, `bytes`, `stored_bytes`, and, when a quota is configured, `quota_bytes`. `quota` is added only when the byte count is an exact binary unit: `0` is `0 MB`, an exact multiple of 1,073,741,824 at or above 1 GiB is `N GB`, and any other exact multiple of 1,048,576 is `N MB`. `500 MB` is 524,288,000 bytes. `5 GB` is 5,368,709,120 bytes.
+- `bytes` is the plaintext sum (stored length minus 36) and is the quota measure. The walk uses the cell's `sha256/` tree, skips a regular file shorter than 36 bytes, and refuses a symlink. A missing cell directory is zero usage. Cell 0 walks `<root>/sha256`, omits `quota_bytes`, and does not take a lock.
+- The operator quota query is not a Helium migration. It binds `INTEGER` `CELL_ID` once and returns one JSON row whose integer column is `quota_bytes`. Zero is valid and allows no new bytes. A value above `INT32_MAX` is valid. Zero rows, multiple rows, a missing column, a non-integer, or a negative value is `BLOB_STATUS_ERROR` (HTTP 500). An unset ref, a NULL connection, or cell 0 means there is no quota. A ref outside 1..999999 is an error. 190 stays Release Cell Lock.
+- Every cell upload takes the lease (#188 ensure, #189 acquire, #191 read-back, #190 release) before the cell directory is created. The lease is 30 seconds. The holder may extend. `blob_cell_lock_wait_sec` is 2. After that the upload returns 503 `{"error":"busy"}`. A same-second `affected_rows` of 0 is held when #191 still names this owner. A confirm read with zero or multiple rows is an error. A one-row null or different owner is busy. A writer probe takes the same lease. A non-writer probe does not.
+- A healthy existing file is a duplicate. It is allowed at or over quota, including quota 0, and it does not call the quota query, so a missing registry row can still be healed. New bytes are refused with 507 `{"error":"quota exceeded","code":"blob_cell_quota_exceeded"}` and nothing is written. A failed quota query also writes nothing. Usage sums every store of this process for that cell and counts each root once.
+- Unity `blob_quota_test_enforce` is 9/9. It covers the labels, the usage JSON, an exact quota, quota 0, a duplicate over quota, six invalid query results, 5,368,709,120 bytes, a busy lease, a same-second extend, a stolen confirm, two roots summed once, and `H.blob.usage`.
+- Trial build `mkt` completed in 3m 30s after the new files, and the following `mkq` completed in 2m 58s. The dead-function list is 359 of 3680. The only blob names on it are `blob_repo_set_executor`, `blob_repo_set_hooks`, `blob_set_free_space_fn`, and `blob_set_inflight_hook`.
+- Test 74, version 1.0.2, run `test_74_20261229_193629_828168066_2037527`: 22 pass, 0 fail, 2.129s, binary `hydrogen_debug`.
+- Test 10, version 3.5.0, run `test_10_20261229_193634_907518653_2038310`: harness 1444 pass, 0 fail, 99.256s. 13,527/13,527 unit tests. 0 cached. 1,441 executables ran. Unity coverage 77.818% (64,373/82,723 lines, 468/469 files).
+- Test 11, version 4.3.0, run `test_11_20261229_193819_540039842_2088710`: 6 pass, 0 fail, 0.682s. Direct leaks 0. Indirect leaks 0.
+- Test 91, version 3.2.0, run `test_91_20261229_193607_197252492_2032242`: 2 pass, 0 fail, 15.483s. 2,374 files.
+
+**Lessons learned.**
+
+- `H.blob.usage` returns one Lua value. `lua_pcall` with two result slots pads a nil on top, so the table sits at index -2 and `lua_istable` on -1 fails.
+- A confirm read of zero or multiple rows has to be an error. Treating every failed owner match as busy hides a bad #191 result behind 503.
+- The duplicate check has to run before the quota query. Otherwise a healthy file whose registry row is missing cannot be healed while the query is down.
+- `blob_json_int` rejects a value above `INT_MAX`. The quota column is read with `json_integer_value` so 5,368,709,120 stays valid.
+- Cell-0 wrappers stay on the hydrogen link. The dead count stayed 359 after the new file.
+
+**Handoff.**
+
+- Phase 5 is the amanapada cutover. It waits for Andrew to approve the maintenance window and for session claims to be enabled on that database. Do not move files. Do not apply migrations.
+- The application quota query binds `INTEGER` `CELL_ID` once and returns one row whose integer column is `quota_bytes`. Hydrogen does not ship that query. 190 remains Release Cell Lock. `quota` appears in the usage JSON only for an exact binary MB or GB.
+- `docs/H/core/subsystems/scripting/lua_api.md` still says `H.blob` does not read `session`, that a configured `ClaimParams` object does not change these calls, and that per-cell storage is not enabled. Those claims are false when `BlobCell` is set. Phase 6 owns that page, `configuration.md`, `blob_endpoints.md`, `blob_operator.md`, and `test_74_blob.md`. The usage route is recorded in this phase and is not in the design table.
+- Keep the cell-0 branches calling the legacy wrappers. The dead-function list is 359 of 3680. Do not add the four blob names above to `tests/.static-baseline.txt`.
+- `blob_cell_lock_wait_sec` is the retry window. Production reads the default of 2 seconds. Tests set it to 0.
+- Re-check the next file and QueryRef on disk before writing. They are `acuranzo_1544.lua` and #192 until something else lands. Do not run SchemaTool. Phase 1 is still waiting on Andrew's apply report.
 
 ## Phase 5 — amanapada Preparation and Migration
 
@@ -615,3 +683,11 @@ Packet handed over. Files `acuranzo_1535.lua` through `acuranzo_1543.lua`. Query
 ### 2026-12-29 — Phase 2
 
 Andrew continued before reporting the owner apply. Phase 1 stays packet handed over. `BlobCell` and `BlobCellQuotaQueryRef` are parsed on the database connection. Cell 0 keeps the legacy paths. A positive cell prefixes object, temp, and quarantine paths. Symlinks are refused. Temp sweep covers canonical cell directories and still sweeps `<root>/tmp`. No new file and no new QueryRef. Test 91 `test_91_20261229_174402_643522827_1385506` is 2/2 in 162.755s. Test 10 `test_10_20261229_174716_844714343_1396185` is 13,504/13,504 in 97.894s, with 0 cached and 1,435 executables run. Test 74 `test_74_20261229_174704_261504270_1395203` is 22/22 in 4.269s on `hydrogen`. Phase 3 has not started.
+
+### 2026-12-29 — Phase 3
+
+HTTP and Lua enforce the cell when `BlobCell` is set. Cell 0 and an unset key stay on the legacy layout. The denial is 403 `{"error":"Authenticated parameter mismatch","code":"auth_param_mismatch"}`. Another cell and a missing blob both return 404 `{"error":"not found"}`. A cell token includes the database and the cell. `created` follows `affected_rows` on #185. No new file and no new QueryRef. SchemaTool was not run. `mkq` is 2m 58s with 359 dead of 3654. Test 91 `test_91_20261229_184515_352408951_1751069` is 2/2 in 8.295s. Test 74 `test_74_20261229_184534_421631899_1754400` is 22/22 in 2.061s on `hydrogen_debug`. Test 10 `test_10_20261229_184536_553675220_1755113` is 13,518/13,518 in 85.130s, with 0 cached and 1,440 executables run. Test 43 `test_43_20261229_184701_883342769_1798941` is 55/55 in 19.280s. Test 11 `test_11_20261229_184721_557675050_1754354` is 6/6 in 0.597s with 0 direct and 0 indirect leaks. Phase 4 has not started.
+
+### 2026-12-29 — Phase 4
+
+`GET /api/blob/{store}/usage` and `H.blob.usage` report the caller's cell. A configured `BlobCellQuotaQueryRef` refuses a new upload over that quota with 507 `{"error":"quota exceeded","code":"blob_cell_quota_exceeded"}`. The operator query binds `CELL_ID` and returns one integer `quota_bytes`. A healthy duplicate is allowed without calling it. Uploads and writer probes hold the #188–#191 lease. No new file and no new QueryRef. SchemaTool was not run. `mkt` is 3m 30s and the following `mkq` is 2m 58s, both 359 dead of 3680. Test 91 `test_91_20261229_193607_197252492_2032242` is 2/2 in 15.483s. Test 74 `test_74_20261229_193629_828168066_2037527` is 22/22 in 2.129s on `hydrogen_debug`. Test 10 `test_10_20261229_193634_907518653_2038310` is 13,527/13,527 in 99.256s, with 0 cached and 1,441 executables run. Test 11 `test_11_20261229_193819_540039842_2088710` is 6/6 in 0.682s with 0 direct and 0 indirect leaks. Phase 5 has not started.

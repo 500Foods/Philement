@@ -519,6 +519,11 @@ enum MHD_Result mcp_handle_request(void *cls,
                 return mcp_queue_static(connection, MHD_HTTP_SERVICE_UNAVAILABLE,
                     "{\"error\":\"Authentication service unavailable\"}", "application/json");
             }
+            if (reject == MCP_AUTH_REJECT_CLAIMS) {
+                return mcp_queue_static(connection, MHD_HTTP_FORBIDDEN,
+                    "{\"error\":\"connection_denied\",\"reason\":\"session_claims_unavailable\"}",
+                    "application/json");
+            }
             return mcp_send_unauthorized(connection, cfg);
         }
         if (is_delete) {

@@ -6,6 +6,8 @@
 #include <src/mcp/mcp_stats.h>
 #include <src/config/config_mcp.h>
 #include <src/scripting/scoreboard.h>
+#include <src/scripting/scripting.h>
+#include <src/scripting/worker_pool.h>
 #include <jansson.h>
 #include <string.h>
 
@@ -36,9 +38,50 @@ void test_mcp_dispatch_missing_protocol(void);
 void test_mcp_dispatch_build_params_oidc(void);
 void test_mcp_dispatch_null_connection(void);
 void test_mcp_dispatch_protocol_source_and_empty_name(void);
+void test_mcp_dispatch_pat_session_binds_scoreboard(void);
 
 static int load_calls;
 static char last_load_name[128];
+static bool g_bind_pool_on;
+static ScriptingWorkerPool g_bind_pool;
+static char g_bound_job[32];
+
+static ScriptingWaitResult bind_session_wait(const char *job_id, int timeout_seconds,
+                                             char **result_json_out) {
+    (void)timeout_seconds;
+    g_bound_job[0] = '\0';
+    if (job_id) {
+        snprintf(g_bound_job, sizeof(g_bound_job), "%s", job_id);
+    }
+    if (result_json_out) {
+        *result_json_out = strdup("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"ok\":true}}");
+    }
+    return SCRIPTING_WAIT_COMPLETED;
+}
+
+static void release_bind_pool(void) {
+    Queue *job_queue;
+    ScriptRegistry *registry;
+
+    if (!g_bind_pool_on) {
+        return;
+    }
+    job_queue = g_bind_pool.job_queue;
+    registry = g_bind_pool.registry;
+    scripting_workers = NULL;
+    if (job_queue) {
+        queue_clear(job_queue);
+        queue_release(job_queue);
+        queue_destroy(job_queue);
+    }
+    if (registry) {
+        script_registry_destroy(registry);
+    }
+    memset(&g_bind_pool, 0, sizeof(g_bind_pool));
+    g_bind_pool_on = false;
+    scripting_cleanup_state();
+    scripting_system_shutdown = 0;
+}
 
 static char *fake_submit(const char *script_name, const char *params_json);
 static ScriptingWaitResult fake_wait(const char *job_id, int timeout_seconds,
@@ -114,6 +157,7 @@ void setUp(void) {
 }
 
 void tearDown(void) {
+    release_bind_pool();
     mcp_rpc_envelope_cleanup(&env);
     mcp_auth_result_cleanup(&auth);
     mcp_dispatch_clear_hooks();
@@ -397,6 +441,46 @@ void test_mcp_dispatch_protocol_source_and_empty_name(void) {
     TEST_ASSERT_NULL(mcp_dispatch_load_protocol_source(&empty));
 }
 
+void test_mcp_dispatch_pat_session_binds_scoreboard(void) {
+    QueueAttributes attrs;
+    ScoreboardEntry *entry;
+
+    memset(&attrs, 0, sizeof(attrs));
+    scripting_init_state();
+    g_bind_pool_on = true;
+    TEST_ASSERT_NOT_NULL(scripting_scoreboard);
+    g_bind_pool.registry = script_registry_create();
+    TEST_ASSERT_NOT_NULL(g_bind_pool.registry);
+    g_bind_pool.job_queue = queue_create_with_label("mcp_pat_bind_jobs", &attrs, SR_SCRIPTING);
+    TEST_ASSERT_NOT_NULL(g_bind_pool.job_queue);
+    queue_acquire(g_bind_pool.job_queue);
+    g_bind_pool.worker_tids = NULL;
+    g_bind_pool.worker_count = 0;
+    scripting_workers = &g_bind_pool;
+
+    auth.user_id = 9101;
+    auth.database = strdup("Acuranzo");
+    auth.session = json_object();
+    TEST_ASSERT_NOT_NULL(auth.session);
+    json_object_set_new(auth.session, "tree_id", json_integer(1));
+    mcp_dispatch_set_submit_hook(NULL);
+    mcp_dispatch_set_wait_hook(bind_session_wait);
+    mcp_dispatch_set_protocol_source("return 0\n");
+    parse_ok("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\"}");
+
+    TEST_ASSERT_EQUAL(MHD_YES, mcp_dispatch_submit_protocol(
+        (struct MHD_Connection *)&mock_conn, &test_cfg.mcp, &auth, &env, "s1"));
+    TEST_ASSERT_TRUE(g_bound_job[0] != '\0');
+    entry = scoreboard_find(scripting_scoreboard, g_bound_job);
+    TEST_ASSERT_NOT_NULL(entry);
+    TEST_ASSERT_TRUE(entry->session_bound);
+    TEST_ASSERT_EQUAL_INT(9101, entry->session_user_id);
+    TEST_ASSERT_EQUAL_STRING("Acuranzo", entry->session_database);
+    TEST_ASSERT_NOT_NULL(entry->session_json);
+    TEST_ASSERT_NOT_NULL(strstr(entry->session_json, "\"tree_id\":1"));
+    scoreboard_entry_free(entry);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_mcp_dispatch_build_params_injects_hydrogen);
@@ -416,5 +500,6 @@ int main(void) {
     RUN_TEST(test_mcp_dispatch_build_params_oidc);
     RUN_TEST(test_mcp_dispatch_null_connection);
     RUN_TEST(test_mcp_dispatch_protocol_source_and_empty_name);
+    RUN_TEST(test_mcp_dispatch_pat_session_binds_scoreboard);
     return UNITY_END();
 }

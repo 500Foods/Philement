@@ -447,15 +447,22 @@ json_t* execute_single_auth_query(const char *database, json_t *query_obj)
     TypedParameter **ordered_params = NULL;
     size_t param_count = 0;
 
-    char* message = process_query_parameters(params, cache_entry, db_queue, &param_list,
-                                            &converted_sql, &ordered_params, &param_count);
+    char *warning = NULL;
+    char* message = process_query_parameters_ex(params, cache_entry, db_queue, &param_list,
+                                                &converted_sql, &ordered_params, &param_count,
+                                                &warning);
     if (message) {
-        // Parameter processing failed - message contains error details
+        free(warning);
         json_t *error_response = create_processing_error_response("Parameter processing failed", database, query_ref);
         json_object_set_new(error_response, "message", json_string(message));
         free(message);
         return error_response;
     }
+    if (warning) {
+        log_this(SR_API, "%s: Query %d has unused parameters: %s", LOG_LEVEL_ALERT, 3,
+                 conduit_service_name(), query_ref, warning);
+    }
+    message = warning;
 
     // Select queue with error handling
     DatabaseQueue *selected_queue = select_query_queue_with_error_handling(database, cache_entry,

@@ -19,6 +19,8 @@
 
 #include "scripting_api_blob.h"
 #include <src/api/blob/blob_api.h>
+#include <src/api/conduit/helpers/claim_params.h>
+#include <src/scripting/scripting_session.h>
 
 static const char g_lua_blob_stores_key = 0;
 static const char g_lua_blob_database_key = 0;
@@ -61,6 +63,8 @@ const char *H_lua_blob_status_text(BlobStatus status) {
             return "busy";
         case BLOB_STATUS_DOWN:
             return "unavailable";
+        case BLOB_STATUS_QUOTA:
+            return BLOB_QUOTA_ERROR;
         case BLOB_STATUS_ERROR:
         default:
             return "error";
@@ -145,6 +149,8 @@ void H_lua_install_blob(lua_State *L, const H_LuaScriptOptions *opt) {
     lua_setfield(L, -2, "get");
     lua_pushcfunction(L, H_lua_blob_info);
     lua_setfield(L, -2, "info");
+    lua_pushcfunction(L, H_lua_blob_usage);
+    lua_setfield(L, -2, "usage");
     lua_setfield(L, -2, "blob");
     lua_pop(L, 1);
 }
@@ -261,6 +267,45 @@ bool H_lua_blob_resolve(lua_State *L, const char *store_name, size_t *index,
     return true;
 }
 
+bool H_lua_blob_select_cell(const lua_State *L, const char *store_name,
+                            char *database, size_t database_len,
+                            int32_t *cell, const char **reason) {
+    ScriptingSessionView view;
+    BlobCellKind kind;
+    int32_t resolved = 0;
+
+    if (cell) {
+        *cell = 0;
+    }
+    if (!reason) {
+        return false;
+    }
+    *reason = "error";
+    memset(&view, 0, sizeof(view));
+    if (scripting_session_export(L, &view) == SCRIPTING_SESSION_COPY_FAILED) {
+        scripting_session_release(&view);
+        return false;
+    }
+    if (view.status == SCRIPTING_SESSION_EXPORTED &&
+        view.database && view.database[0] != '\0') {
+        if (!database || !blob_copy_text(database, database_len, view.database)) {
+            scripting_session_release(&view);
+            return false;
+        }
+    }
+    kind = blob_cell_for_database(database, view.session, view.user_id,
+                                  store_name, &resolved);
+    scripting_session_release(&view);
+    if (kind == BLOB_CELL_DENIED) {
+        *reason = CONDUIT_CLAIM_MISMATCH_ERROR;
+        return false;
+    }
+    if (cell) {
+        *cell = resolved;
+    }
+    return true;
+}
+
 bool H_lua_blob_take_byte_len(lua_State *L, int index, int *out,
                               const char **reason) {
     lua_Integer n;
@@ -313,6 +358,7 @@ int H_lua_blob_put(lua_State *L) {
     size_t nbytes = 0;
     size_t index = 0;
     const BlobStoreConfig *store = NULL;
+    int32_t cell = 0;
     HLuaBlobMem mem;
     BlobReader reader;
     BlobResult result;
@@ -332,6 +378,10 @@ int H_lua_blob_put(lua_State *L) {
                             sizeof(database), &reason) || !store) {
         return H_lua_blob_fail(L, reason);
     }
+    if (!H_lua_blob_select_cell(L, store_name, database, sizeof(database),
+                                &cell, &reason)) {
+        return H_lua_blob_fail(L, reason);
+    }
     bytes = lua_tolstring(L, 2, &nbytes);
     if (!bytes) {
         return H_lua_blob_fail(L, "error");
@@ -342,7 +392,9 @@ int H_lua_blob_put(lua_State *L) {
     reader.read = H_lua_blob_mem_read;
     reader.user = &mem;
     memset(&result, 0, sizeof(result));
-    status = blob_put(index, store, database, NULL, &reader, &result);
+    status = cell > 0
+        ? blob_put_in(index, store, database, NULL, &reader, &result, cell)
+        : blob_put(index, store, database, NULL, &reader, &result);
     if (status != BLOB_STATUS_OK) {
         blob_result_free(&result);
         return H_lua_blob_fail(L, H_lua_blob_status_text(status));
@@ -360,6 +412,7 @@ int H_lua_blob_probe(lua_State *L) {
     size_t index = 0;
     const BlobStoreConfig *store = NULL;
     int byte_len = 0;
+    int32_t cell = 0;
     BlobResult result;
     BlobStatus status;
 
@@ -377,6 +430,10 @@ int H_lua_blob_probe(lua_State *L) {
                             sizeof(database), &reason) || !store) {
         return H_lua_blob_fail(L, reason);
     }
+    if (!H_lua_blob_select_cell(L, store_name, database, sizeof(database),
+                                &cell, &reason)) {
+        return H_lua_blob_fail(L, reason);
+    }
     if (!H_lua_blob_take_byte_len(L, 3, &byte_len, &reason)) {
         return H_lua_blob_fail(L, reason);
     }
@@ -384,7 +441,9 @@ int H_lua_blob_probe(lua_State *L) {
         return H_lua_blob_fail(L, "error");
     }
     memset(&result, 0, sizeof(result));
-    status = blob_probe(index, store, database, id, byte_len, true, &result);
+    status = cell > 0
+        ? blob_probe_in(index, store, database, id, byte_len, true, &result, cell)
+        : blob_probe(index, store, database, id, byte_len, true, &result);
     if (status != BLOB_STATUS_OK) {
         blob_result_free(&result);
         return H_lua_blob_fail(L, H_lua_blob_status_text(status));
@@ -403,6 +462,7 @@ int H_lua_blob_get(lua_State *L) {
     const BlobStoreConfig *store = NULL;
     BlobResult result;
     BlobStatus status;
+    int32_t cell = 0;
 
     if (!L) {
         return 0;
@@ -418,11 +478,17 @@ int H_lua_blob_get(lua_State *L) {
                             sizeof(database), &reason) || !store) {
         return H_lua_blob_fail(L, reason);
     }
+    if (!H_lua_blob_select_cell(L, store_name, database, sizeof(database),
+                                &cell, &reason)) {
+        return H_lua_blob_fail(L, reason);
+    }
     if (!H_lua_blob_copy_stack_string(L, 2, id, sizeof(id))) {
         return H_lua_blob_fail(L, "error");
     }
     memset(&result, 0, sizeof(result));
-    status = blob_get(index, store, database, id, &result);
+    status = cell > 0
+        ? blob_get_in(index, store, database, id, &result, cell)
+        : blob_get(index, store, database, id, &result);
     if (status != BLOB_STATUS_OK || !result.plain) {
         const char *text = "error";
 
@@ -447,6 +513,7 @@ int H_lua_blob_info(lua_State *L) {
     const BlobStoreConfig *store = NULL;
     BlobResult result;
     BlobStatus status;
+    int32_t cell = 0;
 
     if (!L) {
         return 0;
@@ -462,16 +529,76 @@ int H_lua_blob_info(lua_State *L) {
                             sizeof(database), &reason) || !store) {
         return H_lua_blob_fail(L, reason);
     }
+    if (!H_lua_blob_select_cell(L, store_name, database, sizeof(database),
+                                &cell, &reason)) {
+        return H_lua_blob_fail(L, reason);
+    }
     if (!H_lua_blob_copy_stack_string(L, 2, id, sizeof(id))) {
         return H_lua_blob_fail(L, "error");
     }
     memset(&result, 0, sizeof(result));
-    status = blob_get(index, store, database, id, &result);
+    status = cell > 0
+        ? blob_get_in(index, store, database, id, &result, cell)
+        : blob_get(index, store, database, id, &result);
     if (status != BLOB_STATUS_OK) {
         blob_result_free(&result);
         return H_lua_blob_fail(L, H_lua_blob_status_text(status));
     }
     H_lua_blob_push_record(L, &result, false);
     blob_result_free(&result);
+    return 1;
+}
+
+int H_lua_blob_usage(lua_State *L) {
+    char store_name[BLOBS_NAME_MAX + 1];
+    char database[H_LUA_BLOB_DATABASE_MAX];
+    const char *reason = "error";
+    size_t index = 0;
+    const BlobStoreConfig *store = NULL;
+    int32_t cell = 0;
+    BlobUsage usage;
+    BlobStatus status;
+
+    if (!L) {
+        return 0;
+    }
+    if (lua_gettop(L) < 1 || lua_type(L, 1) != LUA_TSTRING) {
+        return H_lua_blob_fail(L, "error");
+    }
+    if (!H_lua_blob_copy_stack_string(L, 1, store_name, sizeof(store_name))) {
+        return H_lua_blob_fail(L, "store denied");
+    }
+    if (!H_lua_blob_resolve(L, store_name, &index, &store, database,
+                            sizeof(database), &reason) || !store) {
+        return H_lua_blob_fail(L, reason);
+    }
+    if (!H_lua_blob_select_cell(L, store_name, database, sizeof(database),
+                                &cell, &reason)) {
+        return H_lua_blob_fail(L, reason);
+    }
+    memset(&usage, 0, sizeof(usage));
+    status = blob_cell_report(index, store, database, cell, &usage);
+    if (status != BLOB_STATUS_OK) {
+        return H_lua_blob_fail(L, H_lua_blob_status_text(status));
+    }
+    lua_newtable(L);
+    lua_pushstring(L, store_name);
+    lua_setfield(L, -2, "store");
+    lua_pushinteger(L, (lua_Integer)cell);
+    lua_setfield(L, -2, "cell");
+    lua_pushinteger(L, (lua_Integer)usage.files);
+    lua_setfield(L, -2, "files");
+    lua_pushinteger(L, (lua_Integer)usage.bytes);
+    lua_setfield(L, -2, "bytes");
+    lua_pushinteger(L, (lua_Integer)usage.stored_bytes);
+    lua_setfield(L, -2, "stored_bytes");
+    if (usage.has_quota) {
+        lua_pushinteger(L, (lua_Integer)usage.quota_bytes);
+        lua_setfield(L, -2, "quota_bytes");
+        if (usage.quota[0] != '\0') {
+            lua_pushstring(L, usage.quota);
+            lua_setfield(L, -2, "quota");
+        }
+    }
     return 1;
 }

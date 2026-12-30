@@ -16,6 +16,7 @@
 #include <src/api/api_utils.h>
 #include <src/api/blob/blob_api.h>
 #include <src/api/conduit/helpers/auth_jwt_helper.h>
+#include <src/api/conduit/helpers/claim_params.h>
 
 typedef struct BlobApiMem {
     const unsigned char *data;
@@ -53,10 +54,48 @@ void blob_api_fail(BlobApiResponse *out, unsigned int status, const char *reason
     out->json = obj;
 }
 
+void blob_api_fail_mismatch(BlobApiResponse *out) {
+    json_t *obj;
+
+    if (!out) {
+        return;
+    }
+    blob_api_response_free(out);
+    out->status = MHD_HTTP_FORBIDDEN;
+    obj = json_object();
+    if (!obj) {
+        return;
+    }
+    json_object_set_new(obj, "error", json_string(CONDUIT_CLAIM_MISMATCH_ERROR));
+    json_object_set_new(obj, "code", json_string(CONDUIT_CLAIM_MISMATCH_CODE));
+    out->json = obj;
+}
+
+void blob_api_fail_quota(BlobApiResponse *out) {
+    json_t *obj;
+
+    if (!out) {
+        return;
+    }
+    blob_api_response_free(out);
+    out->status = MHD_HTTP_INSUFFICIENT_STORAGE;
+    obj = json_object();
+    if (!obj) {
+        return;
+    }
+    json_object_set_new(obj, "error", json_string(BLOB_QUOTA_ERROR));
+    json_object_set_new(obj, "code", json_string(BLOB_QUOTA_CODE));
+    out->json = obj;
+}
+
 void blob_api_from_status(BlobApiResponse *out, BlobStatus status) {
     unsigned int http = MHD_HTTP_INTERNAL_SERVER_ERROR;
     const char *reason;
 
+    if (status == BLOB_STATUS_QUOTA) {
+        blob_api_fail_quota(out);
+        return;
+    }
     if (status == BLOB_STATUS_NOT_FOUND) {
         http = MHD_HTTP_NOT_FOUND;
     } else if (status == BLOB_STATUS_CONFLICT) {
@@ -126,7 +165,11 @@ void blob_api_do_probe(const BlobStoreConfig *store, size_t index, const BlobApi
         return;
     }
     writer = blob_api_role_listed(store->WriteRoles, call->roles);
-    if (blob_probe(index, store, call->database, id, byte_len, writer, &result) != result.status) {
+    if ((call->cell > 0
+            ? blob_probe_in(index, store, call->database, id, byte_len, writer, &result,
+                            call->cell)
+            : blob_probe(index, store, call->database, id, byte_len, writer, &result))
+        != result.status) {
         blob_result_free(&result);
         blob_api_fail(out, MHD_HTTP_INTERNAL_SERVER_ERROR, "error");
         return;
@@ -150,8 +193,12 @@ void blob_api_do_probe(const BlobStoreConfig *store, size_t index, const BlobApi
     json_object_set_new(obj, "id", json_string(result.id));
     json_object_set_new(obj, "byte_len", json_integer(result.byte_len));
     if (result.has_token &&
-        blob_api_token_sign(call->secret, result.store, result.id, result.byte_len,
-                            result.expires_at, token, sizeof(token))) {
+        (call->cell > 0
+            ? blob_api_token_sign_for(call->database, call->cell, call->secret, result.store,
+                                      result.id, result.byte_len, result.expires_at,
+                                      token, sizeof(token))
+            : blob_api_token_sign(call->secret, result.store, result.id, result.byte_len,
+                                  result.expires_at, token, sizeof(token)))) {
         json_object_set_new(obj, "token", json_string(token));
         json_object_set_new(obj, "expires_at", json_integer((json_int_t)result.expires_at));
         explicit_bzero(token, sizeof(token));
@@ -167,7 +214,9 @@ void blob_api_do_get(const BlobStoreConfig *store, size_t index, const BlobApiCa
     json_t *obj;
 
     memset(&result, 0, sizeof(result));
-    if (blob_get(index, store, call->database, id, &result) != result.status) {
+    if ((call->cell > 0
+            ? blob_get_in(index, store, call->database, id, &result, call->cell)
+            : blob_get(index, store, call->database, id, &result)) != result.status) {
         blob_result_free(&result);
         blob_api_fail(out, MHD_HTTP_INTERNAL_SERVER_ERROR, "error");
         return;
@@ -225,8 +274,11 @@ void blob_api_do_put(const BlobStoreConfig *store, size_t index, const BlobApiCa
         return;
     }
     if ((int)call->body_len >= store->ProbeMinBytes &&
-        !blob_api_token_accept(call->secret, store->Name, id, (int)call->body_len,
-                               call->blob_token, now)) {
+        !(call->cell > 0
+            ? blob_api_token_accept_for(call->database, call->cell, call->secret, store->Name,
+                                        id, (int)call->body_len, call->blob_token, now)
+            : blob_api_token_accept(call->secret, store->Name, id, (int)call->body_len,
+                                    call->blob_token, now))) {
         blob_api_fail(out, MHD_HTTP_FORBIDDEN, "forbidden");
         return;
     }
@@ -235,7 +287,9 @@ void blob_api_do_put(const BlobStoreConfig *store, size_t index, const BlobApiCa
     mem.len = call->body_len;
     reader.read = blob_api_mem_read;
     reader.user = &mem;
-    if (blob_put(index, store, call->database, id, &reader, &result) != result.status) {
+    if ((call->cell > 0
+            ? blob_put_in(index, store, call->database, id, &reader, &result, call->cell)
+            : blob_put(index, store, call->database, id, &reader, &result)) != result.status) {
         blob_result_free(&result);
         blob_api_fail(out, MHD_HTTP_INTERNAL_SERVER_ERROR, "error");
         return;
@@ -267,7 +321,9 @@ void blob_api_do_reconcile(const BlobStoreConfig *store, size_t index,
         blob_api_fail(out, MHD_HTTP_FORBIDDEN, "forbidden");
         return;
     }
-    if (blob_reconcile(index, store, call->database, &report) != report.status) {
+    if ((call->cell > 0
+            ? blob_reconcile_in(index, store, call->database, &report, call->cell)
+            : blob_reconcile(index, store, call->database, &report)) != report.status) {
         blob_reconcile_free(&report);
         blob_api_fail(out, MHD_HTTP_INTERNAL_SERVER_ERROR, "error");
         return;
@@ -314,6 +370,38 @@ void blob_api_do_reconcile(const BlobStoreConfig *store, size_t index,
     blob_reconcile_free(&report);
 }
 
+void blob_api_do_usage(const BlobStoreConfig *store, size_t index, const BlobApiCall *call,
+                       BlobApiResponse *out) {
+    BlobUsage usage;
+    json_t *obj;
+    BlobStatus status;
+
+    memset(&usage, 0, sizeof(usage));
+    status = blob_cell_report(index, store, call->database, call->cell, &usage);
+    if (status != BLOB_STATUS_OK) {
+        blob_api_from_status(out, status);
+        return;
+    }
+    obj = json_object();
+    if (!obj) {
+        blob_api_fail(out, MHD_HTTP_INTERNAL_SERVER_ERROR, "error");
+        return;
+    }
+    json_object_set_new(obj, "store", json_string(store->Name ? store->Name : ""));
+    json_object_set_new(obj, "cell", json_integer(call->cell));
+    json_object_set_new(obj, "files", json_integer((json_int_t)usage.files));
+    json_object_set_new(obj, "bytes", json_integer((json_int_t)usage.bytes));
+    json_object_set_new(obj, "stored_bytes", json_integer((json_int_t)usage.stored_bytes));
+    if (usage.has_quota) {
+        json_object_set_new(obj, "quota_bytes", json_integer((json_int_t)usage.quota_bytes));
+        if (usage.quota[0] != '\0') {
+            json_object_set_new(obj, "quota", json_string(usage.quota));
+        }
+    }
+    out->status = MHD_HTTP_OK;
+    out->json = obj;
+}
+
 void blob_api_serve(const BlobsConfig *blobs, const BlobApiCall *call, BlobApiResponse *out) {
     BlobApiRoute route;
     size_t index = 0;
@@ -324,6 +412,9 @@ void blob_api_serve(const BlobsConfig *blobs, const BlobApiCall *call, BlobApiRe
         return;
     }
     memset(out, 0, sizeof(*out));
+    if (call && call->cell > 0) {
+        out->private_cache = true;
+    }
     if (!blobs || !call) {
         blob_api_fail(out, MHD_HTTP_INTERNAL_SERVER_ERROR, "error");
         return;
@@ -352,6 +443,10 @@ void blob_api_serve(const BlobsConfig *blobs, const BlobApiCall *call, BlobApiRe
     }
     if (route.kind == BLOB_API_PROBE) {
         blob_api_do_probe(store, index, call, now, out);
+        return;
+    }
+    if (route.kind == BLOB_API_USAGE) {
+        blob_api_do_usage(store, index, call, out);
         return;
     }
     if (route.kind == BLOB_API_INFO || strcmp(call->method, "GET") == 0) {
@@ -444,7 +539,11 @@ unsigned int blob_upload_arm(BlobUpload *up, const BlobStoreConfig *store,
         } else if (length > store->MaxBytes) {
             status = MHD_HTTP_CONTENT_TOO_LARGE;
         } else if (length >= store->ProbeMinBytes &&
-                   !blob_api_token_accept(secret, store->Name, id, (int)length, token, up->now)) {
+                   !(up->cell > 0
+                        ? blob_api_token_accept_for(up->database, up->cell, secret, store->Name,
+                                                   id, (int)length, token, up->now)
+                        : blob_api_token_accept(secret, store->Name, id, (int)length, token,
+                                                up->now))) {
             status = MHD_HTTP_FORBIDDEN;
         }
     }
@@ -514,6 +613,9 @@ enum MHD_Result blob_api_queue(struct MHD_Connection *connection, BlobApiRespons
         return MHD_NO;
     }
     MHD_add_response_header(raw, "Content-Type", type);
+    if (response->private_cache) {
+        MHD_add_response_header(raw, "Cache-Control", "private, no-store");
+    }
     api_add_cors_headers(raw, connection);
     api_add_configured_headers(raw);
     queued = MHD_queue_response(connection, response->status, raw);
@@ -535,7 +637,7 @@ bool blob_api_immediate(BlobApiKind kind, const char *method) {
     if (kind == BLOB_API_PROBE || kind == BLOB_API_RECONCILE) {
         return strcmp(method, "POST") == 0;
     }
-    if (kind == BLOB_API_INFO || kind == BLOB_API_OBJECT) {
+    if (kind == BLOB_API_INFO || kind == BLOB_API_OBJECT || kind == BLOB_API_USAGE) {
         return strcmp(method, "GET") == 0;
     }
     return false;
@@ -558,6 +660,7 @@ enum MHD_Result blob_api_handle_immediate(struct MHD_Connection *connection, con
     jwt_validation_result_t jwt;
     BlobApiCall call;
     BlobApiResponse response;
+    BlobApiRoute route;
     const char *auth;
     const unsigned char *body = NULL;
     size_t body_len = 0;
@@ -594,7 +697,33 @@ enum MHD_Result blob_api_handle_immediate(struct MHD_Connection *connection, con
     call.body = body;
     call.body_len = body_len;
     call.now = time(NULL);
+    call.user_id = jwt.claims->user_id;
+    if (blob_api_parse(path, &route)) {
+        size_t index = 0;
+
+        if (blob_api_find_store(&app_config->blobs, route.store, &index)) {
+            int32_t cell = 0;
+            BlobCellKind kind = blob_cell_for_database(jwt.claims->database,
+                                                       jwt.claims->session,
+                                                       jwt.claims->user_id,
+                                                       route.store, &cell);
+
+            if (kind == BLOB_CELL_DENIED) {
+                blob_api_fail_mismatch(&response);
+                response.private_cache = true;
+                free_jwt_claims(jwt.claims);
+                if (probe) {
+                    api_free_post_buffer(con_cls);
+                }
+                return blob_api_finish(connection, &response);
+            }
+            call.cell = cell;
+        }
+    }
     blob_api_serve(&app_config->blobs, &call, &response);
+    if (call.cell > 0) {
+        response.private_cache = true;
+    }
     free_jwt_claims(jwt.claims);
     if (probe) {
         api_free_post_buffer(con_cls);
@@ -612,6 +741,8 @@ enum MHD_Result blob_api_put_first(struct MHD_Connection *connection, const char
     const BlobStoreConfig *store;
     size_t index = 0;
     time_t now = time(NULL);
+    int32_t cell = 0;
+    BlobCellKind kind;
 
     auth = MHD_lookup_connection_value(connection, MHD_HEADER_KIND, "Authorization");
     memset(&jwt, 0, sizeof(jwt));
@@ -657,15 +788,29 @@ enum MHD_Result blob_api_put_first(struct MHD_Connection *connection, const char
         up->fail = MHD_HTTP_INTERNAL_SERVER_ERROR;
         return MHD_YES;
     }
-    free_jwt_claims(jwt.claims);
     if (route->kind != BLOB_API_OBJECT || strcmp(method, "PUT") != 0) {
+        free_jwt_claims(jwt.claims);
         up->fail = MHD_HTTP_METHOD_NOT_ALLOWED;
         return MHD_YES;
     }
-    if (!blob_api_find_store(&app_config->blobs, route->store, &index) ||
-        !blob_store_is_ready(index)) {
-        up->fail = blob_api_find_store(&app_config->blobs, route->store, &index) ?
-            MHD_HTTP_SERVICE_UNAVAILABLE : MHD_HTTP_NOT_FOUND;
+    if (!blob_api_find_store(&app_config->blobs, route->store, &index)) {
+        free_jwt_claims(jwt.claims);
+        up->fail = MHD_HTTP_NOT_FOUND;
+        return MHD_YES;
+    }
+    kind = blob_cell_for_database(jwt.claims->database, jwt.claims->session,
+                                  jwt.claims->user_id, route->store, &cell);
+    up->user_id = jwt.claims->user_id;
+    up->cell = cell;
+    if (kind == BLOB_CELL_DENIED) {
+        free_jwt_claims(jwt.claims);
+        up->claim_denied = true;
+        up->fail = MHD_HTTP_FORBIDDEN;
+        return MHD_YES;
+    }
+    free_jwt_claims(jwt.claims);
+    if (!blob_store_is_ready(index)) {
+        up->fail = MHD_HTTP_SERVICE_UNAVAILABLE;
         return MHD_YES;
     }
     store = &app_config->blobs.Stores[index];
@@ -682,8 +827,14 @@ enum MHD_Result blob_api_put_finish(struct MHD_Connection *connection, const Blo
 
     memset(&call, 0, sizeof(call));
     memset(&response, 0, sizeof(response));
-    if (up->fail != 0) {
+    if (up->claim_denied) {
+        blob_api_fail_mismatch(&response);
+        response.private_cache = true;
+    } else if (up->fail != 0) {
         blob_api_fail(&response, up->fail, blob_api_reason(up->fail));
+        if (up->cell > 0) {
+            response.private_cache = true;
+        }
     } else {
         call.method = "PUT";
         call.path = up->path;
@@ -694,7 +845,12 @@ enum MHD_Result blob_api_put_finish(struct MHD_Connection *connection, const Blo
         call.body = up->data;
         call.body_len = up->len;
         call.now = up->now;
+        call.cell = up->cell;
+        call.user_id = up->user_id;
         blob_api_serve(&app_config->blobs, &call, &response);
+        if (call.cell > 0) {
+            response.private_cache = true;
+        }
     }
     {
         enum MHD_Result queued = blob_api_queue(connection, &response);

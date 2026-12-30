@@ -20,35 +20,26 @@
 #include <src/api/conduit/conduit_service.h>
 #include <src/logging/logging.h>
 
-/**
- * @brief Process and validate query parameters
- *
- * Handles parameter type validation, missing parameter checking, parameter processing,
- * and unused parameter warnings. Returns a consolidated message string.
- *
- * @param params JSON parameter object
- * @param cache_entry Query cache entry with SQL template
- * @param db_queue Database queue for engine type
- * @param param_list Output parameter list
- * @param converted_sql Output converted SQL
- * @param ordered_params Output ordered parameters
- * @param param_count Output parameter count
- * @return Consolidated message string (caller must free) or NULL on success
- */
-char* process_query_parameters(json_t* params, const QueryCacheEntry* cache_entry,
-                              const DatabaseQueue* db_queue, ParameterList** param_list,
-                              char** converted_sql, TypedParameter*** ordered_params,
-                              size_t* param_count) {
-    char* message = NULL;
+/* Returns an owned error, or NULL on success. Unused parameters are a warning. */
+char* process_query_parameters_ex(json_t* params, const QueryCacheEntry* cache_entry,
+                                  const DatabaseQueue* db_queue, ParameterList** param_list,
+                                  char** converted_sql, TypedParameter*** ordered_params,
+                                  size_t* param_count, char **warning_out) {
+    char* type_error;
+    ParameterList* temp_param_list = NULL;
+    char* missing_error;
+    char* unused_warning;
+    char* validation_message;
 
-    // (1) Validate parameter types
-    char* type_error = validate_parameter_types_simple(params);
-    if (type_error) {
-        return type_error;  // Return error directly
+    if (warning_out) {
+        *warning_out = NULL;
     }
 
-    // (2) Check for missing parameters
-    ParameterList* temp_param_list = NULL;
+    type_error = validate_parameter_types_simple(params);
+    if (type_error) {
+        return type_error;
+    }
+
     if (params && json_is_object(params)) {
         char* params_str = json_dumps(params, JSON_COMPACT);
         if (params_str) {
@@ -60,51 +51,70 @@ char* process_query_parameters(json_t* params, const QueryCacheEntry* cache_entr
         temp_param_list = calloc(1, sizeof(ParameterList));
     }
 
-    char* missing_error = check_missing_parameters_simple(cache_entry->sql_template, temp_param_list);
+    missing_error = check_missing_parameters_simple(cache_entry->sql_template, temp_param_list);
     if (missing_error) {
-        // Use the standard function to free the parameter list
         free_parameter_list(temp_param_list);
-        return missing_error;  // Return error directly
+        return missing_error;
     }
 
-    // (3) Process parameters
     if (!process_parameters(params, param_list, cache_entry->sql_template,
                             db_queue->engine_type, converted_sql, ordered_params, param_count)) {
-        // Use the standard function to free the parameter list
         free_parameter_list(temp_param_list);
         return strdup("Parameter processing failed");
     }
 
-    // (4) Check for unused parameters (warning only)
-    char* unused_warning = check_unused_parameters_simple(cache_entry->sql_template, *param_list);
-    if (unused_warning) {
-        log_this(SR_API, "%s: Query has unused parameters: %s", LOG_LEVEL_ALERT, 2,
-                 conduit_service_name(), unused_warning);
-        message = unused_warning;
-    }
-
-    // Clean up temp list using standard function
+    unused_warning = check_unused_parameters_simple(cache_entry->sql_template, *param_list);
     free_parameter_list(temp_param_list);
 
-    // Generate parameter validation messages
-    char* validation_message = generate_parameter_messages(cache_entry->sql_template, params);
-    if (validation_message) {
-        if (message) {
-            // Combine the messages
-            size_t combined_length = strlen(message) + strlen(validation_message) + 3; // +3 for " | " and null terminator
-            char* combined_message = malloc(combined_length);
-            if (combined_message) {
-                snprintf(combined_message, combined_length, "%s | %s", message, validation_message);
-                free(message);
-                free(validation_message);
-                message = combined_message;
-            }
-        } else {
-            message = validation_message;
-        }
+    validation_message = generate_parameter_messages(cache_entry->sql_template, params);
+    if (validation_message && strncmp(validation_message, "Unused parameters:", 18) != 0) {
+        free(unused_warning);
+        return validation_message;
+    }
+    free(validation_message);
+    if (warning_out) {
+        *warning_out = unused_warning;
+    } else {
+        free(unused_warning);
+    }
+    return NULL;
+}
+
+char* process_query_parameters(json_t* params, const QueryCacheEntry* cache_entry,
+                              const DatabaseQueue* db_queue, ParameterList** param_list,
+                              char** converted_sql, TypedParameter*** ordered_params,
+                              size_t* param_count) {
+    char* warning = NULL;
+    char* error;
+    char* validation_message;
+
+    error = process_query_parameters_ex(params, cache_entry, db_queue, param_list,
+                                        converted_sql, ordered_params, param_count,
+                                        &warning);
+    if (error) {
+        free(warning);
+        return error;
+    }
+    if (!warning) {
+        return NULL;
     }
 
-    return message;  // NULL on success, error message on failure
+    log_this(SR_API, "%s: Query has unused parameters: %s", LOG_LEVEL_ALERT, 2,
+             conduit_service_name(), warning);
+
+    validation_message = generate_parameter_messages(cache_entry->sql_template, params);
+    if (validation_message) {
+        size_t combined_length = strlen(warning) + strlen(validation_message) + 4;
+        char* combined_message = malloc(combined_length);
+        if (combined_message) {
+            snprintf(combined_message, combined_length, "%s | %s", warning, validation_message);
+            free(warning);
+            free(validation_message);
+            return combined_message;
+        }
+        free(validation_message);
+    }
+    return warning;
 }
 
 /**

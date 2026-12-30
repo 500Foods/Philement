@@ -117,13 +117,21 @@ than 63 characters does not match. An empty string is the same as unset.
 The registry row is written to the database named by the JWT `database`
 claim. The store config has no database field. The row is `id`, `byte_len`,
 `content_type`, and `created_at`. It does not store the filename, the store
-name, or the uploader. Register, get, and list are compiled in as QueryRefs
-181, 182, and 183.
+name, or the uploader. Register, get, and list for the legacy layout are
+QueryRefs 181, 182, and 183. A positive cell uses 185, 186, and 187. Writer
+calls on a positive cell take a lease through QueryRefs 188, 189, 190, and
+191. The lease lasts 30 seconds and the holder may extend it. Cell 0 does
+not take the lease. The unlock file stays at `<root>/.blob-unlock`.
 
-A token may carry a `session` object when the database has `ClaimParams`.
-The store does not read it. The layout on this page is the layout in use.
-Per-cell folders are [Blob Auth](/docs/H/plans/BLOB_AUTH_PLAN.md) and are not
-enabled.
+`BlobCell` and `BlobCellQuotaQueryRef` are database connection keys. They
+are documented in [configuration.md](/docs/H/core/configuration.md). Omit
+`BlobCell` and objects stay in `sha256/`, `tmp/`, and `quarantine/` directly
+under `Root`. Set `BlobCell` to one session key, such as `tree_id`, and a
+positive cell uses `<Root>/<cell>/sha256`, `<Root>/<cell>/tmp`, and
+`<Root>/<cell>/quarantine`. The value is a plain identifier.
+`session.tree_id` is rejected at startup. A path that is not a regular file
+is not served. The HTTP shapes are in
+[blob_endpoints.md](/docs/H/api/blob/blob_endpoints.md).
 
 Open runs after the launch plan is approved. A ready store logs
 `Blobs store "mail" is open`.

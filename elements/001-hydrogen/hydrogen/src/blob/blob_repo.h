@@ -17,12 +17,20 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include <jansson.h>
 
 #define BLOB_QREF_REGISTER 181
 #define BLOB_QREF_GET 182
 #define BLOB_QREF_LIST 183
+#define BLOB_QREF_CELL_REGISTER 185
+#define BLOB_QREF_CELL_GET 186
+#define BLOB_QREF_CELL_LIST 187
+#define BLOB_QREF_CELL_LOCK_ENSURE 188
+#define BLOB_QREF_CELL_LOCK_ACQUIRE 189
+#define BLOB_QREF_CELL_LOCK_RELEASE 190
+#define BLOB_QREF_CELL_LOCK_READ 191
 
 typedef enum BlobRepoStatus {
     BLOB_REPO_OK = 0,
@@ -114,5 +122,13 @@ bool blob_repo_get(const char *database, const char *id,
                    blob_repo_callback_fn callback, void *user_data);
 bool blob_repo_list(const char *database, blob_repo_callback_fn callback,
                     void *user_data);
+bool blob_repo_cell_name_ok(const char *store);
+bool blob_repo_cell_register(const char *database, const char *store, int32_t cell,
+                             const char *id, int byte_len, const char *content_type,
+                             blob_repo_callback_fn callback, void *user_data);
+bool blob_repo_cell_get(const char *database, const char *store, int32_t cell,
+                        const char *id, blob_repo_callback_fn callback, void *user_data);
+bool blob_repo_cell_list(const char *database, const char *store, int32_t cell,
+                         blob_repo_callback_fn callback, void *user_data);
 
 #endif /* HYDROGEN_BLOB_REPO_H */

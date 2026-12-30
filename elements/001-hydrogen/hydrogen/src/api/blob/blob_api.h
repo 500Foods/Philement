@@ -26,7 +26,8 @@ typedef enum BlobApiKind {
     BLOB_API_PROBE,
     BLOB_API_OBJECT,
     BLOB_API_INFO,
-    BLOB_API_RECONCILE
+    BLOB_API_RECONCILE,
+    BLOB_API_USAGE
 } BlobApiKind;
 
 typedef struct BlobApiRoute {
@@ -45,6 +46,8 @@ typedef struct BlobApiCall {
     const unsigned char *body;
     size_t body_len;
     time_t now;
+    int32_t cell;
+    int user_id;
 } BlobApiCall;
 
 typedef struct BlobApiResponse {
@@ -53,6 +56,7 @@ typedef struct BlobApiResponse {
     unsigned char *bytes;
     size_t nbytes;
     char content_type[BLOB_CONTENT_TYPE_MAX + 1];
+    bool private_cache;
 } BlobApiResponse;
 
 typedef struct BlobUpload {
@@ -68,11 +72,17 @@ typedef struct BlobUpload {
     char *roles;
     char *token;
     char *secret;
+    int32_t cell;
+    int user_id;
+    bool claim_denied;
 } BlobUpload;
 
 bool blob_api_hex64(const char *text);
 bool blob_api_canonical(const char *store, const char *id, int byte_len,
                         time_t expires_at, char *out, size_t out_len);
+bool blob_api_canonical_for(const char *database, int32_t cell, const char *store,
+                            const char *id, int byte_len, time_t expires_at,
+                            char *out, size_t out_len);
 bool blob_api_parse(const char *path, BlobApiRoute *out);
 bool blob_api_is_probe_path(const char *path);
 bool blob_api_object_put_url(const char *url, const char *prefix);
@@ -82,8 +92,14 @@ bool blob_api_whole_token(const char *list, const char *token);
 bool blob_api_role_listed(const char *write_roles, const char *jwt_roles);
 bool blob_api_token_sign(const char *secret, const char *store, const char *id,
                          int byte_len, time_t expires_at, char *out, size_t out_len);
+bool blob_api_token_sign_for(const char *database, int32_t cell, const char *secret,
+                             const char *store, const char *id, int byte_len,
+                             time_t expires_at, char *out, size_t out_len);
 bool blob_api_token_accept(const char *secret, const char *store, const char *id,
                            int byte_len, const char *token, time_t now);
+bool blob_api_token_accept_for(const char *database, int32_t cell, const char *secret,
+                               const char *store, const char *id, int byte_len,
+                               const char *token, time_t now);
 bool blob_api_read_probe(const unsigned char *body, size_t len,
                          char *id, size_t id_len, int *byte_len);
 bool blob_api_content_length(const char *text, long long *out);
@@ -91,6 +107,8 @@ const char *blob_api_reason(unsigned int status);
 
 void blob_api_response_free(BlobApiResponse *response);
 void blob_api_fail(BlobApiResponse *out, unsigned int status, const char *reason);
+void blob_api_fail_mismatch(BlobApiResponse *out);
+void blob_api_fail_quota(BlobApiResponse *out);
 void blob_api_from_status(BlobApiResponse *out, BlobStatus status);
 void blob_api_success_json(BlobApiResponse *out, const BlobResult *result);
 void blob_api_serve(const BlobsConfig *blobs, const BlobApiCall *call, BlobApiResponse *out);
@@ -103,6 +121,8 @@ void blob_api_do_put(const BlobStoreConfig *store, size_t index, const BlobApiCa
                      const char *id, time_t now, BlobApiResponse *out);
 void blob_api_do_reconcile(const BlobStoreConfig *store, size_t index,
                            const BlobApiCall *call, BlobApiResponse *out);
+void blob_api_do_usage(const BlobStoreConfig *store, size_t index,
+                       const BlobApiCall *call, BlobApiResponse *out);
 enum MHD_Result blob_api_queue(struct MHD_Connection *connection, BlobApiResponse *response);
 enum MHD_Result blob_api_finish(struct MHD_Connection *connection, BlobApiResponse *response);
 bool blob_api_immediate(BlobApiKind kind, const char *method);

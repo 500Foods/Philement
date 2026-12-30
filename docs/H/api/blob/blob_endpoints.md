@@ -12,6 +12,7 @@ with another API prefix uses that prefix instead. Store setup is
 | `PUT` | `/api/blob/{store}/{64 hex}` | `WriteRoles` |
 | `GET` | `/api/blob/{store}/{64 hex}` | Any JWT |
 | `GET` | `/api/blob/{store}/{64 hex}/info` | Any JWT |
+| `GET` | `/api/blob/{store}/usage` | Any JWT |
 | `POST` | `/api/blob/{store}/reconcile` | `AdminRoles` |
 
 A missing or invalid JWT is **401** `{"error":"unauthorized"}`. An unknown
@@ -20,13 +21,28 @@ store is **404** `{"error":"not found"}`. The wrong method is **405**
 `MaxConcurrent` reached is **503** `{"error":"busy"}`.
 
 The database is the JWT `database` claim. A row in another database does not
-make this caller a hit. The ciphertext file is still the one object on the
-shared root.
+make this caller a hit.
 
-A token minted with `ClaimParams` may also carry a `session` object. These
-routes do not read it. Paths, registry queries, upload tokens, and responses
-stay as written on this page. Per-cell folders are described in
-[Blob Auth](/docs/H/plans/BLOB_AUTH_PLAN.md) and are not enabled.
+`BlobCell` is a database connection key. When it is omitted, these routes
+ignore `session`. Objects stay under `<root>/sha256/`. An upload token signs
+the store, the id, the length, and the expiry.
+
+When `BlobCell` is set, the route reads that key from the JWT `session`
+object. The value must be a positive integer. A missing session, a missing
+key, zero, a negative value, or a non-integer is **403**
+`{"error":"Authenticated parameter mismatch","code":"auth_param_mismatch"}`.
+A positive cell stores and reads objects under `<root>/<cell>/`. A blob that
+belongs to another cell is **404** `{"error":"not found"}`, the same body as
+a missing blob. Responses for a positive cell send
+`Cache-Control: private, no-store`. A positive cell also signs the database
+and the cell into `Blob-Token`. A raw `pat_` secret is not a JWT, so these
+routes stay JWT-only.
+
+A new upload that would pass the cell's plaintext quota is **507**
+`{"error":"quota exceeded","code":"blob_cell_quota_exceeded"}`. A healthy
+duplicate of bytes already stored does not consult the quota. Free space
+under `MinFreeBytes` stays **507** `{"error":"insufficient storage"}`. A cell
+lease that is still busy after 2 seconds is **503** `{"error":"busy"}`.
 
 The id in JSON is `sha256:` plus 64 lowercase hex digits. The path uses those
 64 hex digits alone.
@@ -133,7 +149,25 @@ object is `id`, `byte_len`, and `problem`. `problem` is `missing`,
 The call lists this database's rows, stats each file, and checks the tag only
 when the file length is `byte_len` plus 36. It does not delete, rename, or
 walk `sha256/`. A healthy row is absent from the array. A file with no row is
-absent too.
+absent too. A positive cell lists and stats that cell only.
+
+## `GET /api/blob/{store}/usage`
+
+Any JWT. **200** is one object for the caller's cell. `cell` is 0 when
+`BlobCell` is omitted.
+
+| Field | Meaning |
+| --- | --- |
+| `store` | Store name |
+| `cell` | 0, or the positive session value |
+| `files` | Regular files under that cell's `sha256/` |
+| `bytes` | Plaintext bytes, file size minus 36 |
+| `stored_bytes` | Encrypted file sizes |
+| `quota_bytes` | Present when `BlobCellQuotaQueryRef` is set. Zero is a real limit |
+| `quota` | Present only for 0 or an exact binary megabyte or gigabyte, such as `0 MB`, `10 MB`, or `1 GB` |
+
+The quota query is the application's SQL. Hydrogen binds `INTEGER.CELL_ID`
+and reads one integer column `quota_bytes`.
 
 ## `H.blob`
 
@@ -143,8 +177,9 @@ absent too.
 { "blob": { "stores": ["mail"] } }
 ```
 
-`H.blob.probe`, `H.blob.put`, `H.blob.get`, and `H.blob.info` call the same
-core. The database is the JWT `database` claim. There is no `Blob-Token` and
-no `WriteRoles` check on this path. Probe inserts on a hit. There is no
-`H.blob.reconcile`. The signatures and the error strings are in
+`H.blob.probe`, `H.blob.put`, `H.blob.get`, `H.blob.info`, and `H.blob.usage`
+call the same core, including the cell read above. The database is the JWT
+`database` claim. There is no `Blob-Token` and no `WriteRoles` check on this
+path. Probe inserts on a hit. There is no `H.blob.reconcile`. The signatures
+and the error strings are in
 [lua_api.md](/docs/H/core/subsystems/scripting/lua_api.md).

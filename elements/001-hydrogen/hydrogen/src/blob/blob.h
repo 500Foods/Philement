@@ -116,6 +116,21 @@ bool blob_store_is_ready(size_t index);
 
 #include <src/blob/blob_repo.h>
 
+typedef enum BlobCellKind {
+    BLOB_CELL_OFF = 0,
+    BLOB_CELL_READY,
+    BLOB_CELL_DENIED
+} BlobCellKind;
+
+void blob_cell_reject(const char *store, int user_id, const char *claim_name);
+BlobCellKind blob_cell_from_session(const json_t *session, const char *claim_name,
+                                    int user_id, const char *store, int32_t *cell_out);
+BlobCellKind blob_cell_for_database(const char *database, const json_t *session,
+                                    int user_id, const char *store, int32_t *cell_out);
+bool blob_cell_mount(const BlobStoreConfig *store, int32_t cell, bool create,
+                     char *root_buf, size_t root_len, BlobStoreConfig *view,
+                     const BlobStoreConfig **io);
+
 #define BLOB_CONTENT_TYPE_MAX 500
 #define BLOB_CREATED_AT_MAX 128
 #define BLOB_TOKEN_TTL_SEC 900
@@ -128,8 +143,50 @@ typedef enum BlobStatus {
     BLOB_STATUS_TOO_LARGE,
     BLOB_STATUS_LOW_SPACE,
     BLOB_STATUS_BUSY,
-    BLOB_STATUS_DOWN
+    BLOB_STATUS_DOWN,
+    BLOB_STATUS_QUOTA
 } BlobStatus;
+
+#define BLOB_QUOTA_ERROR "quota exceeded"
+#define BLOB_QUOTA_CODE "blob_cell_quota_exceeded"
+#define BLOB_CELL_LEASE_SEC 30
+#define BLOB_CELL_LOCK_WAIT_SEC 2
+#define BLOB_QUOTA_LABEL_MAX 32
+
+/* Operator quota query: bind INTEGER CELL_ID, one row, column quota_bytes.
+ * The application supplies the SQL. Hydrogen does not ship that query. */
+typedef struct BlobUsage {
+    int64_t files;
+    int64_t bytes;
+    int64_t stored_bytes;
+    bool has_quota;
+    int64_t quota_bytes;
+    char quota[BLOB_QUOTA_LABEL_MAX];
+} BlobUsage;
+
+/* Seconds to retry a busy lease. Tests set 0 so the loop tries once. */
+extern time_t blob_cell_lock_wait_sec;
+
+bool blob_format_binary_units(int64_t bytes, char *buf, size_t buflen);
+bool blob_cell_usage(const BlobStoreConfig *store, int32_t cell, BlobUsage *out);
+BlobStatus blob_cell_report(size_t store_index, const BlobStoreConfig *store,
+                            const char *database, int32_t cell, BlobUsage *out);
+BlobStatus blob_cell_lock_acquire(const char *database, int32_t cell,
+                                  char *owner, size_t owner_len, time_t deadline);
+BlobStatus blob_cell_lock_take(const char *database, int32_t cell,
+                               char *owner, size_t owner_len);
+bool blob_cell_lock_release(const char *database, int32_t cell, const char *owner);
+BlobStatus blob_cell_lock_confirm(const char *database, int32_t cell, const char *owner);
+BlobStatus blob_cell_quota_allow(const BlobStoreConfig *store, const char *database,
+                                 int32_t cell, const char *id,
+                                 const unsigned char *plain, size_t plain_len);
+BlobStatus blob_cell_guard(const BlobStoreConfig *store, const char *database,
+                           int32_t cell, const char *id,
+                           const unsigned char *plain, size_t plain_len,
+                           char *owner, size_t owner_len, bool *held);
+BlobStatus blob_cell_register_writer(const char *database, const char *store_name,
+                                     int32_t cell, const char *id, int byte_len,
+                                     const char *content_type, bool *created);
 
 typedef struct BlobResult {
     BlobStatus status;
@@ -166,6 +223,9 @@ void blob_inflight_release(size_t index);
 void blob_inflight_note(size_t index);
 BlobStatus blob_register_row(const char *database, const char *id, int byte_len,
                              const char *content_type, bool *created);
+BlobStatus blob_register_scoped(const char *database, const char *store_name,
+                                int32_t cell, const char *id, int byte_len,
+                                const char *content_type, bool *created);
 BlobStatus blob_load_plain(const BlobStoreConfig *store, const char *id, int byte_len,
                            unsigned char **out, size_t *out_len);
 BlobRowKind blob_take_row(const json_t *data, char *id, size_t id_len,
@@ -188,12 +248,21 @@ void blob_result_bind(BlobResult *out, const BlobStoreConfig *store,
 void blob_mark_absent(BlobResult *out, const BlobStoreConfig *store,
                       const char *id, int byte_len);
 
+BlobStatus blob_put_in(size_t store_index, const BlobStoreConfig *store,
+                       const char *database, const char *expected_id,
+                       const BlobReader *body, BlobResult *out, int32_t cell);
 BlobStatus blob_put(size_t store_index, const BlobStoreConfig *store,
                     const char *database, const char *expected_id,
                     const BlobReader *body, BlobResult *out);
+BlobStatus blob_probe_in(size_t store_index, const BlobStoreConfig *store,
+                         const char *database, const char *id, int byte_len,
+                         bool writer, BlobResult *out, int32_t cell);
 BlobStatus blob_probe(size_t store_index, const BlobStoreConfig *store,
                       const char *database, const char *id, int byte_len,
                       bool writer, BlobResult *out);
+BlobStatus blob_get_in(size_t store_index, const BlobStoreConfig *store,
+                       const char *database, const char *id, BlobResult *out,
+                       int32_t cell);
 BlobStatus blob_get(size_t store_index, const BlobStoreConfig *store,
                     const char *database, const char *id, BlobResult *out);
 
@@ -215,6 +284,9 @@ typedef struct BlobReconcileReport {
 
 void blob_reconcile_free(BlobReconcileReport *report);
 void blob_reconcile_take_list(BlobRepoResult *result, void *user_data);
+BlobStatus blob_reconcile_in(size_t store_index, const BlobStoreConfig *store,
+                             const char *database, BlobReconcileReport *out,
+                             int32_t cell);
 BlobStatus blob_reconcile(size_t store_index, const BlobStoreConfig *store,
                           const char *database, BlobReconcileReport *out);
 

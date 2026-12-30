@@ -2,13 +2,16 @@
 #include <src/mcp/mcp_auth.h>
 #include <src/mcp/mcp_stats.h>
 #include <src/api/auth/auth_service.h>
+#include <src/api/auth/auth_service_jwt.h>
 #include <src/api/auth/tokens/tokens.h>
+#include <src/config/config_databases.h>
 #include <src/oidc/oidc_service.h>
 #include <src/api/auth/oidc_rp/oidc_rp_discovery.h>
 #include <src/api/auth/oidc_rp/oidc_rp_idtoken.h>
 #include <src/utils/utils_crypto.h>
 
 #include <jansson.h>
+#include <limits.h>
 #include <string.h>
 
 #if defined(USE_MOCK_AUTH_SERVICE_JWT)
@@ -17,6 +20,7 @@
 
 static McpOidcAcceptFn mcp_oidc_idp_hook = NULL;
 static McpOidcAcceptFn mcp_oidc_rp_hook = NULL;
+static McpPatAcceptFn mcp_pat_accept_hook = NULL;
 
 void mcp_auth_set_oidc_idp_hook(McpOidcAcceptFn fn) {
     mcp_oidc_idp_hook = fn;
@@ -24,6 +28,10 @@ void mcp_auth_set_oidc_idp_hook(McpOidcAcceptFn fn) {
 
 void mcp_auth_set_oidc_rp_hook(McpOidcAcceptFn fn) {
     mcp_oidc_rp_hook = fn;
+}
+
+void mcp_auth_set_pat_accept_hook(McpPatAcceptFn fn) {
+    mcp_pat_accept_hook = fn;
 }
 
 void mcp_auth_result_cleanup(McpAuthResult *result) {
@@ -521,6 +529,72 @@ bool mcp_try_oidc_rp(const char *token, const MCPConfig *cfg, const AppConfig *a
     return false;
 }
 
+McpPatBindStatus mcp_pat_bind_claims(McpAuthResult *out) {
+    const DatabaseConnection *conn;
+    const char *digits;
+    unsigned long long value;
+    int account_id;
+    int i;
+    bool needs_session;
+    json_t *session;
+    jwt_session_status_t status;
+
+    if (!out || !app_config || !out->database || out->database[0] == '\0') {
+        return MCP_PAT_BIND_UNCHANGED;
+    }
+    conn = find_database_connection(&app_config->databases, out->database);
+    if (!conn || conn->claim_param_count <= 0) {
+        return MCP_PAT_BIND_UNCHANGED;
+    }
+
+    if (!out->sub || out->sub[0] == '\0') {
+        return MCP_PAT_BIND_DENIED;
+    }
+    value = 0;
+    for (digits = out->sub; *digits != '\0'; digits++) {
+        unsigned int digit;
+
+        if (*digits < '0' || *digits > '9') {
+            return MCP_PAT_BIND_DENIED;
+        }
+        digit = (unsigned int)(*digits - '0');
+        if (value > (((unsigned long long)INT_MAX) - digit) / 10ULL) {
+            return MCP_PAT_BIND_DENIED;
+        }
+        value = (value * 10ULL) + digit;
+    }
+    if (value == 0) {
+        return MCP_PAT_BIND_DENIED;
+    }
+    account_id = (int)value;
+    out->user_id = account_id;
+
+    needs_session = false;
+    for (i = 0; i < conn->claim_param_count; i++) {
+        const char *path = conn->claim_params[i].path;
+
+        if (path && strncmp(path, "session.", 8) == 0) {
+            needs_session = true;
+            break;
+        }
+    }
+    if (!needs_session) {
+        return MCP_PAT_BIND_BOUND;
+    }
+
+    session = NULL;
+    status = jwt_session_load(account_id, out->database, &session);
+    if (status == JWT_SESSION_READY) {
+        out->session = session;
+        return MCP_PAT_BIND_BOUND;
+    }
+    json_decref(session);
+    if (status == JWT_SESSION_OFF) {
+        return MCP_PAT_BIND_BOUND;
+    }
+    return MCP_PAT_BIND_DENIED;
+}
+
 bool mcp_try_pat(const char *token, McpAuthResult *out) {
     char *sub = NULL;
     char *roles = NULL;
@@ -531,7 +605,9 @@ bool mcp_try_pat(const char *token, McpAuthResult *out) {
         out->user_id = 0;
         out->session = NULL;
     }
-    accepted = access_token_accept(token, "", &sub, &roles, &database);
+    accepted = mcp_pat_accept_hook
+        ? mcp_pat_accept_hook(token, "", &sub, &roles, &database)
+        : access_token_accept(token, "", &sub, &roles, &database);
     if (accepted < 0) {
         free(sub);
         free(roles);
@@ -560,6 +636,14 @@ bool mcp_try_pat(const char *token, McpAuthResult *out) {
     out->accepted = out->iss != NULL;
     if (!out->iss) {
         mcp_auth_fail(out, MCP_AUTH_REJECT_UNAVAILABLE);
+        return false;
+    }
+    if (mcp_pat_bind_claims(out) == MCP_PAT_BIND_DENIED) {
+        log_this(SR_MCP,
+                 "MCP PAT refused: account_id=%d database=%s reason=session_claims_unavailable",
+                 LOG_LEVEL_ALERT, 2, out->user_id,
+                 out->database ? out->database : "");
+        mcp_auth_fail(out, MCP_AUTH_REJECT_CLAIMS);
         return false;
     }
     return true;

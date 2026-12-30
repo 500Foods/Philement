@@ -34,9 +34,21 @@ typedef struct McpAuthResult {
 
 typedef bool (*McpOidcAcceptFn)(const char *token, const AppConfig *app, OIDCTokenClaims **out);
 
+/* Matches access_token_accept. NULL uses the real function. */
+typedef int (*McpPatAcceptFn)(const char *secret, const char *client_ip,
+                              char **sub, char **roles, char **database);
+
+typedef enum {
+    MCP_PAT_BIND_UNCHANGED = 0,
+    MCP_PAT_BIND_BOUND = 1,
+    MCP_PAT_BIND_DENIED = -1
+} McpPatBindStatus;
+
 void mcp_auth_result_cleanup(McpAuthResult *result);
 void mcp_auth_set_oidc_idp_hook(McpOidcAcceptFn fn);
 void mcp_auth_set_oidc_rp_hook(McpOidcAcceptFn fn);
+void mcp_auth_set_pat_accept_hook(McpPatAcceptFn fn);
+McpPatBindStatus mcp_pat_bind_claims(McpAuthResult *out);
 
 bool mcp_auth_body_has_hydrogen(const char *body, size_t body_len);
 bool mcp_auth_aud_contains(const OIDCTokenClaims *claims, const char *resource);

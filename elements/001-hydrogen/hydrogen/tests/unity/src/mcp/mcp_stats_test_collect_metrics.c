@@ -82,11 +82,12 @@ void test_mcp_collect_metrics_auth_reasons(void) {
     mcp_stats_inc_auth_rejected(MCP_AUTH_REJECT_OIDC_RP);
     mcp_stats_inc_auth_rejected(MCP_AUTH_REJECT_AUD);
     mcp_stats_inc_auth_rejected(MCP_AUTH_REJECT_SCOPE);
+    mcp_stats_inc_auth_rejected(MCP_AUTH_REJECT_CLAIMS);
     mcp_stats_inc_auth_rejected((McpAuthRejectReason)99);
 
     mcp_collect_metrics(&snap);
 
-    TEST_ASSERT_EQUAL_UINT64(7, snap.auth_rejected);
+    TEST_ASSERT_EQUAL_UINT64(8, snap.auth_rejected);
     TEST_ASSERT_EQUAL_UINT64(1, snap.auth_rejected_missing);
     TEST_ASSERT_EQUAL_UINT64(1, snap.auth_rejected_malformed);
     TEST_ASSERT_EQUAL_UINT64(1, snap.auth_rejected_hydrogen_jwt);
@@ -94,6 +95,7 @@ void test_mcp_collect_metrics_auth_reasons(void) {
     TEST_ASSERT_EQUAL_UINT64(1, snap.auth_rejected_oidc_rp);
     TEST_ASSERT_EQUAL_UINT64(1, snap.auth_rejected_aud);
     TEST_ASSERT_EQUAL_UINT64(1, snap.auth_rejected_scope);
+    TEST_ASSERT_EQUAL_UINT64(1, snap.auth_rejected_claims);
 }
 
 void test_mcp_collect_metrics_gauge_clamp(void) {
@@ -146,6 +148,7 @@ void test_mcp_collect_metrics_json_keys_present(void) {
     reasons = json_object_get(status, "authRejectedReasons");
     TEST_ASSERT_NOT_NULL(reasons);
     TEST_ASSERT_NOT_NULL(json_object_get(reasons, "missing"));
+    TEST_ASSERT_NOT_NULL(json_object_get(reasons, "claims"));
     TEST_ASSERT_EQUAL(1, json_integer_value(json_object_get(status, "rpcReceived")));
     json_decref(root);
 }
@@ -160,6 +163,7 @@ void test_mcp_collect_metrics_prometheus_names(void) {
     TEST_ASSERT_NOT_NULL(text);
     TEST_ASSERT_NOT_NULL(strstr(text, "hydrogen_mcp_rpc_received 4"));
     TEST_ASSERT_NOT_NULL(strstr(text, "hydrogen_mcp_auth_rejected{reason=\"missing\"} 2"));
+    TEST_ASSERT_NOT_NULL(strstr(text, "hydrogen_mcp_auth_rejected{reason=\"claims\"} 0"));
     TEST_ASSERT_NOT_NULL(strstr(text, "hydrogen_mcp_sessions_active"));
     TEST_ASSERT_NOT_NULL(strstr(text, "hydrogen_mcp_rpc_in_flight"));
     free(text);

@@ -51,6 +51,7 @@ mailrelay_event_set_dispatcher
 mailrelay_repo_set_executor
 mcp_auth_set_oidc_idp_hook
 mcp_auth_set_oidc_rp_hook
+mcp_auth_set_pat_accept_hook
 mcp_dispatch_set_load_source_hook
 mcp_dispatch_set_protocol_source
 mcp_dispatch_set_submit_hook

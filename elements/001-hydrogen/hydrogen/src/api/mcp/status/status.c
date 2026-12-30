@@ -64,6 +64,8 @@ json_t *mcp_status_build_counters(const McpMetrics *metrics) {
                         json_integer((json_int_t)metrics->auth_rejected_aud));
     json_object_set_new(reasons, "scope",
                         json_integer((json_int_t)metrics->auth_rejected_scope));
+    json_object_set_new(reasons, "claims",
+                        json_integer((json_int_t)metrics->auth_rejected_claims));
     json_object_set_new(counters, "auth_rejected_reasons", reasons);
 
     json_object_set_new(counters, "origin_rejected",

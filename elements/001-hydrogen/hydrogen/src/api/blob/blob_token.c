@@ -1,7 +1,8 @@
 /*
  * Blob token, path, and role checks.
  *
- * The signed text is store, id, byte_len, and expiry, one field per line.
+ * Cell 0 signs store, id, byte_len, and expiry, one field per line.
+ * A positive cell also signs the database and the cell.
  * The header value is the decimal expiry, a dot, and the base64url HMAC.
  */
 
@@ -139,6 +140,10 @@ bool blob_api_parse(const char *path, BlobApiRoute *out) {
         out->kind = BLOB_API_RECONCILE;
         return true;
     }
+    if (strcmp(rest, "usage") == 0) {
+        out->kind = BLOB_API_USAGE;
+        return true;
+    }
     if (strlen(rest) == BLOB_ID_HEX_LEN && blob_api_hex64(rest)) {
         wrote = snprintf(out->id, sizeof(out->id), "%s%s", BLOB_ID_PREFIX, rest);
         if (wrote < 0 || (size_t)wrote >= sizeof(out->id) || !blob_id_ok(out->id)) {
@@ -200,7 +205,7 @@ bool blob_api_method_ok(BlobApiKind kind, const char *method) {
     if (kind == BLOB_API_PROBE || kind == BLOB_API_RECONCILE) {
         return strcmp(method, "POST") == 0;
     }
-    if (kind == BLOB_API_INFO) {
+    if (kind == BLOB_API_INFO || kind == BLOB_API_USAGE) {
         return strcmp(method, "GET") == 0;
     }
     if (kind == BLOB_API_OBJECT) {
@@ -280,9 +285,27 @@ bool blob_api_canonical(const char *store, const char *id, int byte_len,
     return wrote > 0 && (size_t)wrote < out_len;
 }
 
-bool blob_api_token_sign(const char *secret, const char *store, const char *id,
-                         int byte_len, time_t expires_at, char *out, size_t out_len) {
-    char message[256];
+bool blob_api_canonical_for(const char *database, int32_t cell, const char *store,
+                            const char *id, int byte_len, time_t expires_at,
+                            char *out, size_t out_len) {
+    int wrote;
+
+    if (cell == 0) {
+        return blob_api_canonical(store, id, byte_len, expires_at, out, out_len);
+    }
+    if (cell < 0 || !database || database[0] == '\0' || !store || store[0] == '\0' ||
+        !blob_id_ok(id) || byte_len < 1 || expires_at <= 0 || !out || out_len == 0) {
+        return false;
+    }
+    wrote = snprintf(out, out_len, "%s\n%d\n%s\n%s\n%d\n%lld",
+                     database, (int)cell, store, id, byte_len, (long long)expires_at);
+    return wrote > 0 && (size_t)wrote < out_len;
+}
+
+bool blob_api_token_sign_for(const char *database, int32_t cell, const char *secret,
+                             const char *store, const char *id, int byte_len,
+                             time_t expires_at, char *out, size_t out_len) {
+    char message[1024];
     unsigned char mac[EVP_MAX_MD_SIZE];
     unsigned int mac_len = 0;
     char *encoded;
@@ -293,7 +316,8 @@ bool blob_api_token_sign(const char *secret, const char *store, const char *id,
     }
     out[0] = '\0';
     if (!secret || secret[0] == '\0' || strlen(secret) > (size_t)INT_MAX ||
-        !blob_api_canonical(store, id, byte_len, expires_at, message, sizeof(message))) {
+        !blob_api_canonical_for(database, cell, store, id, byte_len, expires_at,
+                                message, sizeof(message))) {
         return false;
     }
     if (HMAC(EVP_sha256(), secret, (int)strlen(secret),
@@ -319,8 +343,15 @@ bool blob_api_token_sign(const char *secret, const char *store, const char *id,
     return true;
 }
 
-bool blob_api_token_accept(const char *secret, const char *store, const char *id,
-                           int byte_len, const char *token, time_t now) {
+bool blob_api_token_sign(const char *secret, const char *store, const char *id,
+                         int byte_len, time_t expires_at, char *out, size_t out_len) {
+    return blob_api_token_sign_for(NULL, 0, secret, store, id, byte_len,
+                                   expires_at, out, out_len);
+}
+
+bool blob_api_token_accept_for(const char *database, int32_t cell, const char *secret,
+                               const char *store, const char *id, int byte_len,
+                               const char *token, time_t now) {
     const char *dot;
     char digits[32];
     char rendered[32];
@@ -353,8 +384,8 @@ bool blob_api_token_accept(const char *secret, const char *store, const char *id
     if (wrote < 1 || strcmp(rendered, digits) != 0) {
         return false;
     }
-    if (!blob_api_token_sign(secret, store, id, byte_len, (time_t)expires,
-                             expect, sizeof(expect))) {
+    if (!blob_api_token_sign_for(database, cell, secret, store, id, byte_len,
+                                 (time_t)expires, expect, sizeof(expect))) {
         explicit_bzero(expect, sizeof(expect));
         return false;
     }
@@ -370,6 +401,11 @@ bool blob_api_token_accept(const char *secret, const char *store, const char *id
         return false;
     }
     return true;
+}
+
+bool blob_api_token_accept(const char *secret, const char *store, const char *id,
+                           int byte_len, const char *token, time_t now) {
+    return blob_api_token_accept_for(NULL, 0, secret, store, id, byte_len, token, now);
 }
 
 bool blob_api_read_probe(const unsigned char *body, size_t len,

@@ -148,6 +148,7 @@ void mcp_collect_metrics(McpMetrics *metrics) {
     metrics->auth_rejected_oidc_rp = __atomic_load_n(&mcp_stat_auth_rejected_reason[MCP_AUTH_REJECT_OIDC_RP], __ATOMIC_RELAXED);
     metrics->auth_rejected_aud = __atomic_load_n(&mcp_stat_auth_rejected_reason[MCP_AUTH_REJECT_AUD], __ATOMIC_RELAXED);
     metrics->auth_rejected_scope = __atomic_load_n(&mcp_stat_auth_rejected_reason[MCP_AUTH_REJECT_SCOPE], __ATOMIC_RELAXED);
+    metrics->auth_rejected_claims = __atomic_load_n(&mcp_stat_auth_rejected_reason[MCP_AUTH_REJECT_CLAIMS], __ATOMIC_RELAXED);
     metrics->origin_rejected = __atomic_load_n(&mcp_stat_origin_rejected, __ATOMIC_RELAXED);
     metrics->dispatch_timeouts = __atomic_load_n(&mcp_stat_dispatch_timeouts, __ATOMIC_RELAXED);
     metrics->bytes_in = __atomic_load_n(&mcp_stat_bytes_in, __ATOMIC_RELAXED);

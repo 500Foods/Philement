@@ -29,6 +29,7 @@ int H_lua_blob_probe(lua_State *L);
 int H_lua_blob_put(lua_State *L);
 int H_lua_blob_get(lua_State *L);
 int H_lua_blob_info(lua_State *L);
+int H_lua_blob_usage(lua_State *L);
 const char *H_lua_blob_status_text(BlobStatus status);
 ssize_t H_lua_blob_mem_read(void *user, void *buf, size_t len);
 int H_lua_blob_fail(lua_State *L, const char *message);
@@ -40,6 +41,9 @@ bool H_lua_blob_copy_stack_string(lua_State *L, int index, char *dst,
 bool H_lua_blob_resolve(lua_State *L, const char *store_name, size_t *index,
                         const BlobStoreConfig **store, char *database,
                         size_t database_len, const char **reason);
+bool H_lua_blob_select_cell(const lua_State *L, const char *store_name,
+                            char *database, size_t database_len,
+                            int32_t *cell, const char **reason);
 bool H_lua_blob_take_byte_len(lua_State *L, int index, int *out,
                               const char **reason);
 void H_lua_blob_push_record(lua_State *L, const BlobResult *result,

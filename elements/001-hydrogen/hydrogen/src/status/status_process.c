@@ -498,6 +498,7 @@ bool collect_service_metrics(SystemMetrics *metrics, const WebSocketMetrics *ws_
         metrics->mcp.specific.mcp.auth_rejected_oidc_rp = mcp_metrics.auth_rejected_oidc_rp;
         metrics->mcp.specific.mcp.auth_rejected_aud = mcp_metrics.auth_rejected_aud;
         metrics->mcp.specific.mcp.auth_rejected_scope = mcp_metrics.auth_rejected_scope;
+        metrics->mcp.specific.mcp.auth_rejected_claims = mcp_metrics.auth_rejected_claims;
         metrics->mcp.specific.mcp.origin_rejected = mcp_metrics.origin_rejected;
         metrics->mcp.specific.mcp.dispatch_timeouts = mcp_metrics.dispatch_timeouts;
          metrics->mcp.specific.mcp.bytes_in = mcp_metrics.bytes_in;

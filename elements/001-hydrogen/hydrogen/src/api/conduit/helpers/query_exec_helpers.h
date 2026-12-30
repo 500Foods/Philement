@@ -44,6 +44,18 @@ char* process_query_parameters(json_t* params, const QueryCacheEntry* cache_entr
                               size_t* param_count);
 
 /**
+ * @brief Process parameters without failing on unused parameters.
+ *
+ * Returns an owned error string, or NULL when conversion succeeded.
+ * On success, *warning_out is the unused-parameter warning or NULL.
+ * The caller frees both strings. warning_out may be NULL.
+ */
+char* process_query_parameters_ex(json_t* params, const QueryCacheEntry* cache_entry,
+                                  const DatabaseQueue* db_queue, ParameterList** param_list,
+                                  char** converted_sql, TypedParameter*** ordered_params,
+                                  size_t* param_count, char **warning_out);
+
+/**
  * @brief Select query queue with error handling
  *
  * Selects the appropriate queue for query execution and handles selection failures.

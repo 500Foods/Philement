@@ -177,6 +177,7 @@ typedef struct {
             unsigned long long auth_rejected_oidc_rp;
             unsigned long long auth_rejected_aud;
             unsigned long long auth_rejected_scope;
+            unsigned long long auth_rejected_claims;
             unsigned long long origin_rejected;
             unsigned long long dispatch_timeouts;
             unsigned long long bytes_in;

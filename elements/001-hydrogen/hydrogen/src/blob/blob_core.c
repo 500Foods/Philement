@@ -347,30 +347,7 @@ BlobStatus blob_check_space(const BlobStoreConfig *store) {
 
 BlobStatus blob_register_row(const char *database, const char *id, int byte_len,
                              const char *content_type, bool *created) {
-    BlobRepoCapture cap;
-
-    memset(&cap, 0, sizeof(cap));
-    if (created) {
-        *created = false;
-    }
-    blob_repo_register(database, id, byte_len, content_type, blob_repo_capture, &cap);
-    if (!cap.called) {
-        return BLOB_STATUS_ERROR;
-    }
-    if (cap.status == BLOB_REPO_DUPLICATE ||
-        (cap.status == BLOB_REPO_OK && cap.affected_rows <= 0)) {
-        json_decref(cap.data);
-        return BLOB_STATUS_OK;
-    }
-    if (cap.status == BLOB_REPO_OK && cap.affected_rows > 0) {
-        json_decref(cap.data);
-        if (created) {
-            *created = true;
-        }
-        return BLOB_STATUS_OK;
-    }
-    json_decref(cap.data);
-    return BLOB_STATUS_ERROR;
+    return blob_register_scoped(database, NULL, 0, id, byte_len, content_type, created);
 }
 
 BlobStatus blob_load_plain(const BlobStoreConfig *store, const char *id, int byte_len,
@@ -536,13 +513,18 @@ void blob_mark_absent(BlobResult *out, const BlobStoreConfig *store, const char 
     out->expires_at = now + BLOB_TOKEN_TTL_SEC;
 }
 
-BlobStatus blob_put(size_t store_index, const BlobStoreConfig *store,
-                    const char *database, const char *expected_id,
-                    const BlobReader *body, BlobResult *out) {
+BlobStatus blob_put_in(size_t store_index, const BlobStoreConfig *store,
+                       const char *database, const char *expected_id,
+                       const BlobReader *body, BlobResult *out, int32_t cell) {
     unsigned char *plain = NULL;
     size_t plain_len = 0;
     char id[BLOB_ID_TEXT_LEN + 1];
+    char cell_root[PATH_MAX];
+    char owner[UUID_STR_LEN];
+    BlobStoreConfig view;
+    const BlobStoreConfig *io = store;
     bool created = false;
+    bool held = false;
     BlobStatus status;
 
     if (!out) {
@@ -579,15 +561,26 @@ BlobStatus blob_put(size_t store_index, const BlobStoreConfig *store,
         (plain_len > (size_t)INT_MAX || plain_len > (size_t)store->MaxBytes)) {
         status = BLOB_STATUS_TOO_LARGE;
     }
+    if (status == BLOB_STATUS_OK && cell > 0) {
+        status = blob_cell_guard(store, database, cell, id, plain, plain_len,
+                                 owner, sizeof(owner), &held);
+    }
+    if (status == BLOB_STATUS_OK &&
+        !blob_cell_mount(store, cell, true, cell_root, sizeof(cell_root), &view, &io)) {
+        status = BLOB_STATUS_ERROR;
+    }
     if (status == BLOB_STATUS_OK) {
         const char *content_type = blob_sniff_content_type(plain, plain_len);
-        BlobPublishStatus published = blob_publish(store, id, plain, plain_len);
+        BlobPublishStatus published = blob_publish(io, id, plain, plain_len);
         if (published == BLOB_PUBLISH_CONFLICT) {
             status = BLOB_STATUS_CONFLICT;
         } else if (published != BLOB_PUBLISH_STORED && published != BLOB_PUBLISH_PRESENT) {
             status = BLOB_STATUS_ERROR;
         } else {
-            status = blob_register_row(database, id, (int)plain_len, content_type, &created);
+            status = cell > 0
+                ? blob_register_scoped(database, store->Name, cell, id, (int)plain_len,
+                                       content_type, &created)
+                : blob_register_row(database, id, (int)plain_len, content_type, &created);
             blob_result_bind(out, store, id, (int)plain_len, content_type, created);
             if (status != BLOB_STATUS_OK) {
                 out->created = false;
@@ -598,15 +591,27 @@ BlobStatus blob_put(size_t store_index, const BlobStoreConfig *store,
         explicit_bzero(plain, plain_len);
     }
     free(plain);
+    if (held) {
+        blob_cell_lock_release(database, cell, owner);
+    }
     blob_inflight_release(store_index);
     out->status = status;
     return status;
 }
 
-BlobStatus blob_probe(size_t store_index, const BlobStoreConfig *store,
-                      const char *database, const char *id, int byte_len,
-                      bool writer, BlobResult *out) {
+BlobStatus blob_put(size_t store_index, const BlobStoreConfig *store,
+                    const char *database, const char *expected_id,
+                    const BlobReader *body, BlobResult *out) {
+    return blob_put_in(store_index, store, database, expected_id, body, out, 0);
+}
+
+BlobStatus blob_probe_in(size_t store_index, const BlobStoreConfig *store,
+                         const char *database, const char *id, int byte_len,
+                         bool writer, BlobResult *out, int32_t cell) {
     char path[PATH_MAX];
+    char cell_root[PATH_MAX];
+    BlobStoreConfig view;
+    const BlobStoreConfig *io = store;
     struct stat st;
     unsigned char *plain = NULL;
     size_t plain_len = 0;
@@ -635,22 +640,24 @@ BlobStatus blob_probe(size_t store_index, const BlobStoreConfig *store,
         return BLOB_STATUS_BUSY;
     }
     blob_inflight_note(store_index);
-    if (!blob_object_path(store->Root, id, path, sizeof(path))) {
+    if (!blob_cell_mount(store, cell, false, cell_root, sizeof(cell_root), &view, &io) ||
+        !blob_object_path(io->Root, id, path, sizeof(path))) {
         status = BLOB_STATUS_ERROR;
     } else {
         if (lstat(path, &st) != 0) {
             status = errno == ENOENT ? BLOB_STATUS_NOT_FOUND : BLOB_STATUS_ERROR;
         } else if (!S_ISREG(st.st_mode)) {
-            status = blob_quarantine_move(store, path) ? BLOB_STATUS_NOT_FOUND : BLOB_STATUS_ERROR;
+            status = blob_quarantine_move(io, path) ? BLOB_STATUS_NOT_FOUND : BLOB_STATUS_ERROR;
         } else if (st.st_size != (off_t)byte_len + (off_t)BLOB_OVERHEAD) {
             status = BLOB_STATUS_CONFLICT;
-        } else if (blob_load_plain(store, id, byte_len, &plain, &plain_len) != BLOB_STATUS_OK) {
-            status = blob_quarantine_move(store, path) ? BLOB_STATUS_NOT_FOUND : BLOB_STATUS_ERROR;
+        } else if (blob_load_plain(io, id, byte_len, &plain, &plain_len) != BLOB_STATUS_OK) {
+            status = blob_quarantine_move(io, path) ? BLOB_STATUS_NOT_FOUND : BLOB_STATUS_ERROR;
         } else {
             const char *content_type = blob_sniff_content_type(plain, plain_len);
 
             if (writer) {
-                status = blob_register_row(database, id, byte_len, content_type, &created);
+                status = blob_cell_register_writer(database, store->Name, cell, id,
+                                                   byte_len, content_type, &created);
             } else {
                 status = BLOB_STATUS_OK;
             }
@@ -672,8 +679,15 @@ BlobStatus blob_probe(size_t store_index, const BlobStoreConfig *store,
     return status;
 }
 
-BlobStatus blob_get(size_t store_index, const BlobStoreConfig *store,
-                    const char *database, const char *id, BlobResult *out) {
+BlobStatus blob_probe(size_t store_index, const BlobStoreConfig *store,
+                      const char *database, const char *id, int byte_len,
+                      bool writer, BlobResult *out) {
+    return blob_probe_in(store_index, store, database, id, byte_len, writer, out, 0);
+}
+
+BlobStatus blob_get_in(size_t store_index, const BlobStoreConfig *store,
+                       const char *database, const char *id, BlobResult *out,
+                       int32_t cell) {
     BlobRepoCapture cap;
     BlobRowKind kind;
     char row_id[BLOB_ID_TEXT_LEN + 1];
@@ -693,11 +707,15 @@ BlobStatus blob_get(size_t store_index, const BlobStoreConfig *store,
         out->status = status;
         return status;
     }
-    if (!blob_id_ok(id) || !database || database[0] == '\0') {
+    if (!blob_id_ok(id) || !database || database[0] == '\0' || cell < 0) {
         out->status = BLOB_STATUS_ERROR;
         return BLOB_STATUS_ERROR;
     }
-    blob_repo_get(database, id, blob_repo_capture, &cap);
+    if (cell > 0) {
+        blob_repo_cell_get(database, store->Name, cell, id, blob_repo_capture, &cap);
+    } else {
+        blob_repo_get(database, id, blob_repo_capture, &cap);
+    }
     if (!cap.called || cap.status != BLOB_REPO_OK) {
         json_decref(cap.data);
         out->status = BLOB_STATUS_ERROR;
@@ -718,7 +736,33 @@ BlobStatus blob_get(size_t store_index, const BlobStoreConfig *store,
         out->status = BLOB_STATUS_ERROR;
         return BLOB_STATUS_ERROR;
     }
-    if (blob_load_plain(store, id, byte_len, &plain, &plain_len) != BLOB_STATUS_OK) {
+    if (cell > 0) {
+        char path[PATH_MAX];
+        char cell_root[PATH_MAX];
+        BlobStoreConfig view;
+        const BlobStoreConfig *io = store;
+        struct stat st;
+
+        if (!blob_cell_mount(store, cell, false, cell_root, sizeof(cell_root), &view, &io) ||
+            !blob_object_path(io->Root, id, path, sizeof(path))) {
+            out->status = BLOB_STATUS_ERROR;
+            return BLOB_STATUS_ERROR;
+        }
+        if (lstat(path, &st) != 0) {
+            if (errno == ENOENT) {
+                log_this(SR_BLOB, "Blobs store \"%s\" cell %d registry row has no file",
+                         LOG_LEVEL_ERROR, 2, blob_store_label(store), (int)cell);
+                out->status = BLOB_STATUS_NOT_FOUND;
+                return BLOB_STATUS_NOT_FOUND;
+            }
+            out->status = BLOB_STATUS_ERROR;
+            return BLOB_STATUS_ERROR;
+        }
+        if (blob_load_plain(io, id, byte_len, &plain, &plain_len) != BLOB_STATUS_OK) {
+            out->status = BLOB_STATUS_ERROR;
+            return BLOB_STATUS_ERROR;
+        }
+    } else if (blob_load_plain(store, id, byte_len, &plain, &plain_len) != BLOB_STATUS_OK) {
         out->status = BLOB_STATUS_ERROR;
         return BLOB_STATUS_ERROR;
     }
@@ -727,6 +771,11 @@ BlobStatus blob_get(size_t store_index, const BlobStoreConfig *store,
     out->plain_len = plain_len;
     out->status = BLOB_STATUS_OK;
     return BLOB_STATUS_OK;
+}
+
+BlobStatus blob_get(size_t store_index, const BlobStoreConfig *store,
+                    const char *database, const char *id, BlobResult *out) {
+    return blob_get_in(store_index, store, database, id, out, 0);
 }
 
 typedef struct BlobReconcileAccum {
@@ -812,9 +861,13 @@ void blob_reconcile_take_list(BlobRepoResult *result, void *user_data) {
     }
 }
 
-BlobStatus blob_reconcile(size_t store_index, const BlobStoreConfig *store,
-                          const char *database, BlobReconcileReport *out) {
+BlobStatus blob_reconcile_in(size_t store_index, const BlobStoreConfig *store,
+                             const char *database, BlobReconcileReport *out,
+                             int32_t cell) {
     BlobReconcileAccum acc;
+    BlobStoreConfig view;
+    const BlobStoreConfig *io = store;
+    char cell_root[PATH_MAX];
     BlobStatus open_status;
     size_t i;
     size_t kept = 0;
@@ -828,12 +881,17 @@ BlobStatus blob_reconcile(size_t store_index, const BlobStoreConfig *store,
         out->status = open_status;
         return open_status;
     }
-    if (!database || database[0] == '\0') {
+    if (!database || database[0] == '\0' || cell < 0 ||
+        !blob_cell_mount(store, cell, false, cell_root, sizeof(cell_root), &view, &io)) {
         out->status = BLOB_STATUS_ERROR;
         return BLOB_STATUS_ERROR;
     }
     memset(&acc, 0, sizeof(acc));
-    blob_repo_list(database, blob_reconcile_take_list, &acc);
+    if (cell > 0) {
+        blob_repo_cell_list(database, store->Name, cell, blob_reconcile_take_list, &acc);
+    } else {
+        blob_repo_list(database, blob_reconcile_take_list, &acc);
+    }
     if (!acc.called || acc.bad || acc.status != BLOB_REPO_OK) {
         free(acc.rows);
         out->status = BLOB_STATUS_ERROR;
@@ -845,7 +903,7 @@ BlobStatus blob_reconcile(size_t store_index, const BlobStoreConfig *store,
         const char *problem = NULL;
         BlobReconcileRow *row = &acc.rows[i];
 
-        if (!blob_object_path(store->Root, row->id, path, sizeof(path))) {
+        if (!blob_object_path(io->Root, row->id, path, sizeof(path))) {
             free(acc.rows);
             out->status = BLOB_STATUS_ERROR;
             return BLOB_STATUS_ERROR;
@@ -919,4 +977,9 @@ BlobStatus blob_reconcile(size_t store_index, const BlobStoreConfig *store,
     out->rows = acc.rows;
     out->count = kept;
     return BLOB_STATUS_OK;
+}
+
+BlobStatus blob_reconcile(size_t store_index, const BlobStoreConfig *store,
+                          const char *database, BlobReconcileReport *out) {
+    return blob_reconcile_in(store_index, store, database, out, 0);
 }

@@ -342,6 +342,8 @@ json_t* format_system_status_json(const SystemMetrics *metrics) {
                           json_integer((json_int_t)metrics->mcp.specific.mcp.auth_rejected_aud));
         json_object_set_new(auth_reasons, "scope",
                           json_integer((json_int_t)metrics->mcp.specific.mcp.auth_rejected_scope));
+        json_object_set_new(auth_reasons, "claims",
+                          json_integer((json_int_t)metrics->mcp.specific.mcp.auth_rejected_claims));
         json_object_set_new(mcp_status, "authRejectedReasons", auth_reasons);
         json_object_set_new(mcp_status, "originRejected",
                           json_integer((json_int_t)metrics->mcp.specific.mcp.origin_rejected));
@@ -730,6 +732,7 @@ char* format_system_status_prometheus(const SystemMetrics *metrics) {
            "hydrogen_mcp_auth_rejected{reason=\"oidc_rp\"} %llu\n"
            "hydrogen_mcp_auth_rejected{reason=\"aud\"} %llu\n"
            "hydrogen_mcp_auth_rejected{reason=\"scope\"} %llu\n"
+           "hydrogen_mcp_auth_rejected{reason=\"claims\"} %llu\n"
            "# HELP hydrogen_mcp_origin_rejected Origin header rejections\n"
            "# TYPE hydrogen_mcp_origin_rejected counter\n"
            "hydrogen_mcp_origin_rejected %llu\n"
@@ -759,6 +762,7 @@ char* format_system_status_prometheus(const SystemMetrics *metrics) {
            metrics->mcp.specific.mcp.auth_rejected_oidc_rp,
            metrics->mcp.specific.mcp.auth_rejected_aud,
            metrics->mcp.specific.mcp.auth_rejected_scope,
+           metrics->mcp.specific.mcp.auth_rejected_claims,
            metrics->mcp.specific.mcp.origin_rejected,
            metrics->mcp.specific.mcp.dispatch_timeouts,
            metrics->mcp.specific.mcp.bytes_in,

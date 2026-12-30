@@ -10,6 +10,9 @@
 #include <src/mcp/mcp_prm.h>
 #include <src/mcp/mcp_stats.h>
 #include <src/config/config_mcp.h>
+#include <src/config/config_databases.h>
+#include <src/api/auth/auth_service_database.h>
+#include <src/api/auth/tokens/tokens.h>
 #include <src/api/auth/oidc_rp/oidc_rp_discovery.h>
 #include <src/api/auth/oidc_rp/oidc_rp_http.h>
 
@@ -56,6 +59,120 @@ void test_idp_copy_fails_no_sub(void);
 void test_try_one_rp_discovery_fail(void);
 void test_try_one_rp_split_and_header_and_sig(void);
 void test_try_oidc_rp_provider_loop(void);
+void test_pat_no_claim_params_leaves_session_empty(void);
+void test_pat_binds_session_claims(void);
+void test_pat_accepts_empty_session_object(void);
+void test_pat_refuses_when_claims_query_fails(void);
+void test_pat_refuses_non_positive_sub(void);
+void test_pat_user_id_only_skips_session_query(void);
+void test_pat_unknown_grant_is_not_claims(void);
+
+/* 43-character body. pat_Acuranzo_ plus this body. */
+static const char PAT_SECRET[] =
+    "pat_Acuranzo_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+static int g_pat_query_refs[16];
+static int g_pat_query_count;
+static int g_pat_lookup_empty;
+static int g_pat_session_mode;
+static const char *g_hook_sub;
+
+static QueryResult *pat_query_result(const char *json_body, bool success) {
+    QueryResult *result = calloc(1, sizeof(*result));
+
+    if (!result) {
+        return NULL;
+    }
+    result->success = success;
+    if (json_body) {
+        result->data_json = strdup(json_body);
+    }
+    if (!success) {
+        result->error_message = strdup("fail");
+    }
+    return result;
+}
+
+static QueryResult *pat_query(int query_ref, const char *database, json_t *params) {
+    (void)database;
+    (void)params;
+    if (g_pat_query_count < (int)(sizeof(g_pat_query_refs) / sizeof(g_pat_query_refs[0]))) {
+        g_pat_query_refs[g_pat_query_count++] = query_ref;
+    }
+    if (query_ref == ACCESS_TOKEN_Q_LOOKUP) {
+        if (g_pat_lookup_empty) {
+            return pat_query_result("[]", true);
+        }
+        return pat_query_result(
+            "[{\"token_id\":7,\"account_id\":9101,\"system_id\":1,\"app_id\":1,"
+            "\"username\":\"demo\",\"roles\":\"1\"}]",
+            true);
+    }
+    if (query_ref == 17) {
+        return pat_query_result("[{\"role_id\":1}]", true);
+    }
+    if (query_ref == ACCESS_TOKEN_Q_TOUCH) {
+        return pat_query_result("[]", true);
+    }
+    if (query_ref == SESSION_CLAIMS_QUERY_REF_DEFAULT) {
+        if (g_pat_session_mode == 3) {
+            return NULL;
+        }
+        if (g_pat_session_mode == 2) {
+            return pat_query_result(NULL, false);
+        }
+        if (g_pat_session_mode == 1) {
+            return pat_query_result("[{\"session_claims\":{}}]", true);
+        }
+        return pat_query_result("[{\"session_claims\":{\"tree_id\":1}}]", true);
+    }
+    return pat_query_result("[]", true);
+}
+
+static int pat_ref_count(int query_ref) {
+    int count = 0;
+    int i;
+
+    for (i = 0; i < g_pat_query_count; i++) {
+        if (g_pat_query_refs[i] == query_ref) {
+            count++;
+        }
+    }
+    return count;
+}
+
+static int pat_accept_hook(const char *secret, const char *client_ip,
+                           char **sub, char **roles, char **database) {
+    (void)secret;
+    (void)client_ip;
+    *sub = strdup(g_hook_sub ? g_hook_sub : "");
+    *roles = strdup("1");
+    *database = strdup("Acuranzo");
+    if (!*sub || !*roles || !*database) {
+        return -1;
+    }
+    return 1;
+}
+
+static void configure_pat_claims(const char *path, int query_ref) {
+    DatabaseConnection *conn = &test_app.databases.connections[0];
+
+    cleanup_database_connection(conn);
+    test_app.databases.connection_count = 1;
+    conn->enabled = true;
+    conn->connection_name = strdup("Acuranzo");
+    conn->claim_param_count = 1;
+    conn->claim_params[0].name = strdup("TREE_ID");
+    conn->claim_params[0].path = strdup(path);
+    conn->session_claims_query_ref = query_ref;
+}
+
+static bool accept_pat(McpAuthResult *auth) {
+    char header[160];
+
+    snprintf(header, sizeof(header), "Bearer %s", PAT_SECRET);
+    return mcp_validate_bearer(header, NULL, 0, &test_app.mcp, &test_app, auth);
+}
 
 static void apply_defaults(void) {
     memset(&test_app, 0, sizeof(test_app));
@@ -181,6 +298,12 @@ void setUp(void) {
     mcp_stats_reset();
     mcp_auth_set_oidc_idp_hook(NULL);
     mcp_auth_set_oidc_rp_hook(NULL);
+    mcp_auth_set_pat_accept_hook(NULL);
+    auth_service_database_test_clear_query_fn();
+    g_pat_query_count = 0;
+    g_pat_lookup_empty = 0;
+    g_pat_session_mode = 0;
+    g_hook_sub = NULL;
     oidc_rp_http_test_clear_responses();
     apply_defaults();
     app_config = &test_app;
@@ -189,6 +312,10 @@ void setUp(void) {
 void tearDown(void) {
     mcp_auth_set_oidc_idp_hook(NULL);
     mcp_auth_set_oidc_rp_hook(NULL);
+    mcp_auth_set_pat_accept_hook(NULL);
+    auth_service_database_test_clear_query_fn();
+    cleanup_database_connection(&test_app.databases.connections[0]);
+    test_app.databases.connection_count = 0;
     oidc_rp_http_test_clear_responses();
     oidc_rp_discovery_shutdown();
     cleanup_mcp_config(&test_app.mcp);
@@ -705,6 +832,107 @@ void test_try_oidc_rp_provider_loop(void) {
     TEST_ASSERT_EQUAL(MCP_AUTH_REJECT_OIDC_RP, detail);
 }
 
+void test_pat_no_claim_params_leaves_session_empty(void) {
+    McpAuthResult auth;
+
+    TEST_ASSERT_EQUAL_INT(ACCESS_TOKEN_BODY_LEN,
+                          (int)strlen(PAT_SECRET) - (int)strlen("pat_Acuranzo_"));
+    auth_service_database_test_set_query_fn(pat_query);
+    TEST_ASSERT_TRUE(accept_pat(&auth));
+    TEST_ASSERT_EQUAL(MCP_AUTH_KIND_HYDROGEN_JWT, auth.kind);
+    TEST_ASSERT_EQUAL_INT(0, auth.user_id);
+    TEST_ASSERT_NULL(auth.session);
+    TEST_ASSERT_EQUAL_INT(0, pat_ref_count(SESSION_CLAIMS_QUERY_REF_DEFAULT));
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_pat_binds_session_claims(void) {
+    McpAuthResult auth;
+    json_t *tree;
+
+    auth_service_database_test_set_query_fn(pat_query);
+    configure_pat_claims("session.tree_id", SESSION_CLAIMS_QUERY_REF_DEFAULT);
+    TEST_ASSERT_TRUE(accept_pat(&auth));
+    TEST_ASSERT_EQUAL_INT(9101, auth.user_id);
+    TEST_ASSERT_TRUE(json_is_object(auth.session));
+    tree = json_object_get(auth.session, "tree_id");
+    TEST_ASSERT_EQUAL_INT(1, (int)json_integer_value(tree));
+    TEST_ASSERT_GREATER_THAN(0, pat_ref_count(SESSION_CLAIMS_QUERY_REF_DEFAULT));
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_pat_accepts_empty_session_object(void) {
+    McpAuthResult auth;
+
+    g_pat_session_mode = 1;
+    auth_service_database_test_set_query_fn(pat_query);
+    configure_pat_claims("session.tree_id", SESSION_CLAIMS_QUERY_REF_DEFAULT);
+    TEST_ASSERT_TRUE(accept_pat(&auth));
+    TEST_ASSERT_EQUAL_INT(9101, auth.user_id);
+    TEST_ASSERT_TRUE(json_is_object(auth.session));
+    TEST_ASSERT_EQUAL_INT(0, (int)json_object_size(auth.session));
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_pat_refuses_when_claims_query_fails(void) {
+    McpAuthResult auth;
+    McpMetrics snap;
+
+    g_pat_session_mode = 2;
+    auth_service_database_test_set_query_fn(pat_query);
+    configure_pat_claims("session.tree_id", SESSION_CLAIMS_QUERY_REF_DEFAULT);
+    TEST_ASSERT_FALSE(accept_pat(&auth));
+    TEST_ASSERT_EQUAL(MCP_AUTH_REJECT_CLAIMS, auth.reject_reason);
+    TEST_ASSERT_EQUAL_INT(0, auth.user_id);
+    TEST_ASSERT_NULL(auth.session);
+    mcp_collect_metrics(&snap);
+    TEST_ASSERT_EQUAL_UINT64(1, snap.auth_rejected_claims);
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_pat_refuses_non_positive_sub(void) {
+    McpAuthResult auth;
+
+    configure_pat_claims("session.tree_id", SESSION_CLAIMS_QUERY_REF_DEFAULT);
+    mcp_auth_set_pat_accept_hook(pat_accept_hook);
+
+    g_hook_sub = "0";
+    TEST_ASSERT_FALSE(accept_pat(&auth));
+    TEST_ASSERT_EQUAL(MCP_AUTH_REJECT_CLAIMS, auth.reject_reason);
+    TEST_ASSERT_EQUAL_INT(0, auth.user_id);
+    mcp_auth_result_cleanup(&auth);
+
+    g_hook_sub = "abc";
+    TEST_ASSERT_FALSE(accept_pat(&auth));
+    TEST_ASSERT_EQUAL(MCP_AUTH_REJECT_CLAIMS, auth.reject_reason);
+    TEST_ASSERT_EQUAL_INT(0, pat_ref_count(SESSION_CLAIMS_QUERY_REF_DEFAULT));
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_pat_user_id_only_skips_session_query(void) {
+    McpAuthResult auth;
+
+    auth_service_database_test_set_query_fn(pat_query);
+    configure_pat_claims("user_id", 0);
+    TEST_ASSERT_TRUE(accept_pat(&auth));
+    TEST_ASSERT_EQUAL_INT(9101, auth.user_id);
+    TEST_ASSERT_NULL(auth.session);
+    TEST_ASSERT_EQUAL_INT(0, pat_ref_count(SESSION_CLAIMS_QUERY_REF_DEFAULT));
+    mcp_auth_result_cleanup(&auth);
+}
+
+void test_pat_unknown_grant_is_not_claims(void) {
+    McpAuthResult auth;
+
+    g_pat_lookup_empty = 1;
+    auth_service_database_test_set_query_fn(pat_query);
+    configure_pat_claims("session.tree_id", SESSION_CLAIMS_QUERY_REF_DEFAULT);
+    TEST_ASSERT_FALSE(accept_pat(&auth));
+    TEST_ASSERT_EQUAL(MCP_AUTH_REJECT_HYDROGEN_JWT, auth.reject_reason);
+    TEST_ASSERT_EQUAL_INT(0, pat_ref_count(SESSION_CLAIMS_QUERY_REF_DEFAULT));
+    mcp_auth_result_cleanup(&auth);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_validate_bearer_missing);
@@ -747,5 +975,12 @@ int main(void) {
     RUN_TEST(test_try_one_rp_discovery_fail);
     RUN_TEST(test_try_one_rp_split_and_header_and_sig);
     RUN_TEST(test_try_oidc_rp_provider_loop);
+    RUN_TEST(test_pat_no_claim_params_leaves_session_empty);
+    RUN_TEST(test_pat_binds_session_claims);
+    RUN_TEST(test_pat_accepts_empty_session_object);
+    RUN_TEST(test_pat_refuses_when_claims_query_fails);
+    RUN_TEST(test_pat_refuses_non_positive_sub);
+    RUN_TEST(test_pat_user_id_only_skips_session_query);
+    RUN_TEST(test_pat_unknown_grant_is_not_claims);
     return UNITY_END();
 }

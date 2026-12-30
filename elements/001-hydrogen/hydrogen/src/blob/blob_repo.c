@@ -266,6 +266,116 @@ bool blob_repo_list(const char *database, blob_repo_callback_fn callback,
     return blob_repo_execute_json(database, BLOB_QREF_LIST, params, callback, user_data);
 }
 
+bool blob_repo_cell_name_ok(const char *store) {
+    size_t n;
+
+    if (!store || store[0] == '\0') {
+        return false;
+    }
+    n = strlen(store);
+    return n >= 1 && n <= BLOBS_NAME_MAX;
+}
+
+bool blob_repo_cell_register(const char *database, const char *store, int32_t cell,
+                             const char *id, int byte_len, const char *content_type,
+                             blob_repo_callback_fn callback, void *user_data) {
+    json_t *params;
+    json_t *strings;
+    json_t *integers;
+
+    if (!callback || !database || database[0] == '\0' || !blob_repo_cell_name_ok(store) ||
+        cell < 1 || !blob_id_ok(id) || byte_len < 1 || byte_len > BLOBS_MAX_BYTES_CEILING ||
+        !content_type || content_type[0] == '\0' ||
+        strlen(content_type) > BLOB_REPO_TYPE_MAX) {
+        blob_repo_invoke(callback, user_data, BLOB_REPO_INVALID_ARGS,
+                         "Blob cell register arguments are not usable", NULL, 0);
+        return false;
+    }
+    params = blob_repo_params();
+    if (!params) {
+        blob_repo_invoke(callback, user_data, BLOB_REPO_INVALID_ARGS,
+                         "Failed to build query parameters", NULL, 0);
+        return false;
+    }
+    strings = json_object_get(params, "STRING");
+    integers = json_object_get(params, "INTEGER");
+    if (!strings || !integers ||
+        json_object_set_new(strings, "STORE", json_string(store)) != 0 ||
+        json_object_set_new(integers, "CELL_ID", json_integer(cell)) != 0 ||
+        json_object_set_new(strings, "ID", json_string(id)) != 0 ||
+        json_object_set_new(integers, "BYTE_LEN", json_integer(byte_len)) != 0 ||
+        json_object_set_new(strings, "CONTENT_TYPE", json_string(content_type)) != 0) {
+        json_decref(params);
+        blob_repo_invoke(callback, user_data, BLOB_REPO_INVALID_ARGS,
+                         "Failed to build query parameters", NULL, 0);
+        return false;
+    }
+    return blob_repo_execute_json(database, BLOB_QREF_CELL_REGISTER, params, callback, user_data);
+}
+
+bool blob_repo_cell_get(const char *database, const char *store, int32_t cell,
+                        const char *id, blob_repo_callback_fn callback, void *user_data) {
+    json_t *params;
+    json_t *strings;
+    json_t *integers;
+
+    if (!callback || !database || database[0] == '\0' || !blob_repo_cell_name_ok(store) ||
+        cell < 1 || !blob_id_ok(id)) {
+        blob_repo_invoke(callback, user_data, BLOB_REPO_INVALID_ARGS,
+                         "Blob cell get arguments are not usable", NULL, 0);
+        return false;
+    }
+    params = blob_repo_params();
+    if (!params) {
+        blob_repo_invoke(callback, user_data, BLOB_REPO_INVALID_ARGS,
+                         "Failed to build query parameters", NULL, 0);
+        return false;
+    }
+    strings = json_object_get(params, "STRING");
+    integers = json_object_get(params, "INTEGER");
+    if (!strings || !integers ||
+        json_object_set_new(strings, "STORE", json_string(store)) != 0 ||
+        json_object_set_new(integers, "CELL_ID", json_integer(cell)) != 0 ||
+        json_object_set_new(strings, "ID", json_string(id)) != 0) {
+        json_decref(params);
+        blob_repo_invoke(callback, user_data, BLOB_REPO_INVALID_ARGS,
+                         "Failed to build query parameters", NULL, 0);
+        return false;
+    }
+    return blob_repo_execute_json(database, BLOB_QREF_CELL_GET, params, callback, user_data);
+}
+
+bool blob_repo_cell_list(const char *database, const char *store, int32_t cell,
+                         blob_repo_callback_fn callback, void *user_data) {
+    json_t *params;
+    json_t *strings;
+    json_t *integers;
+
+    if (!callback || !database || database[0] == '\0' || !blob_repo_cell_name_ok(store) ||
+        cell < 1) {
+        blob_repo_invoke(callback, user_data, BLOB_REPO_INVALID_ARGS,
+                         "Blob cell list arguments are not usable", NULL, 0);
+        return false;
+    }
+    params = blob_repo_params();
+    if (!params) {
+        blob_repo_invoke(callback, user_data, BLOB_REPO_INVALID_ARGS,
+                         "Failed to build query parameters", NULL, 0);
+        return false;
+    }
+    strings = json_object_get(params, "STRING");
+    integers = json_object_get(params, "INTEGER");
+    if (!strings || !integers ||
+        json_object_set_new(strings, "STORE", json_string(store)) != 0 ||
+        json_object_set_new(integers, "CELL_ID", json_integer(cell)) != 0) {
+        json_decref(params);
+        blob_repo_invoke(callback, user_data, BLOB_REPO_INVALID_ARGS,
+                         "Failed to build query parameters", NULL, 0);
+        return false;
+    }
+    return blob_repo_execute_json(database, BLOB_QREF_CELL_LIST, params, callback, user_data);
+}
+
 bool blob_repo_fetch_live(const char *database, int query_ref,
                           const char *params_json, int timeout_seconds,
                           BlobRepoRaw *raw) {
