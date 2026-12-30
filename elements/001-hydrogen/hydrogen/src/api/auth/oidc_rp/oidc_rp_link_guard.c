@@ -70,29 +70,38 @@ QueryResult *oidc_rp_link_guard_query(int query_ref, const char *database, json_
 }
 
 char *oidc_rp_normalize_email(const char *email) {
-    const char *start;
-    const char *end;
     char *buf;
     char *at;
     char *local;
     char *domain;
     char *plus;
     char *out;
+    size_t len;
+    size_t begin;
+    size_t stop;
     size_t n;
     size_t i;
-    size_t j;
 
     if (!email) return NULL;
-    start = email;
-    while (*start != '\0' && isspace((unsigned char)*start)) start++;
-    end = start + strlen(start);
-    while (end > start && isspace((unsigned char)end[-1])) end--;
-    n = (size_t)(end - start);
-    if (n == 0) return NULL;
+    len = strlen(email);
+    begin = 0;
+    while (begin < len) {
+        char c = email[begin];
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r') break;
+        begin++;
+    }
+    stop = len;
+    while (stop > begin) {
+        char c = email[stop - 1u];
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r') break;
+        stop--;
+    }
+    if (begin >= stop) return NULL;
+    n = stop - begin;
     buf = malloc(n + 1u);
     if (!buf) return NULL;
     for (i = 0; i < n; i++) {
-        buf[i] = (char)tolower((unsigned char)start[i]);
+        buf[i] = (char)tolower((unsigned char)email[begin + i]);
     }
     buf[n] = '\0';
     at = strrchr(buf, '@');
@@ -109,7 +118,8 @@ char *oidc_rp_normalize_email(const char *email) {
         memcpy(domain, "gmail.com", 10);
     }
     if (strcmp(domain, "gmail.com") == 0) {
-        j = 0;
+        size_t j = 0;
+
         for (i = 0; local[i] != '\0'; i++) {
             if (local[i] != '.') local[j++] = local[i];
         }
