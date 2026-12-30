@@ -4,9 +4,9 @@
 
 **Date:** 2026-12-29 (PCT)
 **Author:** Amaranth (for Andrew)
-**Status:** Phase 4 complete 2026-12-29. Phase 1 remains packet handed over: `acuranzo_1535.lua` through `acuranzo_1543.lua`, caller-facing QueryRefs #185–#191. The eight test databases report `APPLY = 1543`. SchemaTool was not run. Andrew has not reported the apply on the databases he owns. `GET /api/blob/{store}/usage` and `H.blob.usage` report the caller's cell. A configured `BlobCellQuotaQueryRef` blocks a new upload that would pass that cell's plaintext quota. Next file is `acuranzo_1544.lua`. Next caller-facing QueryRef is #192. Re-check both before writing another file. Phase 5 has not started.
+**Status:** Complete 2026-12-30. Phases 0–6 are closed. Phase 1 remains packet handed over: `acuranzo_1535.lua` through `acuranzo_1543.lua`, caller-facing QueryRefs #185–#191. The eight test databases last reported `APPLY = 1543`. SchemaTool was not run. Phase 5 is Andrew's live report for t-amanapada. Phase 6 docs are in the blob and configuration pages. Suite `20261230_001321_346757160_3876132` is 8,637 pass and 1 fail. Andrew fixed that Test 90 failure. The 00:48:35 re-run is 2/2. The orchestrator was not re-run. Blob Auth added no migration. The Phase 4 file and QueryRef snapshot is stale. Re-check both on disk before numbering anything else.
 **Target:** Hydrogen Blob API, blob storage core, blob registry, Lua `H.blob`. Adoption by amanapada is an appendix.
-**Related:** [`SESSION_CLAIMS_COMPLETE.md`](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md), [`SESSION_CLAIMS_SUPPLEMENT.md`](/docs/H/plans/SESSION_CLAIMS_SUPPLEMENT.md), [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md), [`blob_operator.md`](/docs/H/api/blob/blob_operator.md)
+**Related:** [`SESSION_CLAIMS_COMPLETE.md`](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md), [`SESSION_CLAIMS_SUPPLEMENT_COMPLETE.md`](/docs/H/plans/complete/SESSION_CLAIMS_SUPPLEMENT_COMPLETE.md), [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md), [`blob_operator.md`](/docs/H/api/blob/blob_operator.md)
 
 ## Decision
 
@@ -315,8 +315,8 @@ amanapada runs several Hydrogen replicas on one shared filesystem. The existing 
 | 2 | Configuration and cell paths | Medium | Complete 2026-12-29 |
 | 3 | Cell enforcement for HTTP and Lua | Medium | Complete 2026-12-29 |
 | 4 | Usage and quotas | Medium | Complete 2026-12-29 |
-| 5 | amanapada preparation and migration | Medium | |
-| 6 | Docs and full regression | Easy | |
+| 5 | amanapada preparation and migration | Medium | Complete 2026-12-30, owner report |
+| 6 | Docs and full regression | Easy | Complete 2026-12-30 |
 
 How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for approval before source edits.
 
@@ -576,12 +576,20 @@ How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for
 
 **Work items.**
 
-- [ ] Perform every step in the appendix.
-- [ ] Update and run `npm run test:isolation`.
+- [x] Perform every step in the appendix.
+- [x] Update and run `npm run test:isolation`.
 
 **Done means.** Checksums match, both families can read their own blobs, and cross-family blob tests return 404.
 
 **Exit gate.** Migration manifest verification and `npm run test:isolation`.
+
+**Status.** Complete 2026-12-30 on Andrew's report from the live t-amanapada cutover on 2026-12-29. Migration `019_blob_cells.sql`. Blobs moved to per-tree cells. `BlobCell` is `"tree_id"`. `BlobCellQuotaQueryRef` is 4651. Isolation is 84/84. This agent did not re-run isolation and was not given checksums.
+
+**Accomplished.** The owner reported the cutover. Hydrogen already enforced the cell. No Hydrogen source change belongs to this phase.
+
+**Lessons learned.** The amanapada migration number `019` is not an Acuranzo file number. The plan's earlier isolation note of 98 passed and 2 failed was the pre-cutover expectation. The live result is 84/84. Do not invent a checksum the owner did not give.
+
+**Handoff.** Phase 6 writes the docs. The Acuranzo packet stays handed over. SchemaTool was not run.
 
 ## Phase 6 — Docs and Full Regression
 
@@ -591,16 +599,24 @@ How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for
 
 **Work items.**
 
-- [ ] Update `docs/H/api/blob/blob_endpoints.md`, `docs/H/api/blob/blob_operator.md`, `docs/H/core/configuration.md`, Lua docs, and `docs/H/tests/test_74_blob.md`.
-- [ ] Run the full suite.
+- [x] Update `docs/H/api/blob/blob_endpoints.md`, `docs/H/api/blob/blob_operator.md`, `docs/H/core/configuration.md`, Lua docs, and `docs/H/tests/test_74_blob.md`.
+- [x] Run the full suite.
 
 **Done means.** The full test suite passes and docs describe the feature.
 
 **Exit gate.** `tests/test_00_all.sh`, `tests/test_90_markdownlint.sh`.
 
+**Status.** Complete 2026-12-30. Andrew accepted the suite result after fixing the only failure. Variance: `tests/test_00_all.sh` run `20261230_001321_346757160_3876132` exited 1 with 8,637 pass and 1 fail. The fail was Test 90, 11 issues, all in `OAUTH_21_PLAN.md`. Andrew fixed that file. `tests/test_90_markdownlint.sh` at 2026-12-30 00:48:35 is 2/2, no issues in 398 files. The orchestrator was not re-run.
+
+**Accomplished.** `blob_endpoints.md` documents `GET /api/blob/{store}/usage` and the cell behaviour. `blob_operator.md` documents QueryRefs 181–183, 185–187, and the lease 188–191. `configuration.md` documents `BlobCell` and `BlobCellQuotaQueryRef`. `lua_api.md` documents `H.blob` usage, the mismatch string, and `"quota exceeded"`. `test_74_blob.md` says that config does not set `BlobCell`. In the same suite, Test 10 is 13,541/13,541, Test 11 is 5/5, Test 21 is 11/11, Test 23 is 23/23, Test 26 is 40/40, Test 74 is 21/21, and Test 91 is 1/1. The log has no `free(): invalid pointer`.
+
+**Lessons learned.** A header-only change to `SystemMetrics` does not rebuild `status.o`, because the coverage rule depends on the `.c` file. The old allocator and the new layout abort in `free_system_metrics`. Delete the stale objects and `build/.last_build_timestamp` together. Test 01 otherwise keeps the previous executables. The blob pages had falsely said that `H.blob` does not read `session` and that per-cell storage is not enabled. Those sentences are gone.
+
+**Handoff.** This plan is finished. OAuth 2.1 remains open. Blob Auth added no migration file and no QueryRef. Re-check the next free Acuranzo file and QueryRef on disk. The OAuth plan already names `acuranzo_1544.lua`. Do not add blob function names to `tests/.static-baseline.txt`. The dead-code count after the session-claims helper was 359. `payloads/swagger.json` was not regenerated.
+
 ## Appendix — amanapada Migration
 
-Plan only. Nothing below has been executed. Scope is **t-amanapada only**. Leave the t-500nodes rollback copy completely untouched: do not move, copy over, delete, reconfigure, or test against its files or database.
+Andrew reported this cutover done on t-amanapada on 2026-12-29. The steps below are the plan as written. Scope is **t-amanapada only**. Leave the t-500nodes rollback copy completely untouched: do not move, copy over, delete, reconfigure, or test against its files or database.
 
 ### Inventory checked on 2026-12-29
 
@@ -691,3 +707,7 @@ HTTP and Lua enforce the cell when `BlobCell` is set. Cell 0 and an unset key st
 ### 2026-12-29 — Phase 4
 
 `GET /api/blob/{store}/usage` and `H.blob.usage` report the caller's cell. A configured `BlobCellQuotaQueryRef` refuses a new upload over that quota with 507 `{"error":"quota exceeded","code":"blob_cell_quota_exceeded"}`. The operator query binds `CELL_ID` and returns one integer `quota_bytes`. A healthy duplicate is allowed without calling it. Uploads and writer probes hold the #188–#191 lease. No new file and no new QueryRef. SchemaTool was not run. `mkt` is 3m 30s and the following `mkq` is 2m 58s, both 359 dead of 3680. Test 91 `test_91_20261229_193607_197252492_2032242` is 2/2 in 15.483s. Test 74 `test_74_20261229_193629_828168066_2037527` is 22/22 in 2.129s on `hydrogen_debug`. Test 10 `test_10_20261229_193634_907518653_2038310` is 13,527/13,527 in 99.256s, with 0 cached and 1,441 executables run. Test 11 `test_11_20261229_193819_540039842_2088710` is 6/6 in 0.682s with 0 direct and 0 indirect leaks. Phase 5 has not started.
+
+### 2026-12-30 — Phases 5 and 6
+
+Andrew reported Phase 5 live on 2026-12-29: `019_blob_cells.sql`, per-tree cells, `BlobCell: "tree_id"`, `BlobCellQuotaQueryRef: 4651`, isolation 84/84. No checksum was recorded. SchemaTool was not run. Phase 6 updated the five doc pages. Suite `20261230_001321_346757160_3876132` is 8,637/8,638. The one fail was Test 90 on `OAUTH_21_PLAN.md`. Andrew fixed it. Test 90 at 00:48:35 is 2/2. The suite was not started again. The plan is closed.

@@ -4,9 +4,9 @@
 
 **Date:** 2026-12-28 (PCT)
 **Author:** Amaranth (for Andrew)
-**Status:** Complete (2026-12-29). Phases 0–8 closed. Phase 1 remains packet handed over: `acuranzo_1534.lua`, QueryRef #184, column `session_claims`. Test databases show `APPLY = 1534`. SchemaTool was not run. Full suite `20261229_153428_299361427_399295` is 8,530 pass, 0 fail, and the process exited 0. The amanapada appendix was not implemented. Blob design superseded on 2026-12-29 by [BLOB_AUTH_PLAN.md](/docs/H/plans/BLOB_AUTH_PLAN.md).
+**Status:** Complete (2026-12-29). Phases 0–8 closed. Phase 1 remains packet handed over: `acuranzo_1534.lua`, QueryRef #184, column `session_claims`. Test databases show `APPLY = 1534`. SchemaTool was not run. Full suite `20261229_153428_299361427_399295` is 8,530 pass, 0 fail, and the process exited 0. The amanapada appendix was not implemented. Blob design superseded on 2026-12-29 by [BLOB_AUTH_PLAN.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md).
 **Target:** Hydrogen auth (JWT minting and validation), Conduit authenticated query endpoints, Lua scripting, MCP dispatch, and the Blob API. Adoption by amanapada is an appendix.
-**Related:** [`BLOB_AUTH_PLAN.md`](/docs/H/plans/BLOB_AUTH_PLAN.md), [`OAUTH_21_PLAN.md`](/docs/H/plans/OAUTH_21_PLAN.md), [`LUA_SUPPORT_COMPLETE.md`](/docs/H/plans/complete/LUA_SUPPORT_COMPLETE.md), [`PARAMETER_TYPES.md`](/docs/H/database/PARAMETER_TYPES.md)
+**Related:** [`BLOB_AUTH_PLAN.md`](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md), [`OAUTH_21_PLAN.md`](/docs/H/plans/OAUTH_21_PLAN.md), [`LUA_SUPPORT_COMPLETE.md`](/docs/H/plans/complete/LUA_SUPPORT_COMPLETE.md), [`PARAMETER_TYPES.md`](/docs/H/database/PARAMETER_TYPES.md)
 
 ## Problem
 
@@ -22,7 +22,7 @@ Add a regular, project-agnostic Hydrogen feature:
 
 1. At token mint time, optionally run a system query that returns a JSON object of **session claims**, and store that object in the JWT.
 2. At every authenticated query entry point, optionally bind configured parameter names to those claims: reject a missing required parameter, and reject a supplied parameter that does not equal the claim.
-3. Optionally store and authorize blobs by cell, using a session claim (see [BLOB_AUTH_PLAN.md](/docs/H/plans/BLOB_AUTH_PLAN.md)).
+3. Optionally store and authorize blobs by cell, using a session claim (see [BLOB_AUTH_PLAN.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md)).
 
 Nothing changes for a deployment that does not configure it.
 
@@ -170,7 +170,7 @@ There is no dedicated security log level. `LOG_LEVEL_ALERT` (3, `src/globals.h`)
 
 ### 5. Blob API
 
-**Decision (Andrew, 2026-12-29 00:05 PCT).** Protect blobs with per-cell folders instead of the previously proposed blob access check query. The optional per-database setting `Databases.Connections.<Name>.BlobCell` names a session claim, for example `"BlobCell": "tree_id"` (`session.tree_id`), with the same integer-only rules. It applies to every blob store and blob type in that database. See [BLOB_AUTH_PLAN.md](/docs/H/plans/BLOB_AUTH_PLAN.md).
+**Decision (Andrew, 2026-12-29 00:05 PCT).** Protect blobs with per-cell folders instead of the previously proposed blob access check query. The optional per-database setting `Databases.Connections.<Name>.BlobCell` names a session claim, for example `"BlobCell": "tree_id"` (`session.tree_id`), with the same integer-only rules. It applies to every blob store and blob type in that database. See [BLOB_AUTH_PLAN.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md).
 
 ### Future: masquerade
 
@@ -524,7 +524,7 @@ How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for
 **Handoff.**
 
 - Phase 7 starts in a new conversation. Wait for approval before editing source.
-- Confirm that session claims are available to the Blob API for [BLOB_AUTH_PLAN.md](/docs/H/plans/BLOB_AUTH_PLAN.md). Blob implementation and its migration stay in that plan. Do not parse `BlobCell` in this plan. The exit gate is Test 74 and Test 10.
+- Confirm that session claims are available to the Blob API for [BLOB_AUTH_PLAN.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md). Blob implementation and its migration stay in that plan. Do not parse `BlobCell` in this plan. The exit gate is Test 74 and Test 10.
 - Phase 1 stays packet handed over until Andrew reports the apply on the databases he owns.
 - `hydrogen_debug` is the binary blackbox tests select while `hydrogen_coverage` and `hydrogen_release` are absent. It embeds the 1,379,780-byte payload once. Do not embed it again.
 - File sizes are unchanged from Phase 5. `scoreboard.c` is 980 lines.
@@ -537,13 +537,13 @@ How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for
 
 **Work items.**
 
-- [x] Confirm that session claims are available to the Blob API for [BLOB_AUTH_PLAN.md](/docs/H/plans/BLOB_AUTH_PLAN.md). Blob implementation and migration are tracked in that plan.
+- [x] Confirm that session claims are available to the Blob API for [BLOB_AUTH_PLAN.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md). Blob implementation and migration are tracked in that plan.
 
 **Done means.** The blob plan can use the validated `session` claims. Existing blob behavior remains unchanged until that plan enables cells.
 
 **Exit gate.** `tests/test_74_blob.sh`, `tests/test_10_unity.sh`.
 
-**Status.** Complete (2026-12-29). No source change. [Session claims available to this plan](/docs/H/plans/BLOB_AUTH_PLAN.md#session-claims-available-to-this-plan) records the two places Blob Auth can read the validated object. `BlobCell` is not parsed. Blob paths, registry queries, upload tokens, and responses are unchanged.
+**Status.** Complete (2026-12-29). No source change. [Session claims available to this plan](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md#session-claims-available-to-this-plan) records the two places Blob Auth can read the validated object. `BlobCell` is not parsed. Blob paths, registry queries, upload tokens, and responses are unchanged.
 
 **Accomplished.**
 
@@ -603,7 +603,7 @@ How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for
 **Handoff.**
 
 - This plan is finished. The archive is [SESSION_CLAIMS_COMPLETE.md](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md).
-- [BLOB_AUTH_PLAN.md](/docs/H/plans/BLOB_AUTH_PLAN.md) is a separate plan and was not started. It still begins at `acuranzo_1535.lua` and QueryRef #185. Re-check both on disk before numbering. Copy `session` with `json_deep_copy` before `free_jwt_claims`.
+- [BLOB_AUTH_PLAN.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md) is a separate plan and was not started. It still begins at `acuranzo_1535.lua` and QueryRef #185. Re-check both on disk before numbering. Copy `session` with `json_deep_copy` before `free_jwt_claims`.
 - Phase 1 stays packet handed over. SchemaTool was not run.
 - The appendix is outside Hydrogen. Do not implement it from this plan.
 
@@ -658,7 +658,7 @@ Not part of the Hydrogen phases. After Hydrogen ships:
 4. `mcp/lua/Gate.lua` around line 328: for curator JWT callers, verify membership for `params.tree_id` instead of trusting it. Researcher PATs already derive `tree_id` from `amanapada.researchers`.
 5. Revoke a member's tokens through QueryRef #020 from amanapada SQL when claims change. See the cross-reference in [Revocation](#4-revocation) for the amanapada logout review and the separate membership lifecycle plan.
 6. Update `G.query` in `mcp/lua/Gate.lua`, which sends amanapada MCP SQL through `H.altquery_sync`, so that each query also supplies the `ACCOUNT_ID` and `TREE_ID` required by the session. Use the verified server-side session values.
-7. Blobs: set `"BlobCell": "tree_id"` for `AMANAPADA` and follow the migration appendix in [BLOB_AUTH_PLAN.md](/docs/H/plans/BLOB_AUTH_PLAN.md). This covers every blob type (photos, documents, audio, and others).
+7. Blobs: set `"BlobCell": "tree_id"` for `AMANAPADA` and follow the migration appendix in [BLOB_AUTH_PLAN.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md). This covers every blob type (photos, documents, audio, and others).
 
 Also update the isolation tests and the frontend together with any parameter rename. **Success.** `npm run test:isolation` in `amanapada/` passes 95/95. Current result (2026-12-28): 44 passed, 51 failed, 95 total. Test files: `amanapada/tests/isolation/verify-isolation.mjs`, `fixture.mjs`, `lib/db.mjs`, `README.md`. Also re-run `node mcp/verify-mcp-live.mjs` (baseline 44/44).
 

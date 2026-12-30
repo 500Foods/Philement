@@ -123,6 +123,8 @@ void test_error_name_covers_all_values(void) {
     TEST_ASSERT_EQUAL_STRING("email_ambiguous",  oidc_rp_link_result_name(OIDC_RP_LINK_EMAIL_AMBIGUOUS));
     TEST_ASSERT_EQUAL_STRING("provision_disallowed_email",
                              oidc_rp_link_result_name(OIDC_RP_LINK_PROVISION_DISALLOWED_EMAIL));
+    TEST_ASSERT_EQUAL_STRING("signup_paused", oidc_rp_link_result_name(OIDC_RP_LINK_SIGNUP_PAUSED));
+    TEST_ASSERT_EQUAL_STRING("link_failed", oidc_rp_link_result_name(OIDC_RP_LINK_LINK_FAILED));
     /* Unknown value. */
     TEST_ASSERT_EQUAL_STRING("unknown",          oidc_rp_link_result_name((OidcRpLinkResult)99));
 }

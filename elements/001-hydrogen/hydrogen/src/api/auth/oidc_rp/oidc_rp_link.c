@@ -60,6 +60,8 @@ const char *oidc_rp_link_result_name(OidcRpLinkResult result) {
         case OIDC_RP_LINK_ACCOUNT_DISABLED:          return "account_disabled";
         case OIDC_RP_LINK_EMAIL_AMBIGUOUS:           return "email_ambiguous";
         case OIDC_RP_LINK_PROVISION_DISALLOWED_EMAIL:return "provision_disallowed_email";
+        case OIDC_RP_LINK_SIGNUP_PAUSED:             return "signup_paused";
+        case OIDC_RP_LINK_LINK_FAILED:               return "link_failed";
     }
     return "unknown";
 }

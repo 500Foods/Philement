@@ -63,11 +63,13 @@ typedef enum OidcRpLinkResult {
     OIDC_RP_LINK_EMAIL_AMBIGUOUS = 6, /**< Two accounts share the same email;
                                            admin must merge before linking.
                                            Added in Phase 19. */
-    OIDC_RP_LINK_PROVISION_DISALLOWED_EMAIL = 7
+    OIDC_RP_LINK_PROVISION_DISALLOWED_EMAIL = 7,
                                       /**< Provisioning was attempted but the
                                            IdP-supplied email domain is not on
                                            the configured `AllowedEmailDomains`
                                            list. Added in Phase 20. */
+    OIDC_RP_LINK_SIGNUP_PAUSED = 8,   /**< New-account brake is closed. */
+    OIDC_RP_LINK_LINK_FAILED = 9      /**< Email-key query failed closed. */
 } OidcRpLinkResult;
 
 /**

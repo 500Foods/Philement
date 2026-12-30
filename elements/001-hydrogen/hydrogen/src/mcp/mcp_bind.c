@@ -317,6 +317,18 @@ bool mcp_bind_link(const MCPConfig *cfg, const OIDCRPProviderConfig *provider,
     if (linked == OIDC_RP_LINK_DB_ERROR) {
         return mcp_bind_deny(out, MCP_AUTH_REJECT_BACKEND, NULL);
     }
+    if (linked == OIDC_RP_LINK_SIGNUP_PAUSED) {
+        int retry = provider->provision_retry_after_seconds;
+
+        if (retry < 1) {
+            retry = 900;
+        }
+        out->signup_retry_after = retry;
+        return mcp_bind_deny(out, MCP_AUTH_REJECT_BACKEND, "signup_paused");
+    }
+    if (linked == OIDC_RP_LINK_LINK_FAILED) {
+        return mcp_bind_deny(out, MCP_AUTH_REJECT_BACKEND, NULL);
+    }
     why = "account_not_found";
     if (cfg->OidcRequireEmailVerified &&
         view.account_linking.strategy != OIDC_RP_LINK_MATCH_SUB_ONLY &&

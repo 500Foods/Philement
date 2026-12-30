@@ -560,6 +560,12 @@ enum MHD_Result handle_get_auth_oidc_callback(
             case OIDC_RP_LINK_PROVISION_DISALLOWED_EMAIL:
                 err_code = "provision_disallowed_email";
                 break;
+            case OIDC_RP_LINK_SIGNUP_PAUSED:
+                err_code = "signup_paused";
+                break;
+            case OIDC_RP_LINK_LINK_FAILED:
+                err_code = "link_failed";
+                break;
             case OIDC_RP_LINK_OK:          /* should not reach here */
             case OIDC_RP_LINK_NO_ACCOUNT:
             case OIDC_RP_LINK_BAD_INPUT:

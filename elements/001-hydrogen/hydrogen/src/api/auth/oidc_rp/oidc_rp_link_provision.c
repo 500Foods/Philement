@@ -28,6 +28,7 @@
 // Local includes
 #include "oidc_rp_link_provision.h"
 #include "oidc_rp_link_internal.h"
+#include "oidc_rp_link_guard.h"
 
 #include <ctype.h>
 #include <string.h>
@@ -150,58 +151,6 @@ OidcRpLinkResult oidc_rp_link_provision_only(const OIDCRPProviderConfig *provide
         return OIDC_RP_LINK_PROVISION_DISALLOWED_EMAIL;
     }
 
-    /* Step 3: provision via #083. */
-    int new_account_id = oidc_rp_link_query_083_provision(claims, database);
-    if (new_account_id < 0) {
-        log_this(SR_AUTH,
-                 "OIDC RP linker PROVISION_ONLY: #083 provision failed iss=%s sub=%s...",
-                 LOG_LEVEL_ERROR, 2, iss_log, sub_log);
-        return OIDC_RP_LINK_DB_ERROR;
-    }
-
-    /* Step 4: link the new account via #081. */
-    int new_identity_id = -1;
-    bool link_ok = oidc_rp_link_query_081_link_identity(new_account_id,
-                                                         claims->iss,
-                                                         claims->sub,
-                                                         claims->email,
-                                                         claims->email_verified,
-                                                         database,
-                                                         &new_identity_id);
-    if (!link_ok) {
-        log_this(SR_AUTH,
-                 "OIDC RP linker PROVISION_ONLY: #081 link failed AFTER #083 provisioned account_id=%d "
-                 "(orphan account; next sign-in will retry #081) iss=%s sub=%s...",
-                 LOG_LEVEL_ERROR, 3, new_account_id, iss_log, sub_log);
-        return OIDC_RP_LINK_DB_ERROR;
-    }
-
-    /* Step 5: registration meta via #143 (best-effort, write-once). */
-    oidc_rp_link_query_143_insert_registration_meta(new_account_id, claims, database);
-
-    /* Step 6: touch via #084 (best-effort). */
-    if (new_identity_id >= 0) {
-        oidc_rp_link_query_084_touch(new_identity_id, claims->email,
-                                     claims->email_verified, database);
-    }
-
-    /* Step 7: DefaultRoles not yet written to account_roles (see docs/H/TODO.md). */
-    if (linking->provision_defaults.default_role_count > 0) {
-        log_this(SR_AUTH,
-                 "OIDC RP linker PROVISION_ONLY: %zu default roles configured for "
-                 "account_id=%d (account_roles insert not implemented)",
-                 LOG_LEVEL_STATE, 2,
-                 linking->provision_defaults.default_role_count, new_account_id);
-    }
-
-    log_this(SR_AUTH,
-             "OIDC RP linker PROVISION_ONLY: provisioned account_id=%d for iss=%s sub=%s...",
-             LOG_LEVEL_STATE, 3, new_account_id, iss_log, sub_log);
-
-    account_info_t *account = oidc_rp_link_build_account_info(new_account_id, claims);
-    if (!account) return OIDC_RP_LINK_DB_ERROR;
-    account->oidc_provisioned_now = true;
-    account->oidc_linked_now = new_identity_id >= 0;
-    *out_account = account;
-    return OIDC_RP_LINK_OK;
+    /* Step 3: brake, optional email-key claim, then #083 / #081 / #143 / #084. */
+    return oidc_rp_link_create_account(provider, claims, database, out_account);
 }

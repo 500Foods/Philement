@@ -4,9 +4,9 @@
 
 **Date:** 2026-12-29 (PCT)
 **Author:** Amaranth (for Andrew)
-**Status:** Proposed. Hand this to the Hydrogen coding agent. Nothing in this document has been implemented.
+**Status:** Complete 2026-12-30 for the Hydrogen changes. Suite `20261230_001321_346757160_3876132` is 8,637 pass and 1 fail. The fail was Test 90 in `OAUTH_21_PLAN.md`. Andrew fixed that file. Test 90 at 2026-12-30 00:48:35 is 2/2, no issues in 398 files. The orchestrator was not re-run. Live checks 17–22 and section 8 were not run.
 **Target:** Hydrogen MCP PAT authentication (`src/mcp/`), Conduit batch authenticated queries (`src/api/conduit/auth_queries/`), and a code check of the Blob cell and quota paths before Blob Auth Phase 5.
-**Related:** [complete/SESSION_CLAIMS_COMPLETE.md](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md), [BLOB_AUTH_PLAN.md](/docs/H/plans/BLOB_AUTH_PLAN.md), [OAUTH_21_PLAN.md](/docs/H/plans/OAUTH_21_PLAN.md)
+**Related:** [SESSION_CLAIMS_COMPLETE.md](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md), [BLOB_AUTH_PLAN_COMPLETE.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md), [OAUTH_21_PLAN.md](/docs/H/plans/OAUTH_21_PLAN.md)
 
 Line numbers below were read from the Hydrogen source on angrin at 2026-12-29 22:10 PCT. Re-check each line before editing, because other work may have moved it.
 
@@ -243,8 +243,20 @@ Run the MCP checks from the box, where `AMANAPADA_MCP_TOKEN` is set. It is not s
 1. **Decided (Andrew, 2026-12-29 22:19 PCT):** a PAT refused for session claims returns HTTP 403 `{"error":"connection_denied","reason":"session_claims_unavailable"}`, matching OAuth S4.2. Do not use 401.
 2. **Decided (Andrew, 2026-12-29 22:19 PCT):** PAT `auth_kind` stays `"hydrogen_jwt"` in this supplement. Changing it to `"pat"` belongs to the OAuth 2.1 work.
 
-## 10. Working Log
+## 10. Close-out
+
+**Accomplished.** `mcp_pat_bind_claims` runs after a PAT is accepted. A positive decimal `sub` becomes `user_id`. A `session.` claim path loads `jwt_session_load` on that request. `JWT_SESSION_FAILED` is HTTP 403 `{"error":"connection_denied","reason":"session_claims_unavailable"}` with no `WWW-Authenticate`, logged before `mcp_auth_fail`. `auth_kind` stays `hydrogen_jwt`. `process_query_parameters_ex` returns unused parameters as a warning. `conduit/auth_queries` keeps the item successful and logs the numbered warning. `process_query_parameters` still fails `conduit/queries` on unused parameters.
+
+**Lessons learned.** The trial build rejects a new `static` function, so the helper is a normal function with a prototype in `mcp_auth.h`. `mcp_auth_set_pat_accept_hook` is on `tests/.deadcode-baseline.txt`. The dead-code count stayed 359. A missing SQL parameter comes back as the bare name, such as `TREE_ID`, not a sentence that contains `Missing`. The auth-queries Unity test sets the mocked `gettimeofday` to the current time. Otherwise the pending wait expires at the epoch. Do not add `ClaimParams` to Test 47 or Test 53. QueryRef 184 returns `{}`, so a wrong `TREE_ID` on those configs is not a claim refusal. Coverage objects depend on the `.c` file only. Inserting `auth_rejected_claims` into `SystemMetrics` left `status.o` on the old size until the stale objects and `build/.last_build_timestamp` were removed. Test 01 skips the rebuild when the three executables exist and that stamp is newer than the sources.
+
+**Handoff.** Live checks 17–22 need `AMANAPADA_MCP_TOKEN` after Garnet rolls the binary. Do not edit `/fvl/tnt/t-amanapada/hydrogen/hydrogen-amanapada.json` for this supplement. Section 8 restores `auth_queries` batching in `amanapada/src/api.js` from the current file. The backup `/mnt/extra/backups/amanapada-20261229T2051PCT-triage/api.js.bak` is a reference only. `payloads/swagger.json` still has no `claims` counter. Test 01 skipped payload generation because the archive already existed. `mcp_dispatch.c`, `worker_pool.c`, `claim_params.c`, and Gate.lua were not changed.
+
+## 11. Working Log
 
 ### 2026-12-29 — Supplement written
 
 Written by Amaranth from the Hydrogen source and the live findings of the session-claims rollout. No Hydrogen code changed.
+
+### 2026-12-30 — Hydrogen changes closed
+
+G1 and G2 are in source. Unity in suite `20261230_001321_346757160_3876132`: `mcp_auth_test_validate_bearer` 47/47, `mcp_dispatch_test_submit_protocol` 18/18, `mcp_stats_test_collect_metrics` 7/7, `query_exec_helpers_test_process_query_parameters` 15/15, `auth_queries_test_execute_single_auth_query` 8/8, `mcp_http_test_handle_request` 23/23. Test 10 is 13,541/13,541. Test 11 is 5/5. Test 21 is 11/11. Test 23 is 23/23. Test 26 is 40/40. Test 47 is 22/22 and was not given a PAT query. Test 52 is 70/70 and was not changed. Test 53 is 96/96 and covers an unused `ACCOUNT_ID` on query 30. Test 91 is 1/1. The suite total is 8,637 pass and 1 fail. Andrew cleared the Test 90 failure. The 00:48:35 re-run is 2/2. No pod was rolled. Checks 17–22 and section 8 remain with Andrew.

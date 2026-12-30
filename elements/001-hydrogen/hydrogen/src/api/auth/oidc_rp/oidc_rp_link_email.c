@@ -25,6 +25,7 @@
 // Local includes
 #include "oidc_rp_link_email.h"
 #include "oidc_rp_link_internal.h"
+#include "oidc_rp_link_guard.h"
 
 OidcRpLinkResult oidc_rp_link_match_email_only(const OIDCRPProviderConfig *provider,
                                                 const OidcRpIdTokenClaims *claims,
@@ -83,9 +84,15 @@ OidcRpLinkResult oidc_rp_link_match_email_only(const OIDCRPProviderConfig *provi
 
     /* Step 3: lookup by email via #082. */
     int email_account_id = -1;
-    int row_count = oidc_rp_link_query_082_lookup_by_email(claims->email,
-                                                            database,
-                                                            &email_account_id);
+    int row_count = oidc_rp_link_lookup_email(provider, claims->email,
+                                               database, &email_account_id);
+
+    if (row_count == -2) {
+        log_this(SR_AUTH,
+                 "OIDC RP linker MATCH_EMAIL_ONLY: email key lookup failed iss=%s sub=%s...",
+                 LOG_LEVEL_ERROR, 2, iss_log, sub_log);
+        return OIDC_RP_LINK_LINK_FAILED;
+    }
 
     if (row_count < 0) {
         log_this(SR_AUTH,

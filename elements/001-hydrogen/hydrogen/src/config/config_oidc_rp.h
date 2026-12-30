@@ -107,6 +107,10 @@ typedef struct OIDCRPAccountLinking {
     char* allowed_email_domains[OIDC_RP_MAX_EMAIL_DOMAINS];
     size_t allowed_email_domain_count;
     bool require_email_verified;
+    int email_lookup_query_ref;
+    int email_claim_query_ref;
+    int email_finish_query_ref;
+    int email_contact_query_ref;
 } OIDCRPAccountLinking;
 
 // Role-mapping configuration.
@@ -180,6 +184,11 @@ typedef struct OIDCRPProviderConfig {
     char *backchannel_logout_path;
     int backchannel_jti_ttl_seconds;
     int backchannel_max_clock_skew_seconds;
+
+    /* Provisioning brake. Off when MaxNewAccountsPerHour is 0. */
+    int provision_max_new_accounts_per_hour;
+    int provision_counter_query_ref;
+    int provision_retry_after_seconds;
 } OIDCRPProviderConfig;
 
 // Top-level OIDC RP configuration block.

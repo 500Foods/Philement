@@ -712,13 +712,29 @@ enum MHD_Result mcp_handle_request(void *cls,
                 return mcp_queue_auth_json(connection, MHD_HTTP_FORBIDDEN, denied, 0);
             }
             if (reject == MCP_AUTH_REJECT_BACKEND) {
-                char *backend = strdup("{\"error\":\"auth_backend_unavailable\"}");
+                char *backend;
+                int retry = 5;
 
+                if (auth.deny_reason && strcmp(auth.deny_reason, "signup_paused") == 0) {
+                    char buf[160];
+                    int n = auth.signup_retry_after;
+
+                    if (n < 1) {
+                        n = 900;
+                    }
+                    snprintf(buf, sizeof(buf),
+                             "{\"error\":\"signup_paused\",\"reason\":\"try_again_later\",\"retry_after\":%d}",
+                             n);
+                    backend = strdup(buf);
+                    retry = n;
+                } else {
+                    backend = strdup("{\"error\":\"auth_backend_unavailable\"}");
+                }
                 mcp_auth_result_cleanup(&auth);
                 if (!backend) {
                     return MHD_NO;
                 }
-                return mcp_queue_auth_json(connection, MHD_HTTP_SERVICE_UNAVAILABLE, backend, 5);
+                return mcp_queue_auth_json(connection, MHD_HTTP_SERVICE_UNAVAILABLE, backend, retry);
             }
             mcp_auth_result_cleanup(&auth);
             if (reject == MCP_AUTH_REJECT_UNAVAILABLE) {

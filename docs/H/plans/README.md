@@ -81,14 +81,6 @@ Phase 0 approved the same day. Phases 1–3 applied 2026-10-07.
 Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed, 0 failed). Phase 11 closed 2026-10-08 on the forward load plus Test 73 `test_73_20261008_085126` (178/178 on all eight engines). The reverse half of tests 32–39 was not run. Phase 12 closed 2026-10-08 on Test 73 1.0.4 `test_73_20261008_145836` (276/276 on all eight engines). Phase 13 closed 2026-10-08. Andrew reported that all Unity tests pass and `mkp` passes. He did not quote a count. Phase 14 closed 2026-10-08 on Test 73 1.0.5 `test_73_20261008_173729` (300/300 on all eight engines, harness 22/22, 314.196s). Phase 15 closed 2026-10-08 on Test 73 1.0.7 diagnostics `test_73_20261008_221958` (321/321 on all eight engines, harness 22 pass, 0 fail, 328.966s). Every engine log shows argent AVAIL = LOAD = APPLY = 2069. Work item 15.4 is checked. The full Test 31 harness was not run. Tests 32–39 were not in this report. Phase 16 opened 2026-10-08 and is waiting on Andrew. No new migration. The agent does not apply.
 `H.http.request` allowlist is `GET`, `POST`, `PUT`, `DELETE`, `PROPFIND`, `REPORT`, `MKCALENDAR`, and `PROPPATCH`. `H.http.get` and `H.http.post` call that path.
 
-### [SESSION CLAIMS SUPPLEMENT](/docs/H/plans/SESSION_CLAIMS_SUPPLEMENT.md)
-
-Two Hydrogen gaps from the 2026-12-29 amanapada session-claims rollout. An MCP `pat_` token binds the account and session claims after accept. An unused parameter on `conduit/auth_queries` warns and does not fail the item.
-
-### [BLOB AUTH PLAN](/docs/H/plans/BLOB_AUTH_PLAN.md)
-
-Per-cell blob folders (`BlobCell`). Design questions answered 2026-12-29. Session Claims closed the same day. Phase 0 closed 2026-12-29. Phase 1 is packet handed over the same day: `acuranzo_1535.lua` through `acuranzo_1543.lua`, QueryRefs #185–#191. Test databases report `APPLY = 1543`. SchemaTool was not run. Phase 2 closed 2026-12-29: `BlobCell` is parsed, and cell paths resolve when a caller passes a positive cell. Phase 3 closed 2026-12-29: HTTP and Lua enforce that cell when `BlobCell` is set, and keep the legacy layout when it is unset. Phase 4 closed 2026-12-29: usage is reported for the caller's cell, and a configured `BlobCellQuotaQueryRef` blocks a new upload past that quota. Phase 5 has not started.
-
 ### [OATH 21 PLAN](/docs/H/plans/OAUTH_21_PLAN.md)
 
 Additional OAuth2.1 support needed for better MCP/Grok Bot support for more seamless deployment of agents to work within Amanapada.
@@ -103,6 +95,7 @@ Full index: [`complete/README.md`](/docs/H/plans/complete/README.md). Highlights
 | ------ | ------ |
 | Auth endpoints | [AUTH_PLAN_COMPLETE.md](/docs/H/plans/complete/AUTH_PLAN_COMPLETE.md) |
 | Blob archive | [BLOB_PLAN_COMPLETE.md](/docs/H/plans/complete/BLOB_PLAN_COMPLETE.md) |
+| Blob cells | [BLOB_AUTH_PLAN_COMPLETE.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md) |
 | OIDC RP (historical) | [OIDC-PLAN_COMPLETE.md](/docs/H/plans/complete/OIDC-PLAN_COMPLETE.md) |
 | Keycloak SSO ops | [KEYCLOAK_PLAN_COMPLETE.md](/docs/H/plans/complete/KEYCLOAK_PLAN_COMPLETE.md) |
 | OIDC IdP MVP | [OIDC_IDP_COMPLETE.md](/docs/H/plans/complete/OIDC_IDP_COMPLETE.md) |
@@ -122,6 +115,7 @@ Full index: [`complete/README.md`](/docs/H/plans/complete/README.md). Highlights
 | Lua 5.5 embed upgrade | [LUA_55_PLAN_COMPLETE.md](/docs/H/plans/complete/LUA_55_PLAN_COMPLETE.md) |
 | Lua standard helpers | [LUA_SUPPORT_COMPLETE.md](/docs/H/plans/complete/LUA_SUPPORT_COMPLETE.md) |
 | Session claims | [SESSION_CLAIMS_COMPLETE.md](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md) |
+| Session claims supplement | [SESSION_CLAIMS_SUPPLEMENT_COMPLETE.md](/docs/H/plans/complete/SESSION_CLAIMS_SUPPLEMENT_COMPLETE.md) |
 | Mail Relay blackbox | [MAILRELAY_BLACKBOX_PLAN_COMPLETE.md](/docs/H/plans/complete/MAILRELAY_BLACKBOX_PLAN_COMPLETE.md) |
 | MCP server | [MCP_COMPLETE.md](/docs/H/plans/complete/MCP_COMPLETE.md) |
 | NATS client | [NATS_PLAN_COMPLETE.md](/docs/H/plans/complete/NATS_PLAN_COMPLETE.md) |

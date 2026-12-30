@@ -17,6 +17,7 @@
 
 // Local includes
 #include "config_oidc_rp.h"
+#include "config_oidc_rp_guard.h"
 
 // String tables for enum <-> name conversion. Using small static tables
 // instead of macros because they are also referenced by the dump
@@ -197,6 +198,7 @@ static size_t take_string_array(json_t* obj, const char* key,
     p->backchannel_logout_path = strdup("/api/auth/oidc/backchannel-logout");
     p->backchannel_jti_ttl_seconds = 3600;
     p->backchannel_max_clock_skew_seconds = 60;
+    config_oidc_rp_guard_defaults(p);
 }
 
 // Free everything inside a single provider. Does not touch the slot itself.
@@ -500,6 +502,7 @@ static size_t take_string_array(json_t* obj, const char* key,
                 logout, "MaxClockSkewSeconds", p->backchannel_max_clock_skew_seconds);
         }
     }
+    config_oidc_rp_guard_load(p, obj);
 }
 
 bool load_oidc_rp_config(json_t* root, AppConfig* config) {
@@ -716,7 +719,7 @@ bool oidc_rp_provider_idp_ok(const OIDCRPProviderConfig* p) {
                  LOG_LEVEL_ERROR, 0);
         return false;
     }
-    return true;
+    return config_oidc_rp_guard_ok(p);
 }
 
 bool oidc_rp_idp_launch_ready(const OIDCRelyingPartyConfig* config) {
@@ -838,6 +841,7 @@ void dump_oidc_rp_config(const OIDCRelyingPartyConfig* config) {
         DUMP_STRING("――――Backchannel Logout Path", p->backchannel_logout_path);
         DUMP_INT("――――Backchannel JTI TTL", p->backchannel_jti_ttl_seconds);
         DUMP_INT("――――Backchannel Clock Skew", p->backchannel_max_clock_skew_seconds);
+        config_oidc_rp_guard_dump(p);
     }
 }
 

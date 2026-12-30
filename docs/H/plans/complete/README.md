@@ -20,6 +20,8 @@ Active plans folder: [`/docs/H/plans/`](/docs/H/plans/).
 | [AUTH_PLAN_SECURITY_COMPLETE.md](/docs/H/plans/complete/AUTH_PLAN_SECURITY_COMPLETE.md) | Auth security |
 | [AUTH_PLAN_TESTS_COMPLETE.md](/docs/H/plans/complete/AUTH_PLAN_TESTS_COMPLETE.md) | Auth tests |
 | [BLOB_PLAN_COMPLETE.md](/docs/H/plans/complete/BLOB_PLAN_COMPLETE.md) | Blob archive (Phases 0–9, closed 2026-12-15) |
+| [BLOB_AUTH_PLAN_COMPLETE.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md) | Blob cells (Phases 0–6, closed 2026-12-30) |
+| [SESSION_CLAIMS_SUPPLEMENT_COMPLETE.md](/docs/H/plans/complete/SESSION_CLAIMS_SUPPLEMENT_COMPLETE.md) | MCP PAT session claims and auth_queries unused parameters (closed 2026-12-30) |
 | [KEYCLOAK_PLAN_COMPLETE.md](/docs/H/plans/complete/KEYCLOAK_PLAN_COMPLETE.md) | Keycloak SSO / OIDC RP ops (superseded by AUTH_FINALE) |
 | [OIDC-PLAN_COMPLETE.md](/docs/H/plans/complete/OIDC-PLAN_COMPLETE.md) | OIDC RP Phases 1–26+31 (superseded by AUTH_FINALE) |
 | [OIDC_IDP_COMPLETE.md](/docs/H/plans/complete/OIDC_IDP_COMPLETE.md) | Hydrogen as OIDC IdP Phases 0–16 (superseded by AUTH_FINALE) |

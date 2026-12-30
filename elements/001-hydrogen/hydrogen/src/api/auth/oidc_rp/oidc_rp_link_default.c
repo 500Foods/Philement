@@ -53,6 +53,7 @@
 // Local includes
 #include "oidc_rp_link_default.h"
 #include "oidc_rp_link_internal.h"
+#include "oidc_rp_link_guard.h"
 
 #include <ctype.h>
 #include <string.h>
@@ -160,9 +161,16 @@ OidcRpLinkResult oidc_rp_link_match_email_then_provision(
     /* ------------------------------------------------------------------ */
     if (email_ok_for_link) {
         int email_account_id = -1;
-        int row_count = oidc_rp_link_query_082_lookup_by_email(claims->email,
-                                                                database,
-                                                                &email_account_id);
+        int row_count = oidc_rp_link_lookup_email(provider, claims->email,
+                                                   database, &email_account_id);
+
+        if (row_count == -2) {
+            log_this(SR_AUTH,
+                     "OIDC RP linker MATCH_EMAIL_THEN_PROVISION: email key lookup failed "
+                     "iss=%s sub=%s...",
+                     LOG_LEVEL_ERROR, 2, iss_log, sub_log);
+            return OIDC_RP_LINK_LINK_FAILED;
+        }
 
         if (row_count < 0) {
             log_this(SR_AUTH,
@@ -287,56 +295,5 @@ OidcRpLinkResult oidc_rp_link_match_email_then_provision(
         return OIDC_RP_LINK_PROVISION_DISALLOWED_EMAIL;
     }
 
-    int new_account_id = oidc_rp_link_query_083_provision(claims, database);
-    if (new_account_id < 0) {
-        log_this(SR_AUTH,
-                 "OIDC RP linker MATCH_EMAIL_THEN_PROVISION: #083 provision failed "
-                 "iss=%s sub=%s...",
-                 LOG_LEVEL_ERROR, 2, iss_log, sub_log);
-        return OIDC_RP_LINK_DB_ERROR;
-    }
-
-    int prov_identity_id = -1;
-    bool link_ok = oidc_rp_link_query_081_link_identity(
-        new_account_id,
-        claims->iss, claims->sub, claims->email,
-        claims->email_verified, database,
-        &prov_identity_id);
-
-    if (!link_ok) {
-        log_this(SR_AUTH,
-                 "OIDC RP linker MATCH_EMAIL_THEN_PROVISION: #081 link failed AFTER "
-                 "#083 provisioned account_id=%d (orphan account; next sign-in retries) "
-                 "iss=%s sub=%s...",
-                 LOG_LEVEL_ERROR, 3, new_account_id, iss_log, sub_log);
-        return OIDC_RP_LINK_DB_ERROR;
-    }
-
-    /* Registration meta via #143 (best-effort, write-once at first provision). */
-    oidc_rp_link_query_143_insert_registration_meta(new_account_id, claims, database);
-
-    if (prov_identity_id >= 0) {
-        oidc_rp_link_query_084_touch(prov_identity_id, claims->email,
-                                     claims->email_verified, database);
-    }
-
-    if (linking->provision_defaults.default_role_count > 0) {
-        log_this(SR_AUTH,
-                 "OIDC RP linker MATCH_EMAIL_THEN_PROVISION: %zu default roles configured for "
-                 "account_id=%d (account_roles insert not implemented)",
-                 LOG_LEVEL_STATE, 2,
-                 linking->provision_defaults.default_role_count, new_account_id);
-    }
-
-    log_this(SR_AUTH,
-             "OIDC RP linker MATCH_EMAIL_THEN_PROVISION: provisioned account_id=%d "
-             "for iss=%s sub=%s...",
-             LOG_LEVEL_STATE, 3, new_account_id, iss_log, sub_log);
-
-    account_info_t *account = oidc_rp_link_build_account_info(new_account_id, claims);
-    if (!account) return OIDC_RP_LINK_DB_ERROR;
-    account->oidc_provisioned_now = true;
-    account->oidc_linked_now = prov_identity_id >= 0;
-    *out_account = account;
-    return OIDC_RP_LINK_OK;
+    return oidc_rp_link_create_account(provider, claims, database, out_account);
 }
