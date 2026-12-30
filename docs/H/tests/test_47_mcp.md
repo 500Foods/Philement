@@ -113,6 +113,10 @@ contain MCP seeds (`Mcp.Server` / Echo / EchoStrict / Sleep /
 - MCP Inspector CLI is not part of this script (no network installs in
   blackbox CI)
 
+## Features this script leaves off
+
+The configs in this script do not set `StatelessSessions`, `CorsEnabled`, `OidcProvisionOnFirstUse`, the connection-limit integers, or `OverloadStatus` 429. Those stay at the defaults: sessions are required, CORS headers are absent, first-use provisioning is off, and a full worker cap is HTTP 200 with JSON-RPC `-32000`. Unity covers the 429 overload body, the stateless path, and the provisioning brake response. The key list is [mcp_endpoints.md](/docs/H/api/mcp/mcp_endpoints.md).
+
 ## Related
 
 - Plan: [MCP_COMPLETE.md](/docs/H/plans/complete/MCP_COMPLETE.md) Phase 13

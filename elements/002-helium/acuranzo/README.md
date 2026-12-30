@@ -501,4 +501,25 @@ The 500 Courses migrations now live in [`/elements/002-helium/courses/`](/elemen
 | [1541](/elements/002-helium/acuranzo/migrations/acuranzo_1541.lua) | queries | 1.0.0 | 2026-12-29 | 4 | ✗ | QueryRef #189 - Acquire Cell Lock |
 | [1542](/elements/002-helium/acuranzo/migrations/acuranzo_1542.lua) | queries | 1.0.0 | 2026-12-29 | 4 | ✗ | QueryRef #190 - Release Cell Lock |
 | [1543](/elements/002-helium/acuranzo/migrations/acuranzo_1543.lua) | queries | 1.0.0 | 2026-12-29 | 4 | ✗ | QueryRef #191 - Read Cell Lock |
-| **468** | | | | **2785** | **468** | |
+| [1544](/elements/002-helium/acuranzo/migrations/acuranzo_1544.lua) | oidc_rp_states | 1.0.0 | 2026-12-30 | 9 | ✓ | Creates the oidc_rp_states table |
+| [1545](/elements/002-helium/acuranzo/migrations/acuranzo_1545.lua) | oidc_rp_handoffs | 1.0.0 | 2026-12-30 | 9 | ✓ | Creates the oidc_rp_handoffs table |
+| [1546](/elements/002-helium/acuranzo/migrations/acuranzo_1546.lua) | oidc_rp_idp_tokens | 1.0.0 | 2026-12-30 | 9 | ✓ | Creates the oidc_rp_idp_tokens table |
+| [1547](/elements/002-helium/acuranzo/migrations/acuranzo_1547.lua) | oidc_rp_logout_jtis | 1.0.0 | 2026-12-30 | 7 | ✓ | Creates the oidc_rp_logout_jtis table |
+| [1548](/elements/002-helium/acuranzo/migrations/acuranzo_1548.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #192 - Insert OIDC RP State |
+| [1549](/elements/002-helium/acuranzo/migrations/acuranzo_1549.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #193 - Consume OIDC RP State |
+| [1550](/elements/002-helium/acuranzo/migrations/acuranzo_1550.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #194 - Sweep OIDC RP States |
+| [1551](/elements/002-helium/acuranzo/migrations/acuranzo_1551.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #195 - Insert OIDC RP Handoff |
+| [1552](/elements/002-helium/acuranzo/migrations/acuranzo_1552.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #196 - Consume OIDC RP Handoff |
+| [1553](/elements/002-helium/acuranzo/migrations/acuranzo_1553.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #197 - Sweep OIDC RP Handoffs |
+| [1554](/elements/002-helium/acuranzo/migrations/acuranzo_1554.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #198 - Upsert IdP Tokens |
+| [1555](/elements/002-helium/acuranzo/migrations/acuranzo_1555.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #199 - Read IdP Tokens |
+| [1556](/elements/002-helium/acuranzo/migrations/acuranzo_1556.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #200 - Claim IdP Token Refresh |
+| [1557](/elements/002-helium/acuranzo/migrations/acuranzo_1557.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #201 - Commit IdP Token Refresh |
+| [1558](/elements/002-helium/acuranzo/migrations/acuranzo_1558.lua) | queries | 1.1.0 | 2026-12-30 | 4 | ✗ | QueryRef #202 - Rekey IdP Tokens |
+| [1559](/elements/002-helium/acuranzo/migrations/acuranzo_1559.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #203 - Delete IdP Tokens by JWT |
+| [1560](/elements/002-helium/acuranzo/migrations/acuranzo_1560.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #204 - Delete IdP Tokens by Account |
+| [1561](/elements/002-helium/acuranzo/migrations/acuranzo_1561.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #205 - Find JWTs by IdP SID |
+| [1562](/elements/002-helium/acuranzo/migrations/acuranzo_1562.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #206 - Sweep IdP Tokens |
+| [1563](/elements/002-helium/acuranzo/migrations/acuranzo_1563.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #207 - Record Logout JTI |
+| [1564](/elements/002-helium/acuranzo/migrations/acuranzo_1564.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #208 - Sweep Logout JTIs |
+| **489** | | | | **2887** | **489** | |

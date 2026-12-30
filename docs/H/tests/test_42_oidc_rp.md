@@ -184,6 +184,10 @@ This test is part of the Hydrogen test suite and runs automatically with:
 ./tests/test_00_all.sh
 ```
 
+## Features this script leaves off
+
+The configs in this script do not set `StoreBackend` to `database`, `PostLoginHook`, `IdpTokens.Store`, `AccountProxy`, `BackchannelLogout`, `ProvisioningLimit`, or the normalized-email QueryRefs. Those stay at the defaults, so this script does not exercise them. Unity covers the hook, the IdP store, back-channel logout, the email-key claim, and the provisioning brake. The key list is [oidc_oauth21.md](/docs/H/api/oidc/oidc_oauth21.md).
+
 ## Related Documentation
 
 - [OIDC RP Implementation Plan](/docs/H/plans/complete/AUTH_PLAN_COMPLETE.md) - Detailed OIDC RP specification

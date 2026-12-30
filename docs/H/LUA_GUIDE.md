@@ -364,7 +364,7 @@ local r1, r2, r3, e1, e2, e3 = H.wait(h1, h2, h3)
 
 ## The `H` API subset you will use most
 
-Full list: [lua_api.md](/docs/H/core/subsystems/scripting/lua_api.md). Below is the subset most query/mail/report scripts need.
+Full list: [lua_api.md](/docs/H/core/subsystems/scripting/lua_api.md), including `H.idp.request` and the post-login hook parameters. Below is the subset most query/mail/report scripts need.
 
 ### Logging
 

@@ -4061,6 +4061,10 @@
                             "scope": {
                               "type": "integer",
                               "example": 0
+                            },
+                            "claims": {
+                              "type": "integer",
+                              "example": 0
                             }
                           }
                         },

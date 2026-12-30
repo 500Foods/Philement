@@ -39,6 +39,7 @@ H.notify.send, H.notify.send_sync
 H.mcp.{list, call, call_async}
 H.nats.{broadcast, broadcast_sync, status, instances}
 H.blob.{probe, put, get, info, usage}
+H.idp.request
 H.json.{encode, decode, array, null}
 H.str.{trim, lower_utf8, upper_utf8, fold_accents, html_escape, url_encode, url_decode}
 H.crypto.{sha256_hex, hmac_sha256_hex, random_hex, base64_encode, base64_decode}
@@ -53,7 +54,7 @@ The exact list grows as later phases land. Anything not listed above is not yet 
 
 | Status | Feature |
 | -------- | --------- |
-| ✅ Implemented | All `H.*` functions listed above, including dual-mode `H.mail.send` / `H.mail.send_sync` (template + freeform), `H.set_result_json`, `H.json`, `H.str`, `H.crypto`, `H.uuid.v4`, `H.time`, `H.mcp.list` / `H.mcp.call` / `H.mcp.call_async`, `H.nats.broadcast` / `H.nats.broadcast_sync` / `H.nats.status` / `H.nats.instances`, and `H.blob.probe` / `H.blob.put` / `H.blob.get` / `H.blob.info` / `H.blob.usage` when `scripts.options` lists a store |
+| ✅ Implemented | All `H.*` functions listed above, including dual-mode `H.mail.send` / `H.mail.send_sync` (template + freeform), `H.set_result_json`, `H.json`, `H.str`, `H.crypto`, `H.uuid.v4`, `H.time`, `H.mcp.list` / `H.mcp.call` / `H.mcp.call_async`, `H.nats.broadcast` / `H.nats.broadcast_sync` / `H.nats.status` / `H.nats.instances`, `H.idp.request` when an OIDC RP account proxy is enabled, and `H.blob.probe` / `H.blob.put` / `H.blob.get` / `H.blob.info` / `H.blob.usage` when `scripts.options` lists a store |
 | ✅ Implemented | REST client script invoke: JWT `POST /api/conduit/script`, `GET /api/conduit/script/{job_id}` ([script.md](/docs/H/api/conduit/script.md)) |
 | 🔒 Permanent shim | `H.notify.send` / `H.notify.send_sync` always return `"notify: deferred to mailrelay rules"` (no channel map; use `H.mail`) |
 | ⏭️ Deferred | `H.scoreboard.submit` with DB-backed script loading (Phase 20+), `H.scoreboard.cancel` (Phase 11+), durable workflow engine, advanced sandboxing, public/no-JWT invoke, WebSocket job progress |
@@ -758,6 +759,21 @@ if not ok then
     H.log.error("NATS publish failed: %s", err)
 end
 ```
+
+## `H.idp.request`
+
+Installed on `H.idp`. The account proxy is off unless a provider sets `AccountProxy.Enabled`. The call does not accept a URL. It accepts an allow-listed method and path. The Hydrogen JWT hash stays in C.
+
+```lua
+result, err = H.idp.request(method, path, opts)
+```
+
+- `method` and `path` are strings. `opts` is an optional table with `query` (string) and `timeout` (seconds).
+- Success is a table and then `nil`. The table has `status` (upstream HTTP status), `body` (compact JSON text, or `""`), and `json` (the decoded object, or an empty table).
+- Failure is `nil` and a table `{ code = "...", message = "..." }`. Codes are `not_configured`, `unbound_session`, `path_not_allowed`, `no_idp_token`, `idp_session_expired`, `upstream_timeout`, `upstream_too_large`, and `upstream_error`.
+- The proxy, the path allow-list, and the byte cap are in [oidc_oauth21.md](/docs/H/api/oidc/oidc_oauth21.md).
+
+A post-login hook script is not this call. Hydrogen starts it after account linking. The parameter object is `account_id`, `provider`, `iss`, `sub`, `email`, `email_verified`, `preferred_username`, `name`, `given_name`, `family_name`, `linked_now`, `provisioned_now`, and `_hydrogen` with `user_id`, `database`, and `hook` set to `post_login`. A result that sets `ok` to false or 0 denies the sign-in when `OnFailure` is `deny`.
 
 ## `H.blob`
 

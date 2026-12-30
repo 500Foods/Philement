@@ -343,6 +343,8 @@ working production-shape example.
 | `Providers[].AccountLinking.RequireEmailVerified` | bool | `true` | Reject sign-ins where the IdP's `email_verified` claim is false. |
 | `Providers[].RoleMapping.Source` | enum | `"database"` | One of: `database`, `idp_realm_roles`, `idp_client_roles`, `merge`. |
 
+`StoreBackend`, `PostLoginHook`, `IdpTokens`, `AccountProxy`, `BackchannelLogout`, the normalized-email QueryRefs, and `ProvisioningLimit` are optional and off at their defaults. Types, ranges, and bind names are in [oidc_oauth21.md](/docs/H/api/oidc/oidc_oauth21.md).
+
 ### Environment variables
 
 | Variable | Purpose |

@@ -85,6 +85,10 @@ Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed,
 
 Additional OAuth2.1 support needed for better MCP/Grok Bot support for more seamless deployment of agents to work within Amanapada.
 
+### [MCP UPLOADS PLAN](/docs/H/plans/MCP_UPLOADS_PLAN.md)
+
+Signed upload URLs, SSRF-safe URL import into blob stores, and the optional MCP elicitation and files flags. Hydrogen stays byte-opaque.
+
 ---
 
 ## Completed plans

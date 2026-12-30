@@ -65,7 +65,7 @@ curl -sS -X POST "http://127.0.0.1:3100/mcp" \
 | Lua success or protocol `error` object | 200 | Lua JSON-RPC as-is |
 | Lua crash / timeout | 200 | JSON-RPC `-32603` |
 | Notification (`id` absent) | 202 | empty |
-| `rpc_in_flight` would exceed `WorkerCount` | 200 | JSON-RPC `-32000` |
+| `rpc_in_flight` would exceed `WorkerCount` | 200, or 429 when `OverloadStatus` is 429 | JSON-RPC `-32000` at 200. At 429: `{"error":"rate_limited","reason":"overloaded","retry_after":1}` and `Retry-After: 1` |
 | `MaxSessions` exceeded on initialize | 200 | JSON-RPC `-32001` |
 | GET on `Path` | 405 | no SSE in v1 |
 | Other methods on `Path` except DELETE | 405 | |
@@ -109,6 +109,38 @@ C does not switch on MCP method. It validates the JSON-RPC envelope and submits 
 ```
 
 `MCP-Protocol-Version` defaults to `2025-03-26` if absent. Lua `initialize` negotiates. Client-supplied `_hydrogen` is rejected.
+
+## Optional MCP behaviour
+
+Each key defaults off. A deployment that omits it is unchanged. The inventory is in [configuration.md](/docs/H/core/configuration.md).
+
+### Stateless sessions
+
+`StatelessSessions` defaults to false, and `Mcp-Session-Id` works as above. When true, POST does not look up a session. A notification is still HTTP 202. `DELETE` is HTTP 204 and does not require a session id. Unknown-session 404 does not apply.
+
+### Discovery
+
+`MetadataUrl`, when set, is the absolute URL placed in `resource_metadata`. It must start with `http://` or `https://` and contain no whitespace. `MetadataPath`, when set, is an extra path on the MCP listener that serves the same PRM document. It must start with `/`.
+
+`ScopesSupported` is the PRM `scopes_supported` array. An empty list uses `RequiredScopes` when that list is set. An empty result omits the field. `ChallengeScopes` is the `scope` parameter on the 401 `WWW-Authenticate` challenge. An empty list omits `scope`. Entries must be non-empty and contain no whitespace. At most 16.
+
+### CORS
+
+`CorsEnabled` defaults to false. RPC responses then carry no `Access-Control-Allow-Origin`. When true, `OPTIONS` on the MCP path is HTTP 204 and allows `POST`, `GET`, `DELETE`, and `OPTIONS`. Allowed request headers are `authorization`, `content-type`, `accept`, `mcp-session-id`, and `mcp-protocol-version`. Exposed response headers are `www-authenticate`, `mcp-session-id`, and `retry-after`. `CorsAllowedOrigins` is `*` or an `https` origin. A request `Origin` still has to match `AllowedOrigins` when that header is present. That check is separate from CORS.
+
+### Binding, first use, and limits
+
+`OidcAccountQueryRef` 0 uses the built-in identity lookup. Above 0, the query runs in `MCP.Database`, which is then required. `OidcProvisionOnFirstUse` defaults to false and requires `AcceptOidcRp` and `Database`. `OidcProvider` empty uses the first provider. A name must match `OIDC_RP.Providers[].Name`. `OidcRequireEmailVerified` defaults to true.
+
+`ConnectionPolicyQueryRef` 0 skips the policy query. `ConnectionPolicyAppliesToHydrogenJWT` defaults to false. `ExemptPatFromClaims` defaults to false, so a `pat_` token still runs session claims when the database sets `ClaimParams`.
+
+`ConnectionMaxInFlight` 0 does not cap in-flight calls. The range is 0..64. `ConnectionRatePerMinute` 0 does not rate-limit. The range is 0..10000. `ConnectionRateBurst` 0 uses the per-minute value as the bucket size. `ConnectionLimitScope` is `account_client` or `account`. A refused call is HTTP 429, no `WWW-Authenticate`, body `{"error":"rate_limited","reason":"concurrency","retry_after":1}` or `"reason":"rate"` with the computed `retry_after`. A policy denial is HTTP 403 `{"error":"connection_denied","reason":"..."}`. When that reason is `replace_required`, the body also has `limit`, `active`, and `replace_url` when `ConnectionReplaceUrl` is set. That URL is empty or an `https` URL with a host.
+
+A paused provisioning brake is HTTP 503, `Retry-After` set to the provider's `RetryAfterSeconds`, and `{"error":"signup_paused","reason":"try_again_later","retry_after":N}`. A link or query failure on that path is HTTP 503 `{"error":"auth_backend_unavailable"}` with `Retry-After: 5`.
+
+### Overload
+
+`OverloadStatus` defaults to 200. Any value other than 200 or 429 fails config load. At 200, a full worker cap is HTTP 200 and JSON-RPC `-32000` with message `Overloaded`. At 429 the same condition is HTTP 429, `Retry-After: 1`, no `WWW-Authenticate`, and `{"error":"rate_limited","reason":"overloaded","retry_after":1}`. The in-flight slot is released on that return. The log is `MCP overloaded: in_flight=%d cap=%d` at most once every 10 seconds.
 
 ## WebServer status
 

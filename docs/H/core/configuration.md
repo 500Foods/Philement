@@ -50,6 +50,74 @@ Each major subsystem has its own detailed configuration guide:
 - [System Resources](/docs/H/core/reference/resources_configuration.md) - Resource management
 - [Blob stores](/docs/H/api/blob/blob_operator.md) - Shared archive, key, unlock file, and backup split
 
+## OAuth 2.1 keys
+
+Every key below is optional. The compiled default leaves the feature off, and a deployment that omits the object is unchanged. Behaviour, bind names, and the inert case are in [oidc_oauth21.md](/docs/H/api/oidc/oidc_oauth21.md). MCP listen behaviour is in [mcp_endpoints.md](/docs/H/api/mcp/mcp_endpoints.md).
+
+### OIDC_RP
+
+| Key | Type | Default | Validation | Inert when |
+| --- | --- | --- | --- | --- |
+| `StoreBackend` | string | `memory` | `memory` or `database` | `memory` keeps state and handoff in the process |
+| `StoreEncryptionKey` | string | unset | 32 bytes, hex or base64, when the backend is `database` | Ignored while the backend is `memory` |
+| `Providers[].PostLoginHook.QueryRef` | int | 0 | `>= 0`, and not set together with `Script` | 0 and an empty `Script` skip the hook |
+| `Providers[].PostLoginHook.Script` | string | `""` | Lua group name, and not set together with `QueryRef` | Empty and `QueryRef` 0 skip the hook |
+| `Providers[].PostLoginHook.RequireEmailVerified` | bool | true | Boolean | An unverified email skips the hook |
+| `Providers[].PostLoginHook.OnFailure` | string | `deny` | `deny` or `continue` | `deny` refuses the sign-in after a hook failure |
+| `Providers[].PostLoginHook.TimeoutSeconds` | int | 10 | 1..30 | Outside 1..30 refuses the sign-in |
+| `Providers[].IdpTokens.Store` | bool | false | Boolean. True needs `Database` and a 32-byte key | false stores no IdP tokens |
+| `Providers[].IdpTokens.EncryptionKey` | string | unset | 32 bytes, hex or base64 | Required only when `Store` is true |
+| `Providers[].IdpTokens.RefreshSkewSeconds` | int | 30 | 0..3600 | Used only when `Store` is true |
+| `Providers[].IdpTokens.RefreshLockSeconds` | int | 15 | 5..120 | Used only when `Store` is true |
+| `Providers[].AccountProxy.Enabled` | bool | false | True needs `IdpTokens.Store` and `AllowedPaths` | false does not proxy |
+| `Providers[].AccountProxy.Path` | string | `/api/auth/oidc/account` | Starts with `/`, no `..` | Unused while disabled |
+| `Providers[].AccountProxy.AllowedPaths` | array | empty | At most 16. Method `GET`, `POST`, `PUT`, or `DELETE` | Empty refuses launch when the proxy is enabled |
+| `Providers[].AccountProxy.MaxResponseBytes` | int | 65536 | 1024..1048576 | Checked even when the proxy is off |
+| `Providers[].AccountProxy.TimeoutSeconds` | int | 5 | 1..30 | Checked even when the proxy is off |
+| `Providers[].BackchannelLogout.Enabled` | bool | false | True needs `Database` and a path that starts with `/` | false is a 404 on the path |
+| `Providers[].BackchannelLogout.Path` | string | `/api/auth/oidc/backchannel-logout` | Starts with `/` when enabled | Unused while disabled |
+| `Providers[].BackchannelLogout.JtiTtlSeconds` | int | 3600 | 60..86400 | Checked even when logout is off |
+| `Providers[].BackchannelLogout.MaxClockSkewSeconds` | int | 60 | 0..300 | Checked even when logout is off |
+| `Providers[].AccountLinking.NormalizedEmailLookupQueryRef` | int | 0 | `>= 0` | 0 keeps lookup on #082 |
+| `Providers[].AccountLinking.EmailKeyClaimQueryRef` | int | 0 | `>= 0`. Above 0 requires the finish ref | 0 keeps today's create path |
+| `Providers[].AccountLinking.EmailKeyFinishQueryRef` | int | 0 | `>= 0` | Unused while the claim ref is 0 |
+| `Providers[].AccountLinking.ProvisionContactQueryRef` | int | 0 | `>= 0` | 0 skips the contact call |
+| `Providers[].ProvisioningLimit.MaxNewAccountsPerHour` | int | 0 | 0..1000000. Above 0 requires `CounterQueryRef` | 0 does not call the counter |
+| `Providers[].ProvisioningLimit.CounterQueryRef` | int | 0 | `>= 0` | Unused while the max is 0 |
+| `Providers[].ProvisioningLimit.RetryAfterSeconds` | int | 900 | 1..86400 | Sent only on `signup_paused` |
+
+### API
+
+| Key | Type | Default | Validation | Inert when |
+| --- | --- | --- | --- | --- |
+| `RequireStrongJWTSecret` | bool | false | When true, `JWTSecret` must be at least 32 bytes, must not contain `${`, and must not be `default` | false allows a short secret to start |
+
+### MCP
+
+| Key | Type | Default | Validation | Inert when |
+| --- | --- | --- | --- | --- |
+| `StatelessSessions` | bool | false | Boolean | false keeps `Mcp-Session-Id` |
+| `MetadataUrl` | string | unset | `http://` or `https://`, no whitespace | unset builds the PRM URL from `Resource` |
+| `MetadataPath` | string | unset | Empty or starts with `/` | unset serves PRM on the well-known paths |
+| `ScopesSupported` | array | empty | Non-empty entries, no whitespace, at most 16 | Empty falls back to `RequiredScopes` |
+| `ChallengeScopes` | array | empty | Same rules as `ScopesSupported` | Empty omits `scope` on the 401 challenge |
+| `CorsEnabled` | bool | false | Boolean | false adds no CORS headers on RPC responses |
+| `CorsAllowedOrigins` | array | empty | `*` or an `https` origin, at most 32 | Unused while CORS is off |
+| `RequireAudience` | bool | derived | Boolean. Omitted becomes true when an OIDC acceptor is on and `Resource` is set | A JSON false turns the check off |
+| `OidcAccountQueryRef` | int | 0 | `>= 0`. Above 0 requires `Database` | 0 uses the built-in identity lookup |
+| `ConnectionPolicyQueryRef` | int | 0 | `>= 0`. Above 0 requires `Database` | 0 skips the policy query |
+| `ConnectionMaxInFlight` | int | 0 | 0..64 | 0 does not cap in-flight calls |
+| `ConnectionRatePerMinute` | int | 0 | 0..10000 | 0 does not rate-limit |
+| `ConnectionRateBurst` | int | 0 | 0..10000 | 0 uses the per-minute value as the bucket size |
+| `ConnectionLimitScope` | string | `account_client` | `account_client` or `account` | `account_client` counts per client id |
+| `ConnectionReplaceUrl` | string | `""` | Empty or an `https` URL with a host | Empty omits the replacement URL |
+| `ExemptPatFromClaims` | bool | false | Boolean | false runs session claims for `pat_` tokens when `ClaimParams` is set |
+| `OidcProvisionOnFirstUse` | bool | false | Requires `AcceptOidcRp` and `Database` | false does not create an account on first MCP use |
+| `OidcProvider` | string | `""` | Empty, or the `Name` of an `OIDC_RP` provider | Empty uses the first provider |
+| `OidcRequireEmailVerified` | bool | true | Boolean | true refuses an unverified email on first use |
+| `ConnectionPolicyAppliesToHydrogenJWT` | bool | false | Boolean | false does not run the policy query for a Hydrogen JWT |
+| `OverloadStatus` | int | 200 | 200 or 429 | 200 keeps JSON-RPC `-32000` and HTTP 200 |
+
 ## Databases.Connections
 
 Session claims are off unless a connection sets `ClaimParams`. The settings table is in [Database Configuration](/docs/H/core/reference/database_configuration.md).

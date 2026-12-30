@@ -7,7 +7,7 @@ first-party and trusted clients. Paths live under `/.well-known` and `/oauth/*`
 | Role | Config | Docs |
 | --- | --- | --- |
 | Hydrogen **IdP** (this document) | `OIDC` | Remaining: [AUTH_FINALE.md](/docs/H/plans/AUTH_FINALE.md); history: [OIDC_IDP_COMPLETE.md](/docs/H/plans/complete/OIDC_IDP_COMPLETE.md) |
-| Hydrogen **RP** (Keycloak client) | `OIDC_RP` | [oidc_rp.md](/docs/H/api/auth/oidc_rp.md) |
+| Hydrogen **RP** (Keycloak client) | `OIDC_RP` | [oidc_rp.md](/docs/H/api/auth/oidc_rp.md). Stores, the post-login hook, IdP tokens, the account proxy, back-channel logout, and the provisioning brake: [oidc_oauth21.md](/docs/H/api/oidc/oidc_oauth21.md) |
 
 **Kill switch:** `OIDC.Enabled` defaults to `false`. When disabled, IdP routes
 are not registered (clients typically see HTTP 404).

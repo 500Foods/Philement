@@ -120,6 +120,7 @@ This file serves as a sitemap for all Markdown (.md) files in the repository, or
 ### Folder: /docs/api/oidc
 
 - [oidc_endpoints.md](/docs/H/api/oidc/oidc_endpoints.md): OIDC Identity Provider endpoints (`/.well-known`, `/oauth/*`)
+- [oidc_oauth21.md](/docs/H/api/oidc/oidc_oauth21.md): OAuth 2.1 keys for stores, the post-login hook, IdP tokens, back-channel logout, and the provisioning brake
 - [OIDC_IDP_OPERATOR.md](/docs/H/api/oidc/OIDC_IDP_OPERATOR.md): IdP operator runbook (enable, keys, kill switch, IdP vs RP)
 
 ### Folder: /docs/api/mcp
