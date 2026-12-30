@@ -112,7 +112,7 @@ A `session` claim is the object returned when the token was minted. These are th
 
 To end every stored JWT for one account after that account's claims change, the application runs QueryRef #020, Delete Account JWTs, from its own SQL. The migration is [acuranzo_1111.lua](/elements/002-helium/acuranzo/migrations/acuranzo_1111.lua). The parameter is the integer `ACCOUNTID`. The statement deletes rows from `tokens` where `account_id` equals that value. QueryRef #020 does not revoke personal access tokens. Revoke those separately, or a still-live access token can mint a new session. If the application also exposes QueryRef #020 on Conduit, map `ACCOUNTID` to `user_id` so a caller can end only their own sessions. Ending a different account stays in the application's trusted SQL.
 
-Amanapada's logout is a separate review. A separate membership lifecycle plan covers invitations, role changes, and a Cancelled status that frees the account. Each of those changes ends that account's JWT sessions by running QueryRef #020. That lifecycle is not part of Hydrogen. The design note is [Revocation](/docs/H/plans/SESSION_CLAIMS_PLAN.md#4-revocation).
+Amanapada's logout is a separate review. A separate membership lifecycle plan covers invitations, role changes, and a Cancelled status that frees the account. Each of those changes ends that account's JWT sessions by running QueryRef #020. That lifecycle is not part of Hydrogen. The design note is [Revocation](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md#4-revocation).
 
 ## Using Environment Variables
 

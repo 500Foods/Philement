@@ -4,9 +4,9 @@
 
 **Date:** 2026-12-29 (PCT)
 **Author:** Amaranth (for Andrew)
-**Status:** All design questions answered by Andrew on 2026-12-29. Session Claims Phase 7 (2026-12-29) confirmed that a validated token already carries `session` on `jwt_claims_t`, and that a script or MCP job invoked with a Hydrogen JWT already carries it in the trusted session store. No source, migration, or config has been changed. `BlobCell` is not parsed.
+**Status:** Phase 0 complete 2026-12-29. Andrew confirmed the cell-lock lease the same day. Session Claims is closed: a validated token already carries `session` on `jwt_claims_t`, and a script or MCP job invoked with a Hydrogen JWT already carries it in the trusted session store. No source, migration, or config has been changed. `BlobCell` is not parsed. Next file is `acuranzo_1535.lua`. Next caller-facing QueryRef is #185.
 **Target:** Hydrogen Blob API, blob storage core, blob registry, Lua `H.blob`. Adoption by amanapada is an appendix.
-**Related:** [`SESSION_CLAIMS_PLAN.md`](/docs/H/plans/SESSION_CLAIMS_PLAN.md), [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md), [`blob_operator.md`](/docs/H/api/blob/blob_operator.md)
+**Related:** [`SESSION_CLAIMS_COMPLETE.md`](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md), [`blob_endpoints.md`](/docs/H/api/blob/blob_endpoints.md), [`blob_operator.md`](/docs/H/api/blob/blob_operator.md)
 
 ## Decision
 
@@ -166,7 +166,7 @@ Validation:
 For amanapada, a blob of tree 1 moves from `<Root>/sha256/ab/cd/<rest>` to `<Root>/1/sha256/ab/cd/<rest>`.
 
 - Resolve the cell only from the validated JWT selected by the token's own `database` claim. The object is already on `jwt.claims->session` at the two HTTP call sites, and on the trusted Lua store for a script or MCP job. See [Session claims available to this plan](#session-claims-available-to-this-plan). Never read it from the URL, query string, headers, request body, or a Lua argument.
-- The value must be a JSON integer under the same rules as `SESSION_CLAIMS_PLAN.md`. A missing claim, null, 0, string, boolean, float, array, or object returns the existing security error: **403** `{"error":"Authenticated parameter mismatch","code":"auth_param_mismatch"}`. Log at `LOG_LEVEL_ALERT` with the store, account, and claim name, never the claimed value or blob content.
+- The value must be a JSON integer under the same rules as `SESSION_CLAIMS_COMPLETE.md`. A missing claim, null, 0, string, boolean, float, array, or object returns the existing security error: **403** `{"error":"Authenticated parameter mismatch","code":"auth_param_mismatch"}`. Log at `LOG_LEVEL_ALERT` with the store, account, and claim name, never the claimed value or blob content.
 - Also reject negative values and values outside the range accepted for the cell directory and registry (positive 32-bit integer) with the same security error, because this value becomes a path. Render the directory name as a canonical decimal number.
 - Check the claim before reading any blob metadata or touching the filesystem. For uploads, check it in `blob_api_put_first()` before buffering the body, and save the resolved cell and user id in `BlobUpload`, which currently saves only database, roles, and upload-token data.
 - Carry a cell context through `blob_get()`, `blob_probe()`, `blob_put()`, and `blob_reconcile()`. A per-request copy of the store settings can point a request at `<Root>/<cell>`, but the unlock check and free-space check must continue to use the actual store root. Do not mutate the shared global store configuration.
@@ -183,7 +183,7 @@ Because each database connection has its own registry tables, two databases can 
 
 These tables do not track references between cells or between databases. Each row belongs to one physical copy in one store and one cell of that database.
 
-Leave the existing `blobs` table and QueryRefs 181–183 unchanged for deployments without `BlobCell`. Add internal queries for the new tables. Proposed numbering, **to be re-checked on disk before numbering**, assuming `SESSION_CLAIMS_PLAN.md` takes `acuranzo_1534.lua` and QueryRef #184:
+Leave the existing `blobs` table and QueryRefs 181–183 unchanged for deployments without `BlobCell`. Add internal queries for the new tables. Phase 0 re-checked the disk on 2026-12-29: the highest file is `acuranzo_1534.lua` (QueryRef #184), #185–#199 are free, and the table below is still the next band. Phase 1 re-checks again before writing a file.
 
 | Migration | QueryRef | Purpose |
 | --- | --- | --- |
@@ -212,7 +212,7 @@ Reconcile lists only the calling administrator's cell. It must not list the whol
 
 Lua: extend `H_lua_blob_snapshot_database()` in `src/scripting/scripting_api_blob.c` with a trusted cell context taken from the verified session carried with the script job. That store is already filled for a Hydrogen JWT. Export it with `scripting_session_export`. See [Session claims available to this plan](#session-claims-available-to-this-plan). Do not trust a cell supplied in mutable Lua `params`. Verify during implementation that clients cannot supply or replace `_hydrogen`. A Lua call on a cell-enabled database without a valid session cell fails with the security error. Unlike ordinary Lua queries, there is no unrestricted unscoped read for scripts without a session; background jobs have no exception.
 
-Future masquerade tokens, described in `SESSION_CLAIMS_PLAN.md`, carry the target account's session claims. Blob enforcement therefore applies unchanged.
+Future masquerade tokens, described in `SESSION_CLAIMS_COMPLETE.md`, carry the target account's session claims. Blob enforcement therefore applies unchanged.
 
 ### 5. Uploads
 
@@ -280,7 +280,21 @@ If a quota query is configured and it fails or returns an invalid value, fail cl
 
 ### 8. Concurrency for uploads
 
-amanapada runs several Hydrogen replicas on one shared filesystem. The existing in-flight counter in `src/blob/blob_core.c` limits concurrency only within one process. Use the per-cell lock lease in that database's `blob_cell_locks` to serialize uploads, writing probes, and quota checks across replicas. A request that cannot get the lock within a short timeout returns 503 `busy`. Verify the cross-engine lease implementation in Phase 0.
+amanapada runs several Hydrogen replicas on one shared filesystem. The existing in-flight counter in `src/blob/blob_core.c` limits concurrency only within one process. The per-cell lease in that database's `blob_cell_locks` serializes uploads, writing probes, and quota checks across replicas. The upload returns its database connection to the pool and does filesystem work between queries, so the lease is a row that stays held across that gap.
+
+**Decision (Andrew, 2026-12-29).** `blob_cell_locks` has three columns:
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `cell_id` | `${INTEGER}` | Primary key. One row per cell in that database. |
+| `owner` | `${VARCHAR_100}`, nullable | Uuid text of the holder. |
+| `expires_unix` | `${INTEGER_BIG}`, nullable | Unix seconds. A null or elapsed value is free to take. |
+
+- Acquire is one conditional `UPDATE` that sets `owner` and `expires_unix` when `owner` is null, already this holder, or `expires_unix` is at or before now. `affected_rows` 1 means the lease is held. `affected_rows` 0 means busy. A missing row is inserted, and a primary-key conflict means another replica created it. Either way the `UPDATE` is retried.
+- The same `UPDATE` extends a lease the holder already owns. The lease lasts 30 seconds.
+- Release clears `owner` and `expires_unix` only when `owner` still matches.
+- Publish re-reads `owner`. An expired lease that another replica has taken does not publish.
+- A request retries the acquire for up to 2 seconds. It then returns the existing blob busy response: **503** `{"error":"busy"}`. There is no new error code.
 
 ## Backward Compatibility
 
@@ -291,15 +305,15 @@ amanapada runs several Hydrogen replicas on one shared filesystem. The existing 
 
 ## Phases
 
-| Phase | Scope | Effort |
-| --- | --- | --- |
-| 0 | Baseline and numbering | Easy |
-| 1 | Acuranzo cell registry and locks | Medium |
-| 2 | Configuration and cell paths | Medium |
-| 3 | Cell enforcement for HTTP and Lua | Medium |
-| 4 | Usage and quotas | Medium |
-| 5 | amanapada preparation and migration | Medium |
-| 6 | Docs and full regression | Easy |
+| Phase | Scope | Effort | Status |
+| --- | --- | --- | --- |
+| 0 | Baseline and numbering | Easy | Complete 2026-12-29 |
+| 1 | Acuranzo cell registry and locks | Medium | |
+| 2 | Configuration and cell paths | Medium | |
+| 3 | Cell enforcement for HTTP and Lua | Medium | |
+| 4 | Usage and quotas | Medium | |
+| 5 | amanapada preparation and migration | Medium | |
+| 6 | Docs and full regression | Easy | |
 
 How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for approval before source edits.
 
@@ -311,13 +325,39 @@ How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for
 
 **Work items.**
 
-- [ ] Re-check the next free Acuranzo migration files and QueryRefs.
-- [ ] Run the baseline blob tests.
-- [ ] Confirm a cross-engine implementation for the per-cell lock lease, and confirm that Lua `_hydrogen` context cannot be forged by a client.
+- [x] Re-check the next free Acuranzo migration files and QueryRefs.
+- [x] Run the baseline blob tests.
+- [x] Confirm a cross-engine implementation for the per-cell lock lease, and confirm that Lua `_hydrogen` context cannot be forged by a client.
 
 **Done means.** Baseline results and confirmed details are recorded.
 
 **Exit gate.** `tests/test_10_unity.sh`, `tests/test_74_blob.sh`, `tests/test_31_migrations.sh`.
+
+**Status.** Complete 2026-12-29. No source, migration, or config change. Next file is `acuranzo_1535.lua`. Next caller-facing QueryRef is #185. Variance: Test 10 served every Unity executable from cache and executed none.
+
+**Accomplished.**
+
+- On disk, the highest Acuranzo file is `acuranzo_1534.lua` (Get Session Claims, caller-facing QueryRef #184). #185–#199 are unused. `acuranzo_1532.lua` and `acuranzo_1533.lua` store their migration numbers in `query_ref` and do not take a small QueryRef. The table in [Registry per cell](#3-registry-per-cell) is still the next band.
+- Andrew confirmed the lease in [Concurrency for uploads](#8-concurrency-for-uploads): `cell_id`, `owner`, `expires_unix`; a 30-second lease the holder may extend; 2 seconds of retries, then **503** `{"error":"busy"}`.
+- A client cannot supply `_hydrogen`. `POST /api/conduit/script` rejects `params._hydrogen`, then writes the JWT claims. An MCP tool argument named `_hydrogen` is rejected, and the parent table is copied. `scripting_submit_in_session` copies the trusted session from `scripting_session_export`. The script can change the Lua-visible `params._hydrogen` copy. It cannot change the C table. Orchestrator and webhook jobs are unbound. The webhook path rejects a params string that contains `"_hydrogen"`.
+- `H_lua_blob_snapshot_database` still reads `_hydrogen.database` from the params JSON at inject time, before the chunk runs. A later write to `params._hydrogen` does not move that snapshot. A child tool's params JSON is built from the Lua table, so the visible database string in the child can differ from the trusted session. Cell enforcement reads `scripting_session_export`.
+- Test 31, version 1.15.0, run `test_31_20261229_162332_620217682_952413`: 5297 pass, 0 fail, 159.214s. 5296 validations, all cached, 0 failed. 3 designs, 662 migrations.
+- Test 10, version 3.5.0, run `test_10_20261229_162612_453717398_1020069`: harness 4/4, 13.577s. Cached result 13,492/13,492 unit tests, 0 failing, 1,432 executables, 0 executed. Coverage 77.823% (63,682/81,829 lines, 466/467 files).
+- Test 74, version 1.0.2, run `test_74_20261229_162626_246599590_1023835`: 22/22, 2.168s.
+
+**Lessons learned.**
+
+- Test 10 reports a green cache without re-running binaries when every executable is already cached. That is a valid no-change baseline. A later phase that edits C has to rebuild, or the cache is not evidence for the new code.
+- The cell has to come from `scripting_session_export`. The JSON snapshot is the visible copy, and a child job can be given a different `_hydrogen.database` string in that copy.
+- `expires_unix` is `${INTEGER_BIG}` so the comparison is the same on every engine. `${TIMESTAMP_TZ}` is text on SQLite, `datetime(3)` on MySQL and MariaDB, and `timestamptz` on PostgreSQL.
+
+**Handoff.**
+
+- Phase 1 adds `blob_cell_objects`, `blob_cell_locks`, and their internal queries. Re-check the next free file and QueryRef on disk before writing. Prepare the packet. Do not apply it.
+- Table creates stay `acuranzo_1535.lua` and `acuranzo_1536.lua`. Register, get, and list stay #185–#187. Lock queries start at `acuranzo_1540.lua` and #188: ensure the row, conditional acquire-or-extend, release when `owner` matches, and read `owner` before publish.
+- The lease lasts 30 seconds. The holder extends it with the same conditional `UPDATE`. A request retries for up to 2 seconds, then returns **503** `{"error":"busy"}`.
+- Cell checks read the trusted session. Do not read a cell from Lua `params` or from the JSON snapshot. An unbound job on a cell-enabled database fails closed.
+- Leave the existing `blobs` table and QueryRefs 181–183 unchanged.
 
 ## Phase 1 — Acuranzo Cell Registry and Locks
 
@@ -338,7 +378,7 @@ How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for
 
 **Goal.** Add opt-in configuration and resolve cell paths.
 
-**Entry gate.** Phase 1 complete; `SESSION_CLAIMS_PLAN.md` Phases 3–5 complete.
+**Entry gate.** Phase 1 complete; `SESSION_CLAIMS_COMPLETE.md` Phases 3–5 complete.
 
 **Work items.**
 
@@ -486,3 +526,9 @@ Update `tests/isolation/verify-isolation.mjs`, `tests/isolation/fixture.mjs`, an
 - Add a missing-claim or invalid-claim check expecting the security error, using a controlled test token.
 - Add an upload test on synthetic content: Family B uploading the same bytes as a Family A blob creates its own copy, and deduplicates within Family B. Run this separately so it does not invalidate the cross-family 404 checks.
 - The fixture setup creates its blob when missing. Teardown removes only `<root>/9001/`, its cell registry rows, and its fixture data, and never touches `<root>/1/`.
+
+## Working Log
+
+### 2026-12-29 — Phase 0
+
+Andrew opened Blob Auth and confirmed the lease: `cell_id` `${INTEGER}`, `owner` `${VARCHAR_100}`, `expires_unix` `${INTEGER_BIG}`; 30-second lease the holder may extend; 2 seconds of retries, then 503 `{"error":"busy"}`. Disk check: next file `acuranzo_1535.lua`, next caller-facing QueryRef #185. Test 31 `test_31_20261229_162332_620217682_952413` is 5297/5297 in 159.214s. Test 10 `test_10_20261229_162612_453717398_1020069` is harness 4/4 in 13.577s, with 13,492/13,492 unit tests served from cache and 0 binaries executed. Test 74 `test_74_20261229_162626_246599590_1023835` is 22/22 in 2.168s. No source change. Phase 1 is next.

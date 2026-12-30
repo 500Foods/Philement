@@ -492,4 +492,13 @@ The 500 Courses migrations now live in [`/elements/002-helium/courses/`](/elemen
 | [1532](/elements/002-helium/acuranzo/migrations/acuranzo_1532.lua) | scripts | 1.0.0 | 2026-12-14 | 4 | ✗ | Mcp.Server reads result caps from params._hydrogen |
 | [1533](/elements/002-helium/acuranzo/migrations/acuranzo_1533.lua) | scripts | 1.0.0 | 2026-12-17 | 4 | ✗ | Orchestrator tick and prune logs move from info to debug |
 | [1534](/elements/002-helium/acuranzo/migrations/acuranzo_1534.lua) | queries | 1.0.0 | 2026-12-29 | 4 | ✗ | QueryRef #184 - Get Session Claims |
-| **459** | | | | **2745** | **459** | |
+| [1535](/elements/002-helium/acuranzo/migrations/acuranzo_1535.lua) | blob_cell_objects | 1.0.0 | 2026-12-29 | 6 | ✓ | Creates the blob_cell_objects table |
+| [1536](/elements/002-helium/acuranzo/migrations/acuranzo_1536.lua) | blob_cell_locks | 1.0.0 | 2026-12-29 | 6 | ✓ | Creates the blob_cell_locks table |
+| [1537](/elements/002-helium/acuranzo/migrations/acuranzo_1537.lua) | queries | 1.0.0 | 2026-12-29 | 4 | ✗ | QueryRef #185 - Register Cell Blob |
+| [1538](/elements/002-helium/acuranzo/migrations/acuranzo_1538.lua) | queries | 1.0.0 | 2026-12-29 | 4 | ✗ | QueryRef #186 - Get Cell Blob |
+| [1539](/elements/002-helium/acuranzo/migrations/acuranzo_1539.lua) | queries | 1.0.0 | 2026-12-29 | 4 | ✗ | QueryRef #187 - List Cell Blobs |
+| [1540](/elements/002-helium/acuranzo/migrations/acuranzo_1540.lua) | queries | 1.0.0 | 2026-12-29 | 4 | ✗ | QueryRef #188 - Ensure Cell Lock |
+| [1541](/elements/002-helium/acuranzo/migrations/acuranzo_1541.lua) | queries | 1.0.0 | 2026-12-29 | 4 | ✗ | QueryRef #189 - Acquire Cell Lock |
+| [1542](/elements/002-helium/acuranzo/migrations/acuranzo_1542.lua) | queries | 1.0.0 | 2026-12-29 | 4 | ✗ | QueryRef #190 - Release Cell Lock |
+| [1543](/elements/002-helium/acuranzo/migrations/acuranzo_1543.lua) | queries | 1.0.0 | 2026-12-29 | 4 | ✗ | QueryRef #191 - Read Cell Lock |
+| **468** | | | | **2785** | **468** | |

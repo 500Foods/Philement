@@ -19,6 +19,10 @@
 # test_sysinfo_terminal_with_valid_jwt()
 
 # CHANGELOG
+# 1.2.1 - 2026-12-29 - Login body uses a private temp file. A JWT is accepted
+#                    from .token. The old shared /tmp/test26_login_$$.json raced
+#                    when payload and filesystem ran together, and a body that
+#                    merely contained the letters "error" was treated as failure.
 # 1.2.0 - 2026-09-12 - Resolve Terminal.Protocol and WEBSOCKET_TERMINAL_KEY
 # 1.1.0 - 2026-09-12 - Added HTTP/sysinfo helpers from test_26_terminal.sh (1000-line cap)
 # 1.0.0 - 2026-09-12 - Extracted from test_26_terminal.sh: SQLite isolation, WebSocket config,
@@ -48,7 +52,7 @@ export TERMINAL_UTILS_GUARD="true"
 
 # Library metadata
 TERMINAL_UTILS_NAME="Terminal Utilities Library"
-TERMINAL_UTILS_VERSION="1.2.0"
+TERMINAL_UTILS_VERSION="1.2.1"
 
 # Ensure framework is sourced (for GREP, JQ, etc.)
 # shellcheck disable=SC1091,SC2154 # Normal framework sourcing
@@ -348,40 +352,43 @@ login_for_terminal_tests() {
     local demo_pass="${HYDROGEN_DEMO_USER_PASS:-}"
     local demo_api_key="${HYDROGEN_DEMO_API_KEY:-}"
 
+    # Each parallel config (payload and filesystem) is a background job of the
+    # same shell, so $$ is one pid. A shared response file lets one job truncate
+    # or delete the body the other job just received.
+    local login_body
+    login_body=$(mktemp "${TMPDIR:-/tmp}/test26_login.XXXXXX")
+
     local login_response=""
-    local login_http_code
+    local login_http_code="000"
+    local attempt
     for attempt in 1 2 3 4 5; do
         if [[ "${attempt}" -gt 1 ]]; then
             print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "Login retry ${attempt}/5 (server under parallel load)..."
             sleep 1
         fi
-        login_http_code=$(curl -s -o /tmp/test26_login_$$.json -w "%{http_code}" --max-time 15 \
+        login_http_code=$(curl -s -o "${login_body}" -w "%{http_code}" --max-time 15 \
             -X POST "${base_url}/api/auth/login" \
             -H "Content-Type: application/json" \
             -d "{\"login_id\":\"${demo_user}\",\"password\":\"${demo_pass}\",\"api_key\":\"${demo_api_key}\",\"tz\":\"UTC\",\"database\":\"Acuranzo\"}" \
             2>/dev/null || echo "000")
         if [[ "${login_http_code}" == "200" ]]; then
-            login_response=$(cat /tmp/test26_login_$$.json 2>/dev/null || echo "")
-            rm -f /tmp/test26_login_$$.json 2>/dev/null || true
+            login_response=$(cat "${login_body}" 2>/dev/null || echo "")
             break
         fi
-        rm -f /tmp/test26_login_$$.json 2>/dev/null || true
         print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "Login HTTP ${login_http_code} (attempt ${attempt}), retrying..."
     done
+    rm -f "${login_body}" 2>/dev/null || true
 
-    if [[ -z "${login_response}" || "${login_response}" == *"error"* ]]; then
-        print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "Failed to obtain JWT via login"
-        print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "Login response:"
-        print_output "${TEST_NUMBER}" "${TEST_COUNTER}" "${login_response}"
-        return 1
-    fi
-
-    TERMINAL_LOGIN_JWT=$(echo "${login_response}" | jq -r '.token // .access_token // .jwt // empty' 2>/dev/null || echo "")
+    # Accept the token field. Do not scan the raw body for the letters "error":
+    # a JWT often contains that sequence, and a 200 with .token is a login.
+    TERMINAL_LOGIN_JWT=$(printf '%s' "${login_response}" | jq -r '.token // empty' 2>/dev/null || echo "")
 
     if [[ -z "${TERMINAL_LOGIN_JWT}" || "${TERMINAL_LOGIN_JWT}" == "null" ]]; then
-        print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "No JWT in login response"
-        print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "Login response:"
-        print_output "${TEST_NUMBER}" "${TEST_COUNTER}" "${login_response}"
+        print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "Failed to obtain JWT via login (HTTP ${login_http_code})"
+        if [[ -n "${login_response}" ]]; then
+            print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "Login response:"
+            print_output "${TEST_NUMBER}" "${TEST_COUNTER}" "${login_response}"
+        fi
         return 1
     fi
 

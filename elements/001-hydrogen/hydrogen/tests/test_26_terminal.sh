@@ -10,6 +10,11 @@
 # analyze_terminal_test_results()
 
 # CHANGELOG
+# 2.9.2 - 2026-12-29 - A config that did not pass still printed its FAIL without
+#                    an open TEST, so the suite table stayed all-pass while the
+#                    process exited 1. Startup failures are one counted FAIL.
+#                    A credentialed login miss is a counted FAIL. Detail lines
+#                    still run when the server started.
 # 2.9.1 - 2026-09-13 - Phase 11: Fixed terminal WebSocket auth in helpers to use
 #                    RESOLVED_WS_KEY (terminal key) instead of WEBSOCKET_KEY (chat key)
 #                    so terminal WebSocket tests authenticate with the correct key.
@@ -78,7 +83,7 @@ set -euo pipefail
 TEST_NAME="Terminal"
 TEST_ABBR="TRM"
 TEST_NUMBER="26"
-TEST_VERSION="2.9.1"
+TEST_VERSION="2.9.2"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "$(dirname "${BASH_SOURCE[0]}")/lib/framework.sh"
@@ -98,6 +103,7 @@ declare -A TERMINAL_TEST_CONFIGS
 INDEX_TEST_RESULT=false
 SPECIFIC_FILE_TEST_RESULT=false
 CROSS_CONFIG_404_TEST_RESULT=false
+ANALYZE_FAIL_REASON=""
 
 # Terminal test configuration - format: "config_file:log_suffix:description:expected_content"
 TERMINAL_TEST_CONFIGS=(
@@ -440,22 +446,24 @@ analyze_terminal_test_results() {
     local expected_file="$4"
     local result_file="${LOG_PREFIX}${TIMESTAMP}_${log_suffix}.result"
 
+    ANALYZE_FAIL_REASON=""
     if [[ ! -f "${result_file}" ]]; then
-        print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "No result file found for ${test_name}"
+        ANALYZE_FAIL_REASON="No result file found for ${test_name}"
         return 1
     fi
 
-    # Check startup
+    # Check startup. The caller prints the counted FAIL. Printing here has no
+    # open TEST, so the line would be a WARN and the fail column would stay empty.
     # shellcheck disable=SC2310 # We want to continue even if the test fails
     if ! check_result_flag "${result_file}" "STARTUP_SUCCESS"; then
-        print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "Failed to start Hydrogen for ${description} test"
+        ANALYZE_FAIL_REASON="Failed to start Hydrogen for ${description} test"
         return 1
     fi
 
     # Check server readiness
     # shellcheck disable=SC2310 # We want to continue even if the test fails
     if ! check_result_flag "${result_file}" "SERVER_READY"; then
-        print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "Server not ready for ${description} test"
+        ANALYZE_FAIL_REASON="Server not ready for ${description} test"
         return 1
     fi
 
@@ -484,13 +492,10 @@ analyze_terminal_test_results() {
     SPECIFIC_FILE_TEST_RESULT=${specific_file_test_passed}
     CROSS_CONFIG_404_TEST_RESULT=${cross_config_404_test_passed}
 
-    # Return success only if critical tests passed (404 test is informational)
-    # shellcheck disable=SC2310 # Called in an if condition; failure is expected
-    if check_result_flag "${result_file}" "ALL_TERMINAL_TESTS_PASSED"; then
-        return 0
-    else
-        return 1
-    fi
+    # The server ran. Report each flag below. ALL_TERMINAL_TESTS_PASSED stays
+    # the summary count. It must not skip those lines: the skipped FAIL was
+    # printed with no open TEST and did not increment the fail column.
+    return 0
 }
 
 print_subtest "${TEST_NUMBER}" "${TEST_COUNTER}" "Locate Hydrogen Binary"
@@ -722,7 +727,8 @@ if [[ "${EXIT_CODE}" -eq 0 ]]; then
             elif check_result_flag "${result_file}" "SYSINFO_VALIDJWT_SKIPPED"; then
                 print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 0 "Terminal login skipped (no demo credentials)"
             else
-                print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 0 "Terminal login for JWT failed (informational - requires demo credentials)"
+                print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "Terminal login for JWT failed"
+                EXIT_CODE=1
             fi
 
             print_subtest "${TEST_NUMBER}" "${TEST_COUNTER}" "System-Info: Valid JWT (conditional) - ${description}"
@@ -763,9 +769,15 @@ if [[ "${EXIT_CODE}" -eq 0 ]]; then
                 EXIT_CODE=1
             fi
 
-            print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "${description}: All Terminal tests passed"
+            # shellcheck disable=SC2310 # Flag check; a miss is reported, not aborted
+            if check_result_flag "${result_file}" "ALL_TERMINAL_TESTS_PASSED"; then
+                print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "${description}: All Terminal tests passed"
+            else
+                print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "${description}: One or more Terminal checks failed"
+            fi
         else
-            print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "${description} test failed"
+            print_subtest "${TEST_NUMBER}" "${TEST_COUNTER}" "${description} result"
+            print_result "${TEST_NUMBER}" "${TEST_COUNTER}" 1 "${ANALYZE_FAIL_REASON:-${description} test failed}"
             EXIT_CODE=1
         fi
     done

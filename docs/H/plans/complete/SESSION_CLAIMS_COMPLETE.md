@@ -4,7 +4,7 @@
 
 **Date:** 2026-12-28 (PCT)
 **Author:** Amaranth (for Andrew)
-**Status:** Phase 7 complete (2026-12-29). Phase 1 remains packet handed over: `acuranzo_1534.lua`, QueryRef #184, column `session_claims`. Test databases show `APPLY = 1534`. SchemaTool was not run. A configured connection mints `session`. Authenticated queries and session-invoked scripts enforce integer claim parameters. An application ends every stored JWT for an account by running QueryRef #020 from its own SQL. There is no admin revocation endpoint. An unconfigured connection is unchanged. The validated `session` object is already on the JWT at the Blob API and in the trusted store for a script or MCP job. `BlobCell` is not parsed. Blob design superseded on 2026-12-29 by [BLOB_AUTH_PLAN.md](/docs/H/plans/BLOB_AUTH_PLAN.md).
+**Status:** Complete (2026-12-29). Phases 0–8 closed. Phase 1 remains packet handed over: `acuranzo_1534.lua`, QueryRef #184, column `session_claims`. Test databases show `APPLY = 1534`. SchemaTool was not run. Full suite `20261229_153428_299361427_399295` is 8,530 pass, 0 fail, and the process exited 0. The amanapada appendix was not implemented. Blob design superseded on 2026-12-29 by [BLOB_AUTH_PLAN.md](/docs/H/plans/BLOB_AUTH_PLAN.md).
 **Target:** Hydrogen auth (JWT minting and validation), Conduit authenticated query endpoints, Lua scripting, MCP dispatch, and the Blob API. Adoption by amanapada is an appendix.
 **Related:** [`BLOB_AUTH_PLAN.md`](/docs/H/plans/BLOB_AUTH_PLAN.md), [`OAUTH_21_PLAN.md`](/docs/H/plans/OAUTH_21_PLAN.md), [`LUA_SUPPORT_COMPLETE.md`](/docs/H/plans/complete/LUA_SUPPORT_COMPLETE.md), [`PARAMETER_TYPES.md`](/docs/H/database/PARAMETER_TYPES.md)
 
@@ -186,11 +186,11 @@ An administrator requests a masquerade token. Hydrogen mints it with the **targe
 | 1 | Acuranzo system query Get Session Claims | Easy | Packet handed over 2026-12-29 |
 | 2 | Config: `ClaimParams`, `RequiredAuthParams`, `SessionClaimsQueryRef` | Easy | Complete 2026-12-29 |
 | 3 | Mint and parse `session` claims | Medium | Complete 2026-12-29 |
-| 4 | Shared enforcement helper and Conduit endpoints | Medium | |
-| 5 | Lua, script endpoint, and MCP `_hydrogen` exposure and enforcement | Medium | |
-| 6 | Revocation documentation | Easy | |
-| 7 | Handoff to blob cell plan | Easy | |
-| 8 | Docs, full regression, and amanapada adoption handoff | Easy | |
+| 4 | Shared enforcement helper and Conduit endpoints | Medium | Complete 2026-12-29 |
+| 5 | Lua, script endpoint, and MCP `_hydrogen` exposure and enforcement | Medium | Complete 2026-12-29 |
+| 6 | Revocation documentation | Easy | Complete 2026-12-29 |
+| 7 | Handoff to blob cell plan | Easy | Complete 2026-12-29 |
+| 8 | Docs, full regression, and amanapada adoption handoff | Easy | Complete 2026-12-29 |
 
 How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for approval before source edits.
 
@@ -579,12 +579,33 @@ How a phase runs: [`/docs/PLANNING.md`](/docs/PLANNING.md). Each phase waits for
 
 **Work items.**
 
-- [ ] `docs/H/core/configuration.md`, Conduit API docs, Lua docs, Blob docs.
-- [ ] Full suite.
+- [x] `docs/H/core/configuration.md`, Conduit API docs, Lua docs, Blob docs.
+- [x] Full suite.
 
 **Done means.** The full test suite passes and docs describe the feature.
 
 **Exit gate.** `tests/test_00_all.sh`.
+
+**Status.** Complete (2026-12-29). Suite `20261229_153428_299361427_399295` is 72 tests, 8,530 pass, 0 fail, elapsed 00:22:41.755. Andrew reported process exit 0. All 58 parallel job files end in 0. Test 26 is 40/40 on version 2.9.2. Test 30 is 39/39, and all nine engines recorded `DQM_INITIALIZATION_COMPLETED`.
+
+**Accomplished.**
+
+- Operator pages describe the integer rules, the cross-database check, the public endpoints that stay unchecked, QueryRef #184, and the fact that the Blob API does not read `session`. The pages are [configuration.md](/docs/H/core/configuration.md), [API_OVERVIEW.md](/docs/H/core/API_OVERVIEW.md), [LUA_GUIDE.md](/docs/H/LUA_GUIDE.md), [lua_api.md](/docs/H/core/subsystems/scripting/lua_api.md), [mcp.md](/docs/H/core/subsystems/mcp/mcp.md), [PARAMETER_TYPES.md](/docs/H/database/PARAMETER_TYPES.md), [blob_endpoints.md](/docs/H/api/blob/blob_endpoints.md), and [blob_operator.md](/docs/H/api/blob/blob_operator.md). [Ending sessions](/docs/H/core/configuration.md#ending-sessions) was already written in Phase 6.
+- The suite that exited 1 at 13:49 failed in Test 26, not in session claims. Payload and filesystem login shared `/tmp/test26_login_$$.json`, and a body containing the letters `error` was treated as a failed login. Both servers had returned HTTP 200. The failure was a warning with no open TEST, so the results table stayed all passes. `terminal_utils.sh` 1.2.1 and `test_26_terminal.sh` 2.9.2 give each job its own file, accept `.token`, and count a real miss. The 15:34 suite includes that fix.
+- No migration was added in Phases 5–8. SchemaTool was not run. `BlobCell` is not parsed.
+
+**Lessons learned.**
+
+- The results table counts closed TEST/PASS pairs. `print_result` with no open TEST is a warning and does not increment the fail column. The orchestrator still exits 1 when the script returns 1. The 13:12 suite did this from Test 30's MariaDB lead-queue timeout. The 13:49 suite did it from Test 26. A green table is not the gate.
+- `$$` inside a background job is the parent shell. Two parallel logins need two response files.
+- The amanapada appendix is the adoption handoff. This phase did not change amanapada.
+
+**Handoff.**
+
+- This plan is finished. The archive is [SESSION_CLAIMS_COMPLETE.md](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md).
+- [BLOB_AUTH_PLAN.md](/docs/H/plans/BLOB_AUTH_PLAN.md) is a separate plan and was not started. It still begins at `acuranzo_1535.lua` and QueryRef #185. Re-check both on disk before numbering. Copy `session` with `json_deep_copy` before `free_jwt_claims`.
+- Phase 1 stays packet handed over. SchemaTool was not run.
+- The appendix is outside Hydrogen. Do not implement it from this plan.
 
 ## Backward Compatibility
 
@@ -678,3 +699,7 @@ Andrew continued into Phase 6. No source change. Ending sessions is documented i
 ### 2026-12-29 — Phase 7
 
 Andrew continued into Phase 7. No source change. The Blob Auth plan records that the validated `session` object is already on the JWT and in the trusted Lua store. Test 74 `test_74_20261229_124550_097918173_3157477` is 22/22 in 3.369s. Test 10 `test_10_20261229_124607_762603962_3159961` is 1435/1435 in 85.632s, Unity 13,492 / 13,492. The link check resolved 3,280 of 3,280 links. Phase 8 is next.
+
+### 2026-12-29 — Phase 8
+
+Andrew reported the full suite exited 0. Suite `20261229_153428_299361427_399295` is 8,530/8,530 in 00:22:41.755. Test 26 is 40/40 on version 2.9.2. Test 30 is 39/39 with every engine's lead queue complete. Operator docs were already written. The plan is archived. Blob Auth was not started.

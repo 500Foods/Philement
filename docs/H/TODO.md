@@ -249,6 +249,8 @@ not open work unless listed below.
 
 ## Recently completed (do not re-open)
 
+**2026-12-29 Session claims:** Phases 0–8 are complete. The record is [`SESSION_CLAIMS_COMPLETE.md`](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md). Suite `20261229_153428` is 8,530/8,530 and the process exited 0. Phase 1 stays packet handed over (`acuranzo_1534.lua`, QueryRef #184). SchemaTool was not run. Blob cells stay in [`BLOB_AUTH_PLAN.md`](/docs/H/plans/BLOB_AUTH_PLAN.md). Blob Auth Phase 0 is complete there. Phase 1 is next. Do not re-open the session-claims plan.
+
 **2026-10-14 QueryRef transactions (item 16):** Phases 0–6 are complete. The record is [`TRANSACTION_PLAN_COMPLETE.md`](/docs/H/plans/complete/TRANSACTION_PLAN_COMPLETE.md). Test 64 run `20261014_112748` is 60/60. The owner reported the full suite passed. Phase 7 was not done; it is speculative item 32. Do not re-open the plan.
 
 **2026-10-06 NATS (item 29):** Phases 0–12 are complete. The record is [`NATS_PLAN_COMPLETE.md`](/docs/H/plans/complete/NATS_PLAN_COMPLETE.md). The operator guide is [`nats.md`](/docs/H/core/subsystems/nats/nats.md). Test 62 is 13 pass, 12.411s. Do not re-open the plan.
