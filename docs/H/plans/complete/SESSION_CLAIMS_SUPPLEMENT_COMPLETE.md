@@ -6,7 +6,7 @@
 **Author:** Amaranth (for Andrew)
 **Status:** Complete 2026-12-30 for the Hydrogen changes. Suite `20261230_001321_346757160_3876132` is 8,637 pass and 1 fail. The fail was Test 90 in `OAUTH_21_PLAN.md`. Andrew fixed that file. Test 90 at 2026-12-30 00:48:35 is 2/2, no issues in 398 files. The orchestrator was not re-run. Live checks 17–22 and section 8 were not run.
 **Target:** Hydrogen MCP PAT authentication (`src/mcp/`), Conduit batch authenticated queries (`src/api/conduit/auth_queries/`), and a code check of the Blob cell and quota paths before Blob Auth Phase 5.
-**Related:** [SESSION_CLAIMS_COMPLETE.md](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md), [BLOB_AUTH_PLAN_COMPLETE.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md), [OAUTH_21_PLAN.md](/docs/H/plans/OAUTH_21_PLAN.md)
+**Related:** [SESSION_CLAIMS_COMPLETE.md](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md), [BLOB_AUTH_PLAN_COMPLETE.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md), [OAUTH_21_PLAN.md](/docs/H/plans/complete/OAUTH_21_PLAN_COMPLETE.md)
 
 Line numbers below were read from the Hydrogen source on angrin at 2026-12-29 22:10 PCT. Re-check each line before editing, because other work may have moved it.
 
@@ -19,7 +19,7 @@ The amanapada session-claims rollout (migration 018, QueryRef #184, `ClaimParams
 | G1 | An MCP `pat_` token is bound to the Lua job with `user_id = 0` and no `session`. | `Amanapada.search_people` with the researcher PAT returns a tool error `auth lookup failed: Missing required authenticated parameter: ACCOUNT_ID`. Every PAT `tools/call` fails. `initialize` still returns HTTP 200. | None possible in Lua. Gate cannot supply a claim that Hydrogen does not bind. |
 | G2 | `POST conduit/auth_queries` treats an unused supplied parameter as a failure. Single `POST conduit/auth_query` only logs it as a warning. | A batch of 4601 + 4602 from a tree-1 account returned HTTP 400, and each item said `"error": "Parameter processing failed"`, `"message": "Unused Parameters: ACCOUNT_ID, then Unused parameters: ACCOUNT_I"`. The same calls sent singly returned HTTP 200. The person photo drawer was empty for every person. | amanapada v0.21.59 routes authenticated reads through single `auth_query` (`src/api.js` `runAuthQuery`). |
 
-The OAuth plan already names G1: [OAUTH_21_PLAN.md](/docs/H/plans/OAUTH_21_PLAN.md) section A4 says of MCP with a `pat_` token: "`user_id = 0`, `session` NULL, but bound as a Hydrogen JWT". This supplement specifies that fix on its own, so it can ship before the rest of the OAuth work.
+The OAuth plan already names G1: [OAUTH_21_PLAN.md](/docs/H/plans/complete/OAUTH_21_PLAN_COMPLETE.md) section A4 says of MCP with a `pat_` token: "`user_id = 0`, `session` NULL, but bound as a Hydrogen JWT". This supplement specifies that fix on its own, so it can ship before the rest of the OAuth work.
 
 ## 2. Rules for This Work
 

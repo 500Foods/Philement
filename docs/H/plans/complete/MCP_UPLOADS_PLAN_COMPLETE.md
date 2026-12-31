@@ -1,6 +1,8 @@
 # Hydrogen MCP Out-of-Band Uploads & SSRF-Safe Media Import Plan
 
-- **Status:** Proposed (implementation-complete handoff for Hydrogen dev)
+**Complete (Hydrogen) — 2026 Dec 30 PCT. Remaining consumer and operator items moved to amanapada/docs/FOLLOWUPS-HYDROGEN-PLANS.md in 500Foods/Andrew-Ancestry.**
+
+- **Status:** Complete
 - **Date:** 2026-12-30
 - **Author:** Amaranth (for Andrew Simard)
 - **Target baseline:** Hydrogen 1.0.0.2815+

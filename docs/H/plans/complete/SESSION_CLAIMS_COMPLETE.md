@@ -6,7 +6,7 @@
 **Author:** Amaranth (for Andrew)
 **Status:** Complete (2026-12-29). Phases 0–8 closed. Phase 1 remains packet handed over: `acuranzo_1534.lua`, QueryRef #184, column `session_claims`. Test databases show `APPLY = 1534`. SchemaTool was not run. Full suite `20261229_153428_299361427_399295` is 8,530 pass, 0 fail, and the process exited 0. The amanapada appendix was not implemented. Blob design superseded on 2026-12-29 by [BLOB_AUTH_PLAN.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md).
 **Target:** Hydrogen auth (JWT minting and validation), Conduit authenticated query endpoints, Lua scripting, MCP dispatch, and the Blob API. Adoption by amanapada is an appendix.
-**Related:** [`BLOB_AUTH_PLAN.md`](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md), [`OAUTH_21_PLAN.md`](/docs/H/plans/OAUTH_21_PLAN.md), [`LUA_SUPPORT_COMPLETE.md`](/docs/H/plans/complete/LUA_SUPPORT_COMPLETE.md), [`PARAMETER_TYPES.md`](/docs/H/database/PARAMETER_TYPES.md)
+**Related:** [`BLOB_AUTH_PLAN.md`](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md), [`OAUTH_21_PLAN.md`](/docs/H/plans/complete/OAUTH_21_PLAN_COMPLETE.md), [`LUA_SUPPORT_COMPLETE.md`](/docs/H/plans/complete/LUA_SUPPORT_COMPLETE.md), [`PARAMETER_TYPES.md`](/docs/H/database/PARAMETER_TYPES.md)
 
 ## Problem
 

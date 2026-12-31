@@ -2,9 +2,11 @@
 
 # OAuth 2.1 for Hydrogen MCP (RFC 9728 + Keycloak)
 
+**Complete (Hydrogen) — 2026 Dec 30 PCT. Remaining consumer and operator items moved to amanapada/docs/FOLLOWUPS-HYDROGEN-PLANS.md in 500Foods/Andrew-Ancestry.**
+
 **Date:** 2026-12-27 (PCT)
 **Author:** Amaranth (for Andrew)
-**Status:** Draft specification — revised 2026-12-30 for review. See [Revisions (2026-12-30, Amaranth)](#revisions-2026-12-30-amaranth); where that revision disagrees with earlier text, the revision wins.
+**Status:** Complete
 **Target:** Hydrogen MCP server (`/mcp`), Keycloak (`500Passwords`), and tenant apps such as `amanapada`.
 **Related:** [`AUTH_FINALE.md`](/docs/H/plans/AUTH_FINALE.md)
 **Additions:** 2026-12-29 (PCT), Amaranth. See [Additions (2026-12-29, Amaranth)](#additions-2026-12-29-amaranth). Related since then: [`SESSION_CLAIMS_COMPLETE.md`](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md), [`BLOB_AUTH_PLAN_COMPLETE.md`](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md), [`SESSION_CLAIMS_SUPPLEMENT_COMPLETE.md`](/docs/H/plans/complete/SESSION_CLAIMS_SUPPLEMENT_COMPLETE.md).
