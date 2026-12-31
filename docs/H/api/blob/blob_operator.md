@@ -135,3 +135,22 @@ is not served. The HTTP shapes are in
 
 Open runs after the launch plan is approved. A ready store logs
 `Blobs store "mail" is open`.
+
+## Signed uploads
+
+`SignedUploads` is optional. Omitted, the store keeps the defaults below and `PUT /api/blob/upload/{token}` stays **404**.
+
+| Field | Default | Limit |
+| --- | --- | --- |
+| `Enabled` | false | Off leaves mint and the PUT route closed |
+| `SigningKey` | unset | Standard base64 of 32 bytes, same parser as `Key`. Unset derives `HMAC-SHA256(Key, "hydrogen-signed-upload-v1")` |
+| `DefaultTTLSeconds` | 300 | 30 through `MaxTTLSeconds` |
+| `MaxTTLSeconds` | 900 | 30 through 3600 |
+| `MaxBytes` | 0 | 0 inherits `MaxBytes`. A positive value cannot exceed the store or 100 MiB |
+| `SingleUse` | true | One successful claim per `jti` |
+| `AllowedContentTypes` | empty | Empty allows any type. Otherwise exact lowercase types, at most 16 |
+| `ReplayStore` | `memory` | `memory` or `database` |
+| `ReplayQueryRefClaim` | 0 | Required and positive when `ReplayStore` is `database` |
+| `RateLimitPerMinute` | 60 | 0 skips the check |
+
+The database replay row is not a Hydrogen name. Acuranzo stores it in `blob_upload_claims` (`acuranzo_1565.lua`) and claims it with QueryRef #209 (`acuranzo_1566.lua`). Those files are written and not applied. The claim binds `JTI`, `STORE`, and `EXPIRES_UNIX`. `EXPIRES_UNIX` is the token's absolute expiry. A positive affected count is a new claim. Zero, or a unique violation, is already claimed. A duplicate does not move `expires_unix`. The HTTP shapes are in [blob_endpoints.md](/docs/H/api/blob/blob_endpoints.md).

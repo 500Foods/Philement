@@ -15,6 +15,7 @@
 
 #include <src/api/api_utils.h>
 #include <src/api/blob/blob_api.h>
+#include <src/api/blob/blob_signed.h>
 #include <src/api/conduit/helpers/auth_jwt_helper.h>
 #include <src/api/conduit/helpers/claim_params.h>
 
@@ -874,6 +875,10 @@ enum MHD_Result handle_blob_request(struct MHD_Connection *connection,
     if (!connection || !method || !path || !con_cls || !upload_data_size || !app_config) {
         blob_api_fail(&response, MHD_HTTP_SERVICE_UNAVAILABLE, "unavailable");
         return blob_api_finish(connection, &response);
+    }
+    if (blob_signed_is_upload_path(path)) {
+        return blob_signed_handle(connection, method, upload_data, upload_data_size,
+                                  con_cls, path);
     }
     if (!blob_api_parse(path, &route)) {
         blob_api_fail(&response, MHD_HTTP_NOT_FOUND, "not found");

@@ -169,6 +169,30 @@ Any JWT. **200** is one object for the caller's cell. `cell` is 0 when
 The quota query is the application's SQL. Hydrogen binds `INTEGER.CELL_ID`
 and reads one integer column `quota_bytes`.
 
+## `PUT /api/blob/upload/{token}`
+
+This route does not use a session JWT. The token in the path is the credential. `Authorization` is ignored. The route is absent unless that store's `SignedUploads.Enabled` is true: a token that names a missing or disabled store is **404** `{"error":"not_found"}`. A store named `upload` is still a normal JWT route. Only a remainder that begins with `v1.` takes this path.
+
+`OPTIONS` is **204** with the configured CORS headers. Any other method is **405** `{"error":"method_not_allowed"}`.
+
+| Result | Body |
+| --- | --- |
+| **201** | New object. `ok`, `store`, `id`, `byte_len`, `content_type`, `sniffed_mime`, `created` true |
+| **200** | Same bytes already stored. `created` false. `id` matches the new object |
+| **401** | `invalid_token` or `token_expired` |
+| **409** | `token_already_used` |
+| **413** | `too_large` and `max_bytes` |
+| **400** | `empty_body` |
+| **422** | `sha256_mismatch`, `expected`, and `actual` |
+| **415** | `unsupported_media_type` and `sniffed` |
+| **429** | `rate_limited` |
+| **507** | `quota_exceeded`, or `insufficient_storage` when free space is below `MinFreeBytes` |
+| **503** | `unavailable` |
+
+`id` is `sha256:` plus 64 lowercase hex digits. Every response, including **204**, sends `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. The token is not written to the log. A failed body check does not consume a single-use token. A **507** quota rejection does not either.
+
+`H.blob.mint_upload_token` returns `token`, `jti`, `path`, `method`, `expires_at`, `max_bytes`, and `single_use`. `path` includes the API prefix. The signature and the error strings are in [lua_api.md](/docs/H/core/subsystems/scripting/lua_api.md). Store keys are in [blob_operator.md](/docs/H/api/blob/blob_operator.md).
+
 ## `H.blob`
 
 `H.blob` is installed only when the script options list at least one store:

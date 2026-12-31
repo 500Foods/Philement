@@ -32,6 +32,34 @@
 #define BLOBS_DEFAULT_DIR_MODE 02775
 #define BLOBS_DEFAULT_FILE_MODE 0440
 
+#define BLOBS_SIGNED_DOMAIN "hydrogen-signed-upload-v1"
+#define BLOBS_SIGNED_TTL_MIN 30
+#define BLOBS_SIGNED_TTL_MAX 3600
+#define BLOBS_SIGNED_TTL_DEFAULT 300
+#define BLOBS_SIGNED_MAX_TTL_DEFAULT 900
+#define BLOBS_SIGNED_REPLAY_CAP 16384
+#define BLOBS_SIGNED_TOKEN_MAX 512
+#define BLOBS_SIGNED_MIME_MAX 16
+#define BLOBS_SIGNED_MIME_LEN 128
+#define BLOBS_SIGNED_RATE_DEFAULT 60
+#define BLOBS_SIGNED_CELL_MAX 2000000000
+#define BLOBS_SIGNED_DATABASE_MAX 256
+
+typedef struct BlobSignedUploadsConfig {
+    bool Enabled;
+    unsigned char SigningKey[BLOBS_KEY_LEN];
+    bool SigningKeySet;
+    int DefaultTTLSeconds;
+    int MaxTTLSeconds;
+    int MaxBytes;
+    bool SingleUse;
+    char *AllowedContentTypes[BLOBS_SIGNED_MIME_MAX];
+    size_t AllowedContentTypeCount;
+    char *ReplayStore;
+    int ReplayQueryRefClaim;
+    int RateLimitPerMinute;
+} BlobSignedUploadsConfig;
+
 typedef struct BlobStoreConfig {
     char *Name;
     char *Root;
@@ -46,6 +74,7 @@ typedef struct BlobStoreConfig {
     mode_t FileMode;
     char *WriteRoles;
     char *AdminRoles;
+    BlobSignedUploadsConfig SignedUploads;
 } BlobStoreConfig;
 
 typedef struct BlobsConfig {
@@ -71,5 +100,14 @@ void blobs_blank_role(char **role);
 bool blobs_load_one(json_t *element, BlobsConfig *blobs, size_t index);
 bool blobs_release_scratch(char **key_text, char **dir_mode_text,
                            char **file_mode_text, bool ok);
+void blobs_signed_apply_defaults(BlobStoreConfig *store);
+void blobs_signed_cleanup(BlobStoreConfig *store);
+bool blobs_signed_mime_ok(const char *text);
+bool blobs_signed_type_allowed(const BlobSignedUploadsConfig *cfg, const char *mime);
+bool blobs_signed_take_types(json_t *section, BlobStoreConfig *store);
+bool blobs_signed_limits_ok(const BlobStoreConfig *store);
+bool blobs_signed_take_key(const char *text, BlobStoreConfig *store);
+bool blobs_load_signed(json_t *element, BlobStoreConfig *store);
+void blobs_dump_signed(const BlobStoreConfig *store);
 
 #endif /* HYDROGEN_CONFIG_BLOBS_H */

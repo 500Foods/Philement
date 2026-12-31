@@ -62,21 +62,12 @@ const char *blob_sniff_content_type(const unsigned char *plain, size_t plain_len
     if (!plain || plain_len == 0) {
         return "application/octet-stream";
     }
-    if (plain_len >= 5 && memcmp(plain, "%PDF-", 5) == 0) {
-        return "application/pdf";
-    }
-    if (plain_len >= 8 && memcmp(plain, "\x89PNG\r\n\x1a\n", 8) == 0) {
-        return "image/png";
-    }
-    if (plain_len >= 3 && plain[0] == 0xFF && plain[1] == 0xD8 && plain[2] == 0xFF) {
-        return "image/jpeg";
-    }
-    if (plain_len >= 6 &&
-        (memcmp(plain, "GIF87a", 6) == 0 || memcmp(plain, "GIF89a", 6) == 0)) {
-        return "image/gif";
-    }
-    if (plain_len >= 4 && memcmp(plain, "PK\x03\x04", 4) == 0) {
-        return "application/zip";
+    {
+        const char *magic = blob_magic_mime(plain, plain_len);
+
+        if (magic) {
+            return magic;
+        }
     }
     limit = plain_len < 512 ? plain_len : 512;
     for (size_t i = 0; i < limit; i++) {
@@ -796,7 +787,7 @@ void blob_reconcile_free(BlobReconcileReport *report) {
     report->count = 0;
 }
 
-void blob_reconcile_take_list(BlobRepoResult *result, void *user_data) {
+void blob_reconcile_take_list(const BlobRepoResult *result, void *user_data) {
     BlobReconcileAccum *acc = user_data;
     size_t n;
     size_t i;

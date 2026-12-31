@@ -522,4 +522,6 @@ The 500 Courses migrations now live in [`/elements/002-helium/courses/`](/elemen
 | [1562](/elements/002-helium/acuranzo/migrations/acuranzo_1562.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #206 - Sweep IdP Tokens |
 | [1563](/elements/002-helium/acuranzo/migrations/acuranzo_1563.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #207 - Record Logout JTI |
 | [1564](/elements/002-helium/acuranzo/migrations/acuranzo_1564.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #208 - Sweep Logout JTIs |
-| **489** | | | | **2887** | **489** | |
+| [1565](/elements/002-helium/acuranzo/migrations/acuranzo_1565.lua) | blob_upload_claims | 1.0.0 | 2026-12-30 | 7 | ✓ | Creates the blob_upload_claims table |
+| [1566](/elements/002-helium/acuranzo/migrations/acuranzo_1566.lua) | queries | 1.0.0 | 2026-12-30 | 4 | ✗ | QueryRef #209 - Claim Blob Upload |
+| **491** | | | | **2898** | **491** | |

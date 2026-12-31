@@ -216,6 +216,10 @@ typedef enum BlobRowKind {
     BLOB_ROW_BAD
 } BlobRowKind;
 
+bool blob_magic_is(const unsigned char *plain, size_t plain_len,
+                   const void *sig, size_t sig_len);
+const char *blob_magic_brand(const unsigned char *plain, size_t plain_len);
+const char *blob_magic_mime(const unsigned char *plain, size_t plain_len);
 const char *blob_sniff_content_type(const unsigned char *plain, size_t plain_len);
 bool blob_copy_text(char *dst, size_t dst_len, const char *src);
 bool blob_inflight_acquire(size_t index, int max_concurrent);
@@ -283,7 +287,7 @@ typedef struct BlobReconcileReport {
 } BlobReconcileReport;
 
 void blob_reconcile_free(BlobReconcileReport *report);
-void blob_reconcile_take_list(BlobRepoResult *result, void *user_data);
+void blob_reconcile_take_list(const BlobRepoResult *result, void *user_data);
 BlobStatus blob_reconcile_in(size_t store_index, const BlobStoreConfig *store,
                              const char *database, BlobReconcileReport *out,
                              int32_t cell);

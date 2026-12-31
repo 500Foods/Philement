@@ -48,6 +48,7 @@ void blobs_config_apply_defaults(BlobsConfig *config) {
         store->FileMode = BLOBS_DEFAULT_FILE_MODE;
         store->WriteRoles = NULL;
         store->AdminRoles = NULL;
+        blobs_signed_apply_defaults(store);
     }
 }
 
@@ -281,6 +282,9 @@ bool blobs_load_one(json_t *element, BlobsConfig *blobs, size_t index) {
         blobs_blank_role(&store->AdminRoles);
         ok = blobs_take_key(element, scratch.KeyText, store);
     }
+    if (ok) {
+        ok = blobs_load_signed(element, store);
+    }
     return blobs_release_scratch(&scratch.KeyText, &scratch.DirModeText,
                                  &scratch.FileModeText, ok);
 }
@@ -382,6 +386,7 @@ void dump_blobs_config(const BlobsConfig *config) {
                  store->WriteRoles ? store->WriteRoles : "(not set)");
         log_this(SR_CONFIG_CURRENT, "  AdminRoles: %s", LOG_LEVEL_DEBUG, 1,
                  store->AdminRoles ? store->AdminRoles : "(not set)");
+        blobs_dump_signed(store);
     }
 }
 
@@ -403,6 +408,7 @@ void cleanup_blobs_config(BlobsConfig *config) {
         store->Root = NULL;
         store->WriteRoles = NULL;
         store->AdminRoles = NULL;
+        blobs_signed_cleanup(store);
         explicit_bzero(store->Key, sizeof(store->Key));
         store->KeySet = false;
     }

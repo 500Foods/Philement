@@ -481,8 +481,8 @@ bool is_api_request(const char *url) {
         return true;
     }
 
-    /* /api/blob/{store}/... — presence only. The handler checks the JWT. */
-    if (strncmp(path, "blob/", 5) == 0) {
+    /* blob/ requires a JWT. blob/upload/v1. is the capability URL. */
+    if (api_service_blob_requires_jwt(path)) {
         return true;
     }
 
@@ -640,7 +640,7 @@ enum MHD_Result handle_api_request_dispatch(struct MHD_Connection *connection,
     (void)upload_data_size;  // Unused - handled by individual endpoints
     (void)con_cls;  // Unused - handled by individual endpoints
     
-    log_this(SR_API, "handle_api_request: url=%s, method=%s", LOG_LEVEL_DEBUG, 2, url, method);
+    api_service_log_request(url, method);
 
     if (!app_config || !app_config->api.prefix || !app_config->api.prefix[0]) {
         log_this(SR_API, "API prefix not configured", LOG_LEVEL_ERROR, 0);
@@ -657,7 +657,7 @@ enum MHD_Result handle_api_request_dispatch(struct MHD_Connection *connection,
 
     // Validate URL starts with the configured (or default) prefix
     if (strncmp(url, prefix, prefix_len) != 0) {
-        log_this(SR_API, "Invalid API prefix in request: %s", LOG_LEVEL_ERROR, 1, url);
+        log_this(SR_API, "Invalid API prefix in request: %s", LOG_LEVEL_ERROR, 1, api_service_public_text(url));
         return MHD_NO;
     }
 
@@ -670,7 +670,7 @@ enum MHD_Result handle_api_request_dispatch(struct MHD_Connection *connection,
 
     // Ensure we have a path to route
     if (!*path) {
-        log_this(SR_API, "Empty path after prefix: %s", LOG_LEVEL_ERROR, 1, url);
+        log_this(SR_API, "Empty path after prefix: %s", LOG_LEVEL_ERROR, 1, api_service_public_text(url));
         return MHD_NO;
     }
 
@@ -705,8 +705,7 @@ enum MHD_Result handle_api_request_dispatch(struct MHD_Connection *connection,
 
         if (auth_result == MHD_NO) {
             // Authentication failed - send 401 response immediately
-            log_this(SR_AUTH, "Early JWT authentication failed for %s - returning 401",
-                     LOG_LEVEL_ALERT, 1, path);
+            api_service_log_auth_failure(path);
             return api_send_json_response(connection, auth_error_response, MHD_HTTP_UNAUTHORIZED);
         }
         // Note: check_jwt_auth returns MHD_YES if auth passes OR if endpoint doesn't require auth
@@ -975,7 +974,7 @@ enum MHD_Result handle_api_request_dispatch(struct MHD_Connection *connection,
         return oidc_rp_ingress_handle(connection, url, method, version, upload_data, upload_data_size, con_cls);
 
     // Endpoint not found
-    log_this(SR_API, "Endpoint not found: %s", LOG_LEVEL_DEBUG, 1, path);
+    log_this(SR_API, "Endpoint not found: %s", LOG_LEVEL_DEBUG, 1, api_service_public_text(path));
     const char *error_json = "{\"error\": \"Endpoint not found\"}";
     struct MHD_Response *response = MHD_create_response_from_buffer(strlen(error_json), (void*)error_json, MHD_RESPMEM_PERSISTENT);
     MHD_add_response_header(response, "Content-Type", "application/json");

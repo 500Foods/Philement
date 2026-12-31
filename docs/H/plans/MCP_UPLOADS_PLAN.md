@@ -9,7 +9,9 @@
   - Existing Hydrogen deployments and existing `/api/blob/{store}/{id}` JWT-authenticated routes must behave identically when these features are off.
   - Never deploy to `t-500nodes`.
 
-**Progress (2026-12-30):** Part 3.5 is in the tree. `H.http` keeps the response length and pushes it with `lua_pushlstring`, so an embedded NUL survives. Signed uploads, URL import, and the MCP flags are not started. The replay claim, when it is written, is Acuranzo file 1565 and QueryRef #209. Not applied.
+**Progress (2026-12-30):** Part 3.5 is in the tree. `H.http` keeps the response length and pushes it with `lua_pushlstring`, so an embedded NUL survives. Part 2 (signed uploads) is in the tree. URL import and the MCP flags are not started.
+
+**Status at 2026 Dec 30 (Hydrogen build 2822):** Part 2 is in the tree and stays off unless `Blobs.Stores[].SignedUploads.Enabled` is set. Defaults: Enabled false, SigningKey unset, DefaultTTLSeconds 300, MaxTTLSeconds 900, MaxBytes 0 (inherits the store), SingleUse true, AllowedContentTypes empty, ReplayStore `memory`, ReplayQueryRefClaim 0, RateLimitPerMinute 60. A TTL outside 30..MaxTTLSeconds is `invalid ttl`. SigningKey is standard base64 of 32 bytes, the same parser as `Store.Key`. An empty key derives `HMAC-SHA256(Store.Key, "hydrogen-signed-upload-v1")`. `PUT /api/blob/upload/{token}` does not require a session JWT. Success `id` is `sha256:` plus 64 lowercase hex. Acuranzo `acuranzo_1565.lua` creates `blob_upload_claims`. `acuranzo_1566.lua` is QueryRef #209, Claim Blob Upload. Both are written and not applied. The claim binds `JTI`, `STORE`, and `EXPIRES_UNIX` (the token's absolute expiry). A positive affected count is a new claim. Zero, or a unique violation, is already claimed. Next free Acuranzo file is 1567. Next free caller-facing QueryRef is #210. Part 6 and section 7.2 stay with Amaranth. Parts 3, 4, and 5 are open.
 
 ---
 
@@ -93,9 +95,9 @@ Extend `BlobStoreConfig` in `src/config/config_blobs.h` and `src/config/config_b
 | Key | Type | Default | Constraints |
 |---|---|---|---|
 | `Enabled` | bool | `false` | When `false`, `PUT /api/blob/upload/{token}` returns `404` and `H.blob.mint_upload_token` returns `(nil, "signed uploads disabled")`. |
-| `SigningKey` | string | `""` | Optional 32-byte key (hex or base64, same parser as `Store.Key`). If empty, derives a domain-separated subkey `HMAC-SHA256(Store.Key, "hydrogen-signed-upload-v1")` so the raw store encryption key is never reused directly. Never printed in config dump. |
+| `SigningKey` | string | `""` | Optional 32-byte key, standard base64, the same parser as `Store.Key`. If empty, derives a domain-separated subkey `HMAC-SHA256(Store.Key, "hydrogen-signed-upload-v1")` so the raw store encryption key is never reused directly. Never printed in config dump. |
 | `DefaultTTLSeconds` | int | `300` | `30 .. MaxTTLSeconds`. |
-| `MaxTTLSeconds` | int | `900` | `30 .. 3600`. Requests above `MaxTTLSeconds` are clamped or rejected with `invalid ttl`. |
+| `MaxTTLSeconds` | int | `900` | `30 .. 3600`. A requested TTL outside `30 .. MaxTTLSeconds` is rejected with `invalid ttl`. |
 | `MaxBytes` | int | `0` | `0` inherits `Store.MaxBytes` (default 25 MiB). Cannot exceed `Store.MaxBytes`. |
 | `SingleUse` | bool | `true` | Default replay-protection mode when the Lua caller does not override. |
 | `AllowedContentTypes` | string[] | `[]` (empty = allow any) | Exact lowercase MIME types (no parameters). When non-empty, both the `Content-Type` header and magic-byte sniffed MIME must match. |
@@ -159,7 +161,7 @@ Payload JSON fields:
 {
   "ok": true,
   "store": "media",
-  "id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "id": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "byte_len": 1624810,
   "content_type": "image/jpeg",
   "sniffed_mime": "image/jpeg",

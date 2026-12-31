@@ -58,7 +58,7 @@ typedef struct BlobRepoCapture {
     json_t *data;
 } BlobRepoCapture;
 
-typedef void (*blob_repo_callback_fn)(BlobRepoResult *result, void *user_data);
+typedef void (*blob_repo_callback_fn)(const BlobRepoResult *result, void *user_data);
 
 /*
  * database is the caller's database name. params_json is the typed
@@ -92,7 +92,7 @@ void blob_repo_set_hooks(const BlobRepoHooks *hooks);
 void blob_repo_invoke(blob_repo_callback_fn callback, void *user_data,
                       BlobRepoStatus status, const char *error_message,
                       json_t *data, int affected_rows);
-void blob_repo_capture(BlobRepoResult *result, void *user_data);
+void blob_repo_capture(const BlobRepoResult *result, void *user_data);
 
 bool blob_repo_has_text(const char *haystack, const char *needle);
 bool blob_repo_error_is_duplicate(const char *message);

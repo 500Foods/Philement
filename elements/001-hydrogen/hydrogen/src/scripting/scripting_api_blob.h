@@ -30,6 +30,11 @@ int H_lua_blob_put(lua_State *L);
 int H_lua_blob_get(lua_State *L);
 int H_lua_blob_info(lua_State *L);
 int H_lua_blob_usage(lua_State *L);
+int H_lua_blob_mint_upload_token(lua_State *L);
+bool H_lua_blob_opt_int(lua_State *L, int table, const char *field, int *out);
+bool H_lua_blob_opt_bool(lua_State *L, int table, const char *field, int *out);
+bool H_lua_blob_opt_text(lua_State *L, int table, const char *field, char *dst,
+                         size_t dst_len, bool *present);
 const char *H_lua_blob_status_text(BlobStatus status);
 ssize_t H_lua_blob_mem_read(void *user, void *buf, size_t len);
 int H_lua_blob_fail(lua_State *L, const char *message);

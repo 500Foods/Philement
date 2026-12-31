@@ -56,7 +56,7 @@ void blob_repo_invoke(blob_repo_callback_fn callback, void *user_data,
     }
 }
 
-void blob_repo_capture(BlobRepoResult *result, void *user_data) {
+void blob_repo_capture(const BlobRepoResult *result, void *user_data) {
     BlobRepoCapture *got = user_data;
 
     if (!got || !result) {

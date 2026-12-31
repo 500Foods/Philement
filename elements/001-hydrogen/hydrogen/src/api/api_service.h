@@ -213,5 +213,9 @@ enum MHD_Result api_handler(void *cls, struct MHD_Connection *connection,
  * -------------------------------------------------------------------------- */
 bool api_service_endpoint_requires_auth(const char *path);
 bool api_service_endpoint_expects_json(const char *path);
+bool api_service_blob_requires_jwt(const char *path);
+const char *api_service_public_text(const char *text);
+void api_service_log_request(const char *url, const char *method);
+void api_service_log_auth_failure(const char *path);
 
 #endif /* HYDROGEN_API_SERVICE_H */
