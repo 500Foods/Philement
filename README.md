@@ -66,7 +66,7 @@ NOTE: Please refer to individual projects for a more nuanced breakdown.
 The Hydrogen project, for example, shows the lines of C code grouped into core project code and unit testing code, and combines C and C header files into the same row, along with providing additional statistics.
 <!--CLOC-START -->
 ```cloc
-Last updated at 2026-12-31 08:18:47 UTC
+Last updated at 2026-12-31 08:32:07 UTC
 --------------------------------------------------------------------------------
 Language                      files          blank        comment           code
 --------------------------------------------------------------------------------
@@ -74,7 +74,7 @@ JSON                            703            528              0        2477113
 C                              2034          82972          63457         385190
 Lua                             961          27010          23740         235718
 Text                            446            440              0         205022
-Markdown                        858          47864            288         156913
+Markdown                        858          47867            288         156917
 JavaScript                      435          15147          20858          92946
 Bourne Shell                    245           9332         179108          56694
 SVG                              16             17             27          19265
@@ -95,7 +95,7 @@ YAML                              2              8             13             37
 Pascal                            2             11              2             31
 MSBuild script                    1              3              0             11
 --------------------------------------------------------------------------------
-SUM:                           6319         192836         306014        3672424
+SUM:                           6319         192839         306014        3672428
 --------------------------------------------------------------------------------
 541 Files were skipped (duplicate, binary, or without source code):
   css: 174
