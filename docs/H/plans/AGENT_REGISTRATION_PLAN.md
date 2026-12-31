@@ -4,7 +4,10 @@ Status: **Design decisions D1–D7 approved by Andrew** on 2026 Dec 30 at 22:41�
 
 Owner tags used throughout: **[Hydrogen]**, **[amanapada]**, **[Operator/Garnet]**, **[Andrew decisions]**.
 
-Related archived plans: [complete/OAUTH_21_PLAN_COMPLETE.md](complete/OAUTH_21_PLAN_COMPLETE.md) (PRM and zero-touch, DCR and CIMD, PAT handling, AccountLinking and normalized email 4665–4668, ProvisioningLimit brake 4669, P4 IdP tokens) and [complete/MCP_UPLOADS_PLAN_COMPLETE.md](complete/MCP_UPLOADS_PLAN_COMPLETE.md) (`H.mcp.elicit_url`).
+Related archived plans:
+
+- [complete/OAUTH_21_PLAN_COMPLETE.md](complete/OAUTH_21_PLAN_COMPLETE.md)
+- [complete/MCP_UPLOADS_PLAN_COMPLETE.md](complete/MCP_UPLOADS_PLAN_COMPLETE.md)
 
 ---
 
