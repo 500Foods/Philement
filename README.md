@@ -66,20 +66,20 @@ NOTE: Please refer to individual projects for a more nuanced breakdown.
 The Hydrogen project, for example, shows the lines of C code grouped into core project code and unit testing code, and combines C and C header files into the same row, along with providing additional statistics.
 <!--CLOC-START -->
 ```cloc
-Last updated at 2026-12-30 21:58:04 UTC
+Last updated at 2026-12-30 22:46:41 UTC
 --------------------------------------------------------------------------------
 Language                      files          blank        comment           code
 --------------------------------------------------------------------------------
 JSON                            703            528              0        2476695
-C                              2016          82303          63330         378010
+C                              2016          82311          63332         378074
 Lua                             959          26962          23709         235418
 Text                            446            440              0         204998
-Markdown                        855          47162            285         154425
+Markdown                        855          47164            285         154428
 JavaScript                      435          15147          20858          92946
-Bourne Shell                    244           9329         178823          56667
+Bourne Shell                    244           9329         178829          56674
 CSS                              99           3604           1911          18591
 SVG                              16             17             27          18505
-C/C++ Header                    415           5006          15616          16890
+C/C++ Header                    415           5006          15616          16891
 HTML                             45            273            221           3607
 CMake                            19            177            444           1657
 make                             13            134             89            686
@@ -95,7 +95,7 @@ YAML                              2              8             13             37
 Pascal                            2             11              2             31
 MSBuild script                    1              3              0             11
 --------------------------------------------------------------------------------
-SUM:                           6293         191379         305547        3660775
+SUM:                           6293         191389         305555        3660850
 --------------------------------------------------------------------------------
 540 Files were skipped (duplicate, binary, or without source code):
   css: 174
