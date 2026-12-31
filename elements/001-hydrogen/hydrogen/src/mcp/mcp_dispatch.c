@@ -205,6 +205,12 @@ char *mcp_dispatch_build_params(const McpRpcEnvelope *env, const McpAuthResult *
     json_object_set_new(hydrogen, "protocol_version",
                         json_string(env && env->protocol_version ? env->protocol_version
                                                                  : MCP_DEFAULT_PROTOCOL_VERSION));
+    if (app_config && app_config->mcp.FilesEnabled) {
+        bool declared = mcp_rpc_client_files_upload(env ? env->params : NULL);
+
+        json_object_set_new(hydrogen, "files_client_upload",
+                            declared ? json_true() : json_false());
+    }
     json_object_set_new(hydrogen, "auth_kind",
                         json_string(mcp_dispatch_auth_kind_name(auth ? auth->kind
                                                                      : MCP_AUTH_KIND_NONE)));
@@ -384,6 +390,7 @@ enum MHD_Result mcp_dispatch_submit_protocol(struct MHD_Connection *connection,
     }
 
     if (wr == SCRIPTING_WAIT_COMPLETED && result_json) {
+        result_json = mcp_rpc_adapt_result(cfg, env, session_id, result_json);
         mcp_stats_inc_rpc_succeeded();
         mcp_stats_add_bytes_out((unsigned long long)strlen(result_json));
         return mcp_queue_rpc_response(connection, MHD_HTTP_OK, result_json, true, session_id);

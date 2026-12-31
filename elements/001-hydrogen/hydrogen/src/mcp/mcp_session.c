@@ -173,6 +173,65 @@ McpSessionResult mcp_session_create_locked(const char *sub, int max_sessions, ch
     return MCP_SESSION_CREATED;
 }
 
+void mcp_session_note_client(const char *id, const char *version, bool elicitation_url) {
+    McpSessionEntry *found;
+
+    if (!id || id[0] == '\0') {
+        return;
+    }
+    mcp_session_ensure();
+    pthread_mutex_lock(&mcp_session_lock);
+    found = mcp_session_find_locked(id);
+    if (found) {
+        found->elicitation_url = elicitation_url;
+        found->negotiated_version[0] = '\0';
+        if (version) {
+            size_t n = strlen(version);
+
+            if (n > 0 && n < sizeof(found->negotiated_version)) {
+                memcpy(found->negotiated_version, version, n + 1);
+            }
+        }
+    }
+    pthread_mutex_unlock(&mcp_session_lock);
+}
+
+bool mcp_session_read_client(const char *id, char *version, size_t version_len,
+                             bool *elicitation_url) {
+    McpSessionEntry *found;
+    bool ok = false;
+
+    if (elicitation_url) {
+        *elicitation_url = false;
+    }
+    if (version && version_len > 0) {
+        version[0] = '\0';
+    }
+    if (!id || id[0] == '\0') {
+        return false;
+    }
+    mcp_session_ensure();
+    pthread_mutex_lock(&mcp_session_lock);
+    found = mcp_session_find_locked(id);
+    if (found) {
+        ok = true;
+        if (elicitation_url) {
+            *elicitation_url = found->elicitation_url;
+        }
+        if (version && version_len > 0) {
+            size_t n = strlen(found->negotiated_version);
+
+            if (n >= version_len) {
+                n = version_len - 1;
+            }
+            memcpy(version, found->negotiated_version, n);
+            version[n] = '\0';
+        }
+    }
+    pthread_mutex_unlock(&mcp_session_lock);
+    return ok;
+}
+
 McpSessionResult mcp_session_resolve(const char *incoming_id, const char *sub,
                                      bool allow_create, int max_sessions,
                                      int idle_timeout_seconds, char **out_id) {

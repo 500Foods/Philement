@@ -17,6 +17,8 @@ typedef struct McpSessionEntry {
     char *id;
     char *sub;
     time_t last_seen;
+    char negotiated_version[16];
+    bool elicitation_url;
     struct McpSessionEntry *next;
 } McpSessionEntry;
 
@@ -35,5 +37,8 @@ McpSessionResult mcp_session_delete(const char *id, const char *sub);
 void mcp_session_free_entry(McpSessionEntry *entry);
 McpSessionEntry *mcp_session_find_locked(const char *id);
 McpSessionResult mcp_session_create_locked(const char *sub, int max_sessions, char **out_id);
+void mcp_session_note_client(const char *id, const char *version, bool elicitation_url);
+bool mcp_session_read_client(const char *id, char *version, size_t version_len,
+                             bool *elicitation_url);
 
 #endif

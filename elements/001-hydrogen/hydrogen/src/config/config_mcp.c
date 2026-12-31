@@ -52,6 +52,7 @@ void mcp_config_apply_defaults(MCPConfig *config) {
     config->OidcRequireEmailVerified = true;
     config->ConnectionPolicyAppliesToHydrogenJWT = false;
     config->OverloadStatus = 200;
+    mcp_config_uploads_defaults(config);
 }
 
 bool mcp_config_http_url_ok(const char *url) {
@@ -397,6 +398,9 @@ bool load_mcp_config(json_t *root, AppConfig *config) {
                  mcp->OverloadStatus);
         success = false;
     }
+    if (success && !mcp_config_uploads_load(root, mcp)) {
+        success = false;
+    }
 
     if (success) {
         log_this(SR_CONFIG, "― MCP configuration loaded successfully", LOG_LEVEL_DEBUG, 0);
@@ -474,6 +478,7 @@ void dump_mcp_config(const MCPConfig *config) {
     log_this(SR_CONFIG_CURRENT, "  ConnectionPolicyAppliesToHydrogenJWT: %s", LOG_LEVEL_DEBUG, 1,
              config->ConnectionPolicyAppliesToHydrogenJWT ? "true" : "false");
     log_this(SR_CONFIG_CURRENT, "  OverloadStatus: %d", LOG_LEVEL_DEBUG, 1, config->OverloadStatus);
+    mcp_config_uploads_dump(config);
 }
 
 void cleanup_mcp_config(MCPConfig *config) {
@@ -483,6 +488,7 @@ void cleanup_mcp_config(MCPConfig *config) {
         return;
     }
 
+    mcp_config_uploads_cleanup(config);
     free(config->Interface);
     free(config->Path);
     free(config->Protocol);

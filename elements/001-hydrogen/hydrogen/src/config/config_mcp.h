@@ -19,6 +19,11 @@
 
 #define MCP_MAX_ALLOWED_ORIGINS 32
 #define MCP_MAX_REQUIRED_SCOPES 16
+#define MCP_MAX_PROTOCOL_VERSIONS 4
+#define MCP_FILES_INLINE_DEFAULT 524288
+#define MCP_FILES_INLINE_MAX 1048576
+#define MCP_ELICIT_URL_VERSION "2025-11-25"
+#define MCP_FILES_EXTENSION_ID "io.modelcontextprotocol/files"
 
 /* 100 MiB. Mcp.Server reads this through params._hydrogen.max_result_bytes.
  * A smaller MCP.MaxResultBytes lowers the cap. Zero means unset. */
@@ -73,6 +78,14 @@ typedef struct MCPConfig {
     bool ConnectionPolicyAppliesToHydrogenJWT;
     /* 200 keeps today's JSON-RPC "Overloaded". 429 is Retry-After 1. */
     int OverloadStatus;
+    /* Optional protocol and upload flags. Absent keys stay inert. */
+    bool ProtocolVersionsPresent;
+    char *ProtocolVersions[MCP_MAX_PROTOCOL_VERSIONS];
+    size_t ProtocolVersionCount;
+    bool ElicitationUrlEnabled;
+    bool FilesEnabled;
+    int FilesMaxInlineBytes;
+    char *FilesUploadOrigin;
 } MCPConfig;
 
 bool load_mcp_config(json_t *root, AppConfig *config);
@@ -87,5 +100,12 @@ bool mcp_config_cors_origin_list_ok(char *const *items, size_t count);
 bool mcp_config_https_url_ok(const char *url);
 bool mcp_config_limit_scope_ok(const char *value);
 bool mcp_config_provider_named(const json_t *root, const char *name);
+void mcp_config_uploads_defaults(MCPConfig *config);
+bool mcp_config_uploads_load(json_t *root, MCPConfig *config);
+bool mcp_config_uploads_take_versions(json_t *root, MCPConfig *config);
+void mcp_config_uploads_dump(const MCPConfig *config);
+void mcp_config_uploads_cleanup(MCPConfig *config);
+bool mcp_config_protocol_version_known(const char *version);
+bool mcp_config_upload_origin_ok(const char *origin);
 
 #endif /* HYDROGEN_CONFIG_MCP_H */

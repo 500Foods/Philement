@@ -36,7 +36,7 @@ H.llm.{call, list}
 H.llm.{call_sync, list_sync}            -- convenience wrappers
 H.mail.send, H.mail.send_sync
 H.notify.send, H.notify.send_sync
-H.mcp.{list, call, call_async}
+H.mcp.{list, call, call_async, elicit_url, upload_target, files_client}
 H.nats.{broadcast, broadcast_sync, status, instances}
 H.blob.{probe, put, get, info, usage, mint_upload_token, fetch}
 H.idp.request
@@ -54,7 +54,7 @@ The exact list grows as later phases land. Anything not listed above is not yet 
 
 | Status | Feature |
 | -------- | --------- |
-| ✅ Implemented | All `H.*` functions listed above, including dual-mode `H.mail.send` / `H.mail.send_sync` (template + freeform), `H.set_result_json`, `H.json`, `H.str`, `H.crypto`, `H.uuid.v4`, `H.time`, `H.mcp.list` / `H.mcp.call` / `H.mcp.call_async`, `H.nats.broadcast` / `H.nats.broadcast_sync` / `H.nats.status` / `H.nats.instances`, `H.idp.request` when an OIDC RP account proxy is enabled, and `H.blob.probe` / `H.blob.put` / `H.blob.get` / `H.blob.info` / `H.blob.usage` / `H.blob.mint_upload_token` / `H.blob.fetch` when `scripts.options` lists a store |
+| ✅ Implemented | All `H.*` functions listed above, including dual-mode `H.mail.send` / `H.mail.send_sync` (template + freeform), `H.set_result_json`, `H.json`, `H.str`, `H.crypto`, `H.uuid.v4`, `H.time`, `H.mcp.list` / `H.mcp.call` / `H.mcp.call_async` / `H.mcp.elicit_url` / `H.mcp.upload_target` / `H.mcp.files_client`, `H.nats.broadcast` / `H.nats.broadcast_sync` / `H.nats.status` / `H.nats.instances`, `H.idp.request` when an OIDC RP account proxy is enabled, and `H.blob.probe` / `H.blob.put` / `H.blob.get` / `H.blob.info` / `H.blob.usage` / `H.blob.mint_upload_token` / `H.blob.fetch` when `scripts.options` lists a store |
 | ✅ Implemented | REST client script invoke: JWT `POST /api/conduit/script`, `GET /api/conduit/script/{job_id}` ([script.md](/docs/H/api/conduit/script.md)) |
 | 🔒 Permanent shim | `H.notify.send` / `H.notify.send_sync` always return `"notify: deferred to mailrelay rules"` (no channel map; use `H.mail`) |
 | ⏭️ Deferred | `H.scoreboard.submit` with DB-backed script loading (Phase 20+), `H.scoreboard.cancel` (Phase 11+), durable workflow engine, advanced sandboxing, public/no-JWT invoke, WebSocket job progress |
@@ -710,12 +710,18 @@ rows, next_cursor = H.mcp.list(cursor?, page_size?)
 result, err = H.mcp.call("Group.Name", args?)
 handle = H.mcp.call_async("Group.Name", args?)
 result, err = H.wait(handle)
+table_or_nil, err = H.mcp.elicit_url({ message = "...", url = "https://...", elicitation_id = "..." })
+target, err = H.mcp.upload_target("store", { file_id = "..." })
+declared = H.mcp.files_client()
 ```
 
 - `list` uses QueryRef **#152**. Each row: `name` (`Group.Name`), `group`, `script`, `summary`, `schema`, `annotations`. JSON text columns are decoded to tables; `nil` if absent (`Mcp.Server` applies the permissive `{"type":"object"}` fallback). `Mcp.Server` treats `schema.uri` as a resource, `schema.arguments` without `inputSchema` as a prompt, and other `mcp_access` names as tools (Helpers/Server hidden). Names are two-segment `Group.Name` (`H.mcp.call` splits on the first dot). There is no `mcp_kind` column.
 - `call` re-checks `mcp_access` via QueryRef **#153**, injects parent `params._hydrogen`, rejects tool-supplied `_hydrogen`, and runs the tool in a **child `lua_State` on the same worker** (does not enqueue a scoreboard job).
 - **Deadlock:** never implement tool dispatch as “submit job + `H.wait`” from `Mcp.Server`. Two concurrent `tools/call`s with `WorkerCount=2` would occupy both workers waiting for jobs that cannot start. `H.mcp.call` is inline so the worker stays busy on the tool itself.
 - `call_async` uses the same allowlist then **queues** a job. Do not `H.wait` on more in-flight MCP jobs than `WorkerCount - 1`.
+- `elicit_url` returns one table when URL elicitation is enabled, the session negotiated `2025-11-25`, and the client sent `capabilities.elicitation.url` as an object. Otherwise it returns nil and `elicitation_unavailable`. The table includes `content` and `_mcp_url_elicitation`. Hydrogen rewrites that tool result to JSON-RPC error `-32042` when the session is ready. A stateless session cannot elicit.
+- `upload_target` returns nil and `files_disabled` until `MCP.Extensions.Files.Enabled`. On success it returns `fileId`, `url`, `path`, `method` (`PUT`), `headers`, `credentials` (`omit`), `expiresAt`, and `maxBytes`. The script's store list must include the store. An empty upload origin leaves `url` equal to `path`.
+- `files_client` is one boolean. It is false until the files extension is enabled. When the extension is on, it reads `params._hydrogen.files_client_upload`.
 - Missing and `mcp_access=0` both return `"not found"` (no existence leak). Independent of `scripts.invokable`.
 - Tool scripts should `H.set_result_json({...})`. Tool failures are `result.isError` (Lua), not JSON-RPC `error`. Use `Mcp.Helpers.tool_error` rather than assembling that shape by hand.
 

@@ -652,6 +652,12 @@ void H_lua_install_mcp(lua_State* L) {
     lua_setfield(L, -2, "call");
     lua_pushcfunction(L, H_lua_mcp_call_async);
     lua_setfield(L, -2, "call_async");
+    lua_pushcfunction(L, H_lua_mcp_elicit_url);
+    lua_setfield(L, -2, "elicit_url");
+    lua_pushcfunction(L, H_lua_mcp_upload_target);
+    lua_setfield(L, -2, "upload_target");
+    lua_pushcfunction(L, H_lua_mcp_files_client);
+    lua_setfield(L, -2, "files_client");
     lua_setfield(L, -2, "mcp");
     lua_pop(L, 1);
 }

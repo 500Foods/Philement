@@ -321,6 +321,10 @@ int H_lua_mcp_call(lua_State* L);
 int H_lua_mcp_call_async(lua_State* L);
 int H_lua_mcp_wait_one(lua_State* L, H_Handle* h);
 int H_lua_mcp_capture_result_json(lua_State* L);
+bool H_lua_mcp_copy_session_id(lua_State *L, char *dst, size_t dst_len);
+int H_lua_mcp_elicit_url(lua_State *L);
+int H_lua_mcp_upload_target(lua_State *L);
+int H_lua_mcp_files_client(lua_State *L);
 
 // ----------------------------------------------------------------------------
 // scripting_api_time.c / scripting_api_time_zone.c
