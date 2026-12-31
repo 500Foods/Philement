@@ -1,13 +1,13 @@
 # Hydrogen Limits Hardening (MCP limiter, query timeout warnings, blob leases)
 
 **Date:** 2026-12-31 (PCT)
-**Status:** Approved for implementation by Andrew (2026-12-31, 00:33 PCT). Phase 1 is in progress.
+**Status:** Approved for implementation by Andrew (2026-12-31, 00:33 PCT). Phases 1 and 2 are complete. Phase 3 is next.
 **Target:** Hydrogen MCP, database query cache, Blobs, and their documentation.
 **Related:** [MHD Connection Hardening](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md)
 
 ## Resume
 
-Start at Phase 1. Andrew approved all of this plan together; complete the phases in order. Leave the work uncommitted unless Andrew asks for a commit.
+Start at Phase 3. Phases 1 and 2 are complete. Andrew approved all of this plan together; complete the phases in order. Leave the work uncommitted unless Andrew asks for a commit.
 
 Paths below without a prefix are relative to elements/001-hydrogen/hydrogen/src/. tests/ is relative to elements/001-hydrogen/hydrogen/, and docs/ is relative to the Philement root. Line numbers refer to the working tree at d287ac16f.
 
@@ -30,8 +30,8 @@ Paths below without a prefix are relative to elements/001-hydrogen/hydrogen/src/
 
 | Phase | Priority | Scope | Status |
 | --- | --- | --- | --- |
-| 1 | Top | Configurable MCP limiter table with idle and LRU eviction; docs | In progress |
-| 2 | Small | Warning for queries with a timeout under 1000 ms; docs | Not started |
+| 1 | Top | Configurable MCP limiter table with idle and LRU eviction; docs | Complete |
+| 2 | Small | Warning for queries with a timeout under 1000 ms; docs | Complete |
 | 3 | Low | Configurable blob cell lease and wait; docs | Not started |
 | 4 | Documentation | Proxy connection-limit documentation and consistency with the MHD plan | Not started |
 
@@ -150,7 +150,7 @@ None. Approved.
 
 #### 1.1 Configuration fields and loading
 
-- [ ] In `config/config_mcp.h`, add after int ConnectionRateBurst:
+- [x] In `config/config_mcp.h`, add after int ConnectionRateBurst:
 
 ```c
 int LimiterSlots;
@@ -164,16 +164,16 @@ Add these constants above the struct in the same header:
 #define MCP_LIMITER_SLOTS_MAX 65536
 ```
 
-- [ ] In `config/config_mcp.c`, `mcp_config_apply_defaults()` sets config->LimiterSlots = MCP_LIMITER_SLOTS_DEFAULT. `config/config_defaults.c` already calls this function.
-- [ ] In `load_mcp_config()`, after reading OverloadStatus and before line 301, add:
+- [x] In `config/config_mcp.c`, `mcp_config_apply_defaults()` sets config->LimiterSlots = MCP_LIMITER_SLOTS_DEFAULT. `config/config_defaults.c` already calls this function.
+- [x] In `load_mcp_config()`, after reading OverloadStatus and before line 301, add:
 
 ```c
 success = success && config_process_bounded_int(root, "MCP", "LimiterSlots",
               MCP_LIMITER_SLOTS_MIN, MCP_LIMITER_SLOTS_MAX, &mcp->LimiterSlots);
 ```
 
-- [ ] In `dump_mcp_config()`, after the ConnectionRateBurst line (line 465), add an SR_CONFIG_CURRENT, LOG_LEVEL_DEBUG line: "  LimiterSlots: %d".
-- [ ] No cleanup is needed for an integer.
+- [x] In `dump_mcp_config()`, after the ConnectionRateBurst line (line 465), add an SR_CONFIG_CURRENT, LOG_LEVEL_DEBUG line: "  LimiterSlots: %d".
+- [x] No cleanup is needed for an integer.
 
 #### 1.2 Data structures
 
@@ -342,14 +342,14 @@ bool mcp_limit_inspect(int user_id, const char *kind, const char *client,
                        McpLimitEntry *out);
 ```
 
-- [ ] `mcp_limit_init`(slots): under the lock, free any existing table and all client strings, reset all state listed above, and allocate. 0 means 32768, which covers zero-initialized configs in tests. Any other value outside 128–65536 returns false without allocating a larger or smaller table, after leaving the table unallocated. Compute H as specified in 1.2 and allocate the slot array and H hash cells with calloc. If either fails, free the other, leave both NULL, and reset capacity and mask to 0. Set every hash cell to -1 and set mcp_limit_mask to H - 1. Initialize free list so index 0 is taken first (next of i is i + 1, last is -1). Set `mcp_limit_last_sweep_ms` to the current time.
-- [ ] `mcp_limit_ensure`(cfg): under the lock, return true if already allocated. Otherwise allocate with cfg->LimiterSlots, or 32768 if cfg is NULL. Use the same internal allocation helper as `mcp_limit_init()`, which also takes no nested lock.
-- [ ] `mcp_limit_reset()`: free every client string and both arrays, and reset all table, counter, and warning state. Preserve the test clock hook. Repeated reset is safe.
-- [ ] `mcp/mcp_http.c`, `mcp_start_listen()`: after the existing `mcp_fill_bind_addr()` check and before setting `mcp_http_cfg` and calling MHD_start_daemon(), call `mcp_limit_ensure`(cfg). If it fails, log the startup error below and return false. This covers both normal launch and direct starts. If this call created the table and a later step of `mcp_start_listen()` fails, call `mcp_limit_reset()` before returning. `launch/launch_mcp.c` already calls `mcp_shutdown()` when listening fails.
-- [ ] When `MCP.Enabled` is false, `launch/launch_mcp.c` skips MCP startup; allocate nothing.
-- [ ] Allocate at startup even if connection limits are currently off. Capacity is fixed until restart.
-- [ ] Fallback for direct callers and existing unit tests: if `mcp_limit_reserve()` finds no table, allocate it under the lock from the cfg passed in that call. Production startup always allocates first. An already allocated table is never resized by a later cfg.
-- [ ] Shutdown order stays as in `mcp/mcp.c`: stop listening, clear dispatch hooks, shut down sessions, then `mcp_limit_reset()`. Do not free the table in `mcp_stop_listen()`, because outstanding requests may still release their limits.
+- [x] `mcp_limit_init`(slots): under the lock, free any existing table and all client strings, reset all state listed above, and allocate. 0 means 32768, which covers zero-initialized configs in tests. Any other value outside 128–65536 returns false without allocating a larger or smaller table, after leaving the table unallocated. Compute H as specified in 1.2 and allocate the slot array and H hash cells with calloc. If either fails, free the other, leave both NULL, and reset capacity and mask to 0. Set every hash cell to -1 and set mcp_limit_mask to H - 1. Initialize free list so index 0 is taken first (next of i is i + 1, last is -1). Set `mcp_limit_last_sweep_ms` to the current time.
+- [x] `mcp_limit_ensure`(cfg): under the lock, return true if already allocated. Otherwise allocate with cfg->LimiterSlots, or 32768 if cfg is NULL. Use the same internal allocation helper as `mcp_limit_init()`, which also takes no nested lock.
+- [x] `mcp_limit_reset()`: free every client string and both arrays, and reset all table, counter, and warning state. Preserve the test clock hook. Repeated reset is safe.
+- [x] `mcp/mcp_http.c`, `mcp_start_listen()`: after the existing `mcp_fill_bind_addr()` check and before setting `mcp_http_cfg` and calling MHD_start_daemon(), call `mcp_limit_ensure`(cfg). If it fails, log the startup error below and return false. This covers both normal launch and direct starts. If this call created the table and a later step of `mcp_start_listen()` fails, call `mcp_limit_reset()` before returning. `launch/launch_mcp.c` already calls `mcp_shutdown()` when listening fails.
+- [x] When `MCP.Enabled` is false, `launch/launch_mcp.c` skips MCP startup; allocate nothing.
+- [x] Allocate at startup even if connection limits are currently off. Capacity is fixed until restart.
+- [x] Fallback for direct callers and existing unit tests: if `mcp_limit_reserve()` finds no table, allocate it under the lock from the cfg passed in that call. Production startup always allocates first. An already allocated table is never resized by a later cfg.
+- [x] Shutdown order stays as in `mcp/mcp.c`: stop listening, clear dispatch hooks, shut down sessions, then `mcp_limit_reset()`. Do not free the table in `mcp_stop_listen()`, because outstanding requests may still release their limits.
 
 Startup log, SR_MCP, LOG_LEVEL_STATE, once per successful allocation:
 
@@ -523,14 +523,14 @@ void mcp_limit_set_alloc_failure(int failure);
 
 #### 1.8 Existing tests to extend
 
-- [ ] tests/unity/src/config/config_mcp_test_load_mcp_config.c: assert the default 32768 in `test_load_mcp_config_null_root()`. Add `test_load_mcp_config_limiter_slots()`: load 128, 1024, and 65536 successfully; reject -1, 0, 127, 65537, 4294967296, "32768", 32768.5, true, and null, checking `mock_logging_message_contains("MCP.LimiterSlots must be an integer from 128 to 65536")`. Reload with {} after a custom value and assert 32768. Call `dump_mcp_config()` and assert the dump contains LimiterSlots: 32768.
-- [ ] tests/unity/src/mcp/mcp_http_test_start_listen.c: in `test_mcp_start_listen_success_pool()`, set cfg.LimiterSlots = 256 and assert the limiter snapshot capacity is 256 before any request. Add a test that the fault hook makes `mcp_start_listen()` return false and leaves no daemon. Add a test that a bind failure after limiter allocation leaves capacity 0. Call `mcp_limit_reset()` in that file's tearDown().
-- [ ] Keep tests/unity/src/mcp/mcp_auth_test_validate_bearer.c (`test_limits_inert_concurrency_and_rate`), tests/unity/src/mcp/mcp_dispatch_test_submit_protocol.c (`test_mcp_dispatch_overload_429_releases_limit`), and tests/unity/src/mcp/mcp_auth_test_validate_bearer_pat.c passing unchanged.
+- [x] tests/unity/src/config/config_mcp_test_load_mcp_config.c: assert the default 32768 in `test_load_mcp_config_null_root()`. Add `test_load_mcp_config_limiter_slots()`: load 128, 1024, and 65536 successfully; reject -1, 0, 127, 65537, 4294967296, "32768", 32768.5, true, and null, checking `mock_logging_message_contains("MCP.LimiterSlots must be an integer from 128 to 65536")`. Reload with {} after a custom value and assert 32768. Call `dump_mcp_config()` and assert the dump contains LimiterSlots: 32768.
+- [x] tests/unity/src/mcp/mcp_http_test_start_listen.c: in `test_mcp_start_listen_success_pool()`, set cfg.LimiterSlots = 256 and assert the limiter snapshot capacity is 256 before any request. Add a test that the fault hook makes `mcp_start_listen()` return false and leaves no daemon. Add a test that a bind failure after limiter allocation leaves capacity 0. Call `mcp_limit_reset()` in that file's tearDown().
+- [x] Keep tests/unity/src/mcp/mcp_auth_test_validate_bearer.c (`test_limits_inert_concurrency_and_rate`), tests/unity/src/mcp/mcp_dispatch_test_submit_protocol.c (`test_mcp_dispatch_overload_429_releases_limit`), and tests/unity/src/mcp/mcp_auth_test_validate_bearer_pat.c passing unchanged.
 
 #### 1.8a Collision, stress, and microbenchmark tests
 
-- [ ] Create tests/unity/standalone/mcp_limits_scale.c, a standalone C test program for the real src/mcp/mcp_limits.c. Put its test cases behind functions and include that file from a new Unity test, tests/unity/src/mcp/mcp_limits_test_scale.c, with MCP_LIMITS_SCALE_EMBEDDED defined to exclude the standalone main() and stubs. The Unity file registers one RUN_TEST for each case. The standalone program defines AppConfig *app_config = NULL and a no-op log_this() matching src/logging/logging.h. Both builds use the same cases. Initialize MCPConfig directly to zero values and set the limiter fields, so neither build needs extra config setup in the standalone program.
-- [ ] Implement mcp_limit_validate() and mcp_limit_probe_stats() under mcp_limit_lock. Count one probe for each hash cell examined by a lookup. These counters are internal and are not exported metrics.
+- [x] Create tests/unity/standalone/mcp_limits_scale.c, a standalone C test program for the real src/mcp/mcp_limits.c. Put its test cases behind functions and include that file from a new Unity test, tests/unity/src/mcp/mcp_limits_test_scale.c, with MCP_LIMITS_SCALE_EMBEDDED defined to exclude the standalone main() and stubs. The Unity file registers one RUN_TEST for each case. The standalone program defines AppConfig *app_config = NULL and a no-op log_this() matching src/logging/logging.h. Both builds use the same cases. Initialize MCPConfig directly to zero values and set the limiter fields, so neither build needs extra config setup in the standalone program.
+- [x] Implement mcp_limit_validate() and mcp_limit_probe_stats() under mcp_limit_lock. Count one probe for each hash cell examined by a lookup. These counters are internal and are not exported metrics.
 
 **Collision and deletion test.** Init 128 slots (256 hash cells). Using mcp_limit_hash(), find four distinct users A, B, C, and D whose homes are cell 255, so their probes wrap to cells 0, 1, and 2. Insert A, B, C, and D, then fill the remaining 124 slots with other callers. Hold requests for every caller except B and insert a new caller: B is evicted, and A, C, and D are still found. Release all held requests. Repeat by evicting A, the start of the wrapped cluster, then C. After each step call mcp_limit_validate(). Finally advance 600000 ms, insert a fresh caller to trigger a sweep, and assert that only the fresh caller remains and the hash table is empty except for that caller. Repeat the collision test with capacity 300, which is not a power of two.
 
@@ -600,11 +600,11 @@ If an existing linker or compiler setup requires more flags, obtain them from bu
 
 #### 1.9 Documentation
 
-- [ ] docs/H/core/configuration.md: add a LimiterSlots row to the MCP table after ConnectionRateBurst: int, 32768, 128..65536; inert when both connection limits are 0 (the table is still allocated, but unused).
-- [ ] docs/H/core/subsystems/mcp/mcp.md: add the same key to the Configuration Reference table, with the memory table from 1.2 and a short description of the hash lookup and single mutex.
-- [ ] docs/H/api/mcp/mcp_endpoints.md: in "Binding, first use, and limits", document the per-process table, default and bounds, idle expiration, LRU eviction, protection of in-flight requests, the LRU rate-bucket tradeoff, the warning, and that defaults differ from the previous fixed 128. State that HTTP 429 status, Retry-After, and body are unchanged. Include the per-slot and per-pod memory figures from 1.2.
-- [ ] Add the MCP schema entry.
-- [ ] docs/H/tests/test_47_mcp.md: name the new Unity test as coverage for limiter eviction.
+- [x] docs/H/core/configuration.md: add a LimiterSlots row to the MCP table after ConnectionRateBurst: int, 32768, 128..65536; inert when both connection limits are 0 (the table is still allocated, but unused).
+- [x] docs/H/core/subsystems/mcp/mcp.md: add the same key to the Configuration Reference table, with the memory table from 1.2 and a short description of the hash lookup and single mutex.
+- [x] docs/H/api/mcp/mcp_endpoints.md: in "Binding, first use, and limits", document the per-process table, default and bounds, idle expiration, LRU eviction, protection of in-flight requests, the LRU rate-bucket tradeoff, the warning, and that defaults differ from the previous fixed 128. State that HTTP 429 status, Retry-After, and body are unchanged. Include the per-slot and per-pod memory figures from 1.2.
+- [x] Add the MCP schema entry.
+- [x] docs/H/tests/test_47_mcp.md: name the new Unity test as coverage for limiter eviction.
 
 ### Done means
 
@@ -629,7 +629,25 @@ zsh -ic 'mkl'
 
 ### Status
 
-In progress. Source started 2026-12-31. The owner still runs the exit gate.
+Complete on 2026-12-31. Suite `20261231_130526` (Build 2828) ran the Unity battery, compilation, and cppcheck. The standalone bench and ASan commands stay the private runs already in the Working Log. They were not repeated in that suite.
+
+Variance: the suite exited non-zero. Test 04 fails on one relative link in `docs/H/plans/AGENT_REGISTRATION_PLAN.md`. Test 89 fails its Unity count check because Phase 2 tests were added after Test 10 had recorded its binaries. Test 90 fails on `docs/H/plans/DB_RECONNECT_PLAN.md`. None of those three is a limiter failure. Unity is 1,457/1,457, including `mcp_limits_test_scale` (4 tests, 0 failures) and `mcp_limits_test_eviction`.
+
+### Accomplished
+
+The MCP caller table is a configurable open-addressing hash with idle and LRU eviction. `MCP.LimiterSlots` defaults to 32768 and accepts 128–65536. Existing configuration files load unchanged. The schema, configuration page, MCP subsystem page, endpoint page, and Test 47 page name the new key.
+
+Suite `20261231_130526`, generated 2026-12-31 13:05:26 MST, elapsed 00:20:23.551. Test 01 is 18/18. Test 10 is 1,457/1,457 (13,742 unit tests). Test 91 reports no issues in 2,426 files. Test 99 passes. The title coverage is Unity 77.232%, Blackbox 56.022%, combined 85.180%.
+
+### Lessons learned
+
+`config_process_bounded_int` lives in `src/config/config_bounded.c`. `config_utils.c` was already over the 1000-line cap, and a new `src/` file needs `mkt`.
+
+Test 10's 30 second limit killed `mcp_limits_test_scale` until held-caller checks moved to the 5000-op cadence. The scale name table is 16 bytes so `-Wformat-truncation` accepts the `k%05u` write.
+
+### Handoff
+
+Phase 2 closed in this same sitting. Phase 3 starts from Phase 2's Handoff. Do not edit `AGENT_REGISTRATION_PLAN.md` or `DB_RECONNECT_PLAN.md` as part of this plan.
 
 ## Phase 2: Query timeout warning
 
@@ -643,7 +661,7 @@ Phase 1 exit gate passed.
 
 ### Work items
 
-- [ ] Add to `database/database_bootstrap.c` and declare in `database/database_bootstrap.h`:
+- [x] Add to `database/database_bootstrap.c` and declare in `database/database_bootstrap.h`:
 
 ```c
 void database_bootstrap_warn_short_timeout(const char *dqm_label, int query_ref,
@@ -652,7 +670,7 @@ void database_bootstrap_warn_short_timeout(const char *dqm_label, int query_ref,
 
 The helper logs only when `timeout_ms` >= 1 && `timeout_ms` <= 999.
 
-- [ ] In `database/database_bootstrap.c`, inside the successful branch of `query_cache_add_entry()` (line 346), call:
+- [x] In `database/database_bootstrap.c`, inside the successful branch of `query_cache_add_entry()` (line 346), call:
 
 ```c
 database_bootstrap_warn_short_timeout(dqm_label, query_ref,
@@ -667,19 +685,19 @@ Message, using `dqm_label` (identifies the database queue), LOG_LEVEL_ALERT:
 Query %d has query_timeout %lld ms, under 1000 ms; effective timeout is %d s. query_timeout is stored in milliseconds
 ```
 
-- [ ] Values 0 and negative keep the existing meaning: the worker uses its 30-second default. Do not warn for them.
-- [ ] Values 1000 and above do not warn.
-- [ ] Rows skipped today (missing fields, uncached types such as 1002) and rows that fail to enter the cache do not produce this warning.
-- [ ] One warning per affected query per bootstrap load. A later successful bootstrap or reload warns again if the stored value is still short. No warning at query execution time.
-- [ ] Do not log SQL text or query parameters.
-- [ ] Do not change `query_timeout_ms_to_seconds()`, cached values, database rows, or SQL. Add no configuration key.
+- [x] Values 0 and negative keep the existing meaning: the worker uses its 30-second default. Do not warn for them.
+- [x] Values 1000 and above do not warn.
+- [x] Rows skipped today (missing fields, uncached types such as 1002) and rows that fail to enter the cache do not produce this warning.
+- [x] One warning per affected query per bootstrap load. A later successful bootstrap or reload warns again if the stored value is still short. No warning at query execution time.
+- [x] Do not log SQL text or query parameters.
+- [x] Do not change `query_timeout_ms_to_seconds()`, cached values, database rows, or SQL. Add no configuration key.
 
 Both timeout and TIMEOUT fields already feed `timeout_seconds_obj`, so the warning works for every database engine.
 
 ### Unit tests
 
-- [ ] Extend tests/unity/src/database/database_bootstrap_test_query_timeout_ms_to_seconds.c with `test_query_timeout_warning_boundaries()`. Reset mock logging before each call. For -1, 0, 1000, 1001, and 30000, assert `mock_logging_get_call_count()` == 0. For 1, 15, 30, and 999, assert exactly one call, LOG_LEVEL_ALERT, and the exact message with effective timeout 1. Keep all existing conversion tests.
-- [ ] Extend tests/unity/src/database/database_bootstrap_test_execute_bootstrap_query_full.c with `test_qtc_short_timeout_warning()`, modeled on `test_successful_execution_with_qtc()`. Extract the setup and cleanup into test-local helpers if that avoids duplicating the fixture.
+- [x] Extend tests/unity/src/database/database_bootstrap_test_query_timeout_ms_to_seconds.c with `test_query_timeout_warning_boundaries()`. Reset mock logging before each call. For -1, 0, 1000, 1001, and 30000, assert `mock_logging_get_call_count()` == 0. For 1, 15, 30, and 999, assert exactly one call, LOG_LEVEL_ALERT, and the exact message with effective timeout 1. Keep all existing conversion tests.
+- [x] Extend tests/unity/src/database/database_bootstrap_test_execute_bootstrap_query_full.c with `test_qtc_short_timeout_warning()`, modeled on `test_successful_execution_with_qtc()`. Extract the setup and cleanup into test-local helpers if that avoids duplicating the fixture.
   - Load rows: ref 101 timeout 15; ref 102 uppercase TIMEOUT 999; ref 103 timeout 0; ref 104 timeout 1000; ref 105 timeout -5; ref 106 timeout 30 type 1002. Use type 0 unless stated.
   - Assert cached effective seconds: 101 → 1, 102 → 1, 103 → 0, 104 → 1, 105 → 0. Ref 106 is absent.
   - Assert the log history contains the warning for 101 and 102 and none for 103–106.
@@ -693,8 +711,8 @@ int mock_logging_count_messages(const char *substring);
 
 ### Documentation
 
-- [ ] docs/H/core/subsystems/database/database.md: next to the paragraph stating that queries.query_timeout is milliseconds (near the end of the database subsystem discussion), document the warning, the 1–999 ms range, the unchanged conversion (positive values round up to whole seconds), and that 0 or negative uses 30 seconds.
-- [ ] docs/H/core/configuration.md: add a short subsection Query timeouts under Databases.Connections, stating the same units and linking to the database subsystem page.
+- [x] docs/H/core/subsystems/database/database.md: next to the paragraph stating that queries.query_timeout is milliseconds (near the end of the database subsystem discussion), document the warning, the 1–999 ms range, the unchanged conversion (positive values round up to whole seconds), and that 0 or negative uses 30 seconds.
+- [x] docs/H/core/configuration.md: add a short subsection Query timeouts under Databases.Connections, stating the same units and linking to the database subsystem page.
 
 ### Done means
 
@@ -714,7 +732,39 @@ zsh -ic 'mkl'
 
 ### Status
 
-Not started.
+Complete on 2026-12-31. The exit gate passed. The tree is uncommitted.
+
+### Accomplished
+
+`database_bootstrap_warn_short_timeout` logs one `LOG_LEVEL_ALERT` when a query enters the cache with a stored timeout of 1–999 ms. The message names the queue and the query ref, states the stored milliseconds and the effective seconds, and says that `query_timeout` is stored in milliseconds. It does not include SQL or parameters. `query_timeout_ms_to_seconds()` is unchanged, so 1–999 ms still becomes 1 second, 1000 ms stays 1 second, and 0 or negative stays 0 for the worker's 30 second default. Rows that are skipped or fail to enter the cache do not warn. A later successful bootstrap warns again.
+
+The database subsystem page and `docs/H/core/configuration.md` (`### Query timeouts`, under `## Databases.Connections`) describe the units and the warning.
+
+Exit gate, 2026-12-31:
+
+- `zsh -ic 'mkq'` completed in 3m 29s, exit 0.
+- `mku database_bootstrap_test_query_timeout_ms_to_seconds`: 5 tests, 0 failures.
+- `mku database_bootstrap_test_execute_bootstrap_query_full`: 16 tests, 0 failures.
+- `mku database_bootstrap_test_execute_bootstrap_query`: 3 tests, 0 failures.
+- `mku database_bootstrap_test_error_paths`: 9 tests, 0 failures.
+- `zsh -ic 'mkp'`: no issues in 2,426 files.
+- `zsh -ic 'mkl'`: 3,343 of 3,343 links across 380 files, 0 missing.
+
+### Lessons learned
+
+Warn from the original JSON integer after `query_cache_add_entry` returns true. The cache stores only whole seconds, so 15 ms and 1000 ms both look like 1 second there.
+
+The full bootstrap test counts the substring `under 1000 ms`. Bootstrap logs other lines, so a raw call count is the wrong assertion. A second execute clears the cache and warns again, so the count goes from 2 to 4.
+
+The full bootstrap test was already near the 1000-line cap. Shared setup helpers kept the file at 967 lines.
+
+Editing Unity sources while `test_00_all.sh` is running makes Test 89 compare the new `RUN_TEST` counts with diagnostics from binaries built earlier. That suite's Test 10 log has 4 cases in the timeout test and does not include `test_qtc_short_timeout_warning`. The later `mku` runs cover those cases.
+
+### Handoff
+
+Phase 3 may add `Blobs.CellLockLeaseSeconds` and `Blobs.CellLockWaitMs`. Leave `query_timeout` conversion, the warning text, and the cached seconds alone. `src/database/database_bootstrap.c` is 495 lines. `tests/unity/src/database/database_bootstrap_test_execute_bootstrap_query_full.c` is 967 lines. The history counter is `mock_logging_count_messages` in `tests/unity/mocks/mock_logging.c`. No migration, no Lua, and no new configuration key for query timeouts. The work is uncommitted.
+
+Next session: read Phase 3's Goal, Work items, Done means, and Exit gate, then ask qualifying questions before editing source.
 
 ## Phase 3: Configurable blob cell lease
 
@@ -955,3 +1005,5 @@ MCP limiter bench: slots=32768 case=reserve ns_per_op=261.47 probes_per_lookup=1
 - 2026-12-31: cppcheck style findings in the limiter, the eviction test, and the scale file were fixed in place. The owner still runs `mkp`.
 - 2026-12-31: `config_process_bounded_int` moved to `src/config/config_bounded.c`. `config_utils.c` was 1030 lines and Test 99 stops at 1000. A new `src/` file needs `mkt`, not `mkq`.
 - 2026-12-31: Test 10 recorded `mcp/mcp_limits_test_scale` as a cached failure. The binary passes alone (4 tests, 0 failures, 24.2s) and the suite log stops during the benchmark with no Unity summary, which is Test 10's 30s `timeout`. Held-caller checks now run on the 5000-op cadence, and the embedded probe pass walks each key once.
+- 2026-12-31: Phase 1 closed on suite `20261231_130526`, Build 2828, generated 13:05:26 MST. 71 tests, 8,819 subtests, 8,816 pass, 3 fail. Unity 1,457/1,457. Test 91 and Test 99 pass. Combined title coverage is 85.180%. The three fails are outside the limiter: Test 04 relative link at `docs/H/plans/AGENT_REGISTRATION_PLAN.md` line 7 to `complete/OAUTH_21_PLAN_COMPLETE.md`; Test 89 Unity `RUN_TEST` counts against binaries recorded before the Phase 2 tests existed; Test 90 markdownlint on `docs/H/plans/DB_RECONNECT_PLAN.md`. The bench and ASan results above stay private runs.
+- 2026-12-31: Phase 2 closed. `mkq` exit 0 (3m 29s). Unity: timeout boundaries 5/5, full bootstrap 16/16, execute bootstrap 3/3, error paths 9/9. `mkp` clean on 2,426 files. `mkl` 3,343/3,343 links, 0 missing. A stored timeout of 1–999 ms logs one alert and keeps the same converted seconds. Uncommitted. Phase 3 has not started.
