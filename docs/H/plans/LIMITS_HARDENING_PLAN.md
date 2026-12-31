@@ -1,9 +1,9 @@
 # Hydrogen Limits Hardening (MCP limiter, query timeout warnings, blob leases)
 
 **Date:** 2026-12-31 (PCT)
-**Status:** Approved for implementation by Andrew (2026-12-31, 00:33 PCT). Not started.
+**Status:** Approved for implementation by Andrew (2026-12-31, 00:33 PCT). Phase 1 is in progress.
 **Target:** Hydrogen MCP, database query cache, Blobs, and their documentation.
-**Related:** [MHD Connection Hardening](/docs/H/plans/MHD_CONNECTION_HARDENING_PLAN.md)
+**Related:** [MHD Connection Hardening](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md)
 
 ## Resume
 
@@ -30,7 +30,7 @@ Paths below without a prefix are relative to elements/001-hydrogen/hydrogen/src/
 
 | Phase | Priority | Scope | Status |
 | --- | --- | --- | --- |
-| 1 | Top | Configurable MCP limiter table with idle and LRU eviction; docs | Not started |
+| 1 | Top | Configurable MCP limiter table with idle and LRU eviction; docs | In progress |
 | 2 | Small | Warning for queries with a timeout under 1000 ms; docs | Not started |
 | 3 | Low | Configurable blob cell lease and wait; docs | Not started |
 | 4 | Documentation | Proxy connection-limit documentation and consistency with the MHD plan | Not started |
@@ -49,7 +49,7 @@ The blob section is named **Blobs** (plural), and Hydrogen calls the protected s
 
 ### Shared strict loader
 
-Add to `config/config_utils.c` and declare in `config/config_utils.h`:
+Declare in `config/config_utils.h`. The body is `config/config_bounded.c` because `config_utils.c` was already at the 1000-line cap:
 
 ```c
 bool config_process_bounded_int(json_t *root, const char *section, const char *key,
@@ -629,7 +629,7 @@ zsh -ic 'mkl'
 
 ### Status
 
-Not started.
+In progress. Source started 2026-12-31. The owner still runs the exit gate.
 
 ## Phase 2: Query timeout warning
 
@@ -867,7 +867,7 @@ Not started.
 
 ### Goal
 
-Document consistently that both WebServer and MCP per-IP connection limits count the direct peer, and align this documentation with [MHD_CONNECTION_HARDENING_PLAN.md](/docs/H/plans/MHD_CONNECTION_HARDENING_PLAN.md).
+Document consistently that both WebServer and MCP per-IP connection limits count the direct peer, and align this documentation with [MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md).
 
 ### Entry gate
 
@@ -875,7 +875,7 @@ Independent of Phases 1–3; normally do it last. This phase does not require th
 
 ### Existing conflict
 
-MHD_CONNECTION_HARDENING_PLAN.md adds `MCP.MaxConnections`, `MCP.MaxConnectionsPerIP`, and `MCP.ConnectionTimeout`, mapping to the same MHD options as WebServer. On 2026-12-31 that plan was implemented with `MCP.MaxConnectionsPerIP` default **1000**, matching `MCP.MaxConnections`. The valid range remains 1–10000. The C loader does not reject a smaller explicit value.
+[MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md) adds `MCP.MaxConnections`, `MCP.MaxConnectionsPerIP`, and `MCP.ConnectionTimeout`, mapping to the same MHD options as WebServer. On 2026-12-31 that plan was implemented with `MCP.MaxConnectionsPerIP` default **1000**, matching `MCP.MaxConnections`. The valid range remains 1–10000. The C loader does not reject a smaller explicit value.
 
 ### Work items
 
@@ -934,3 +934,23 @@ Close each phase as described in [PLANNING.md](/docs/PLANNING.md): record Status
 - 2026-12-31: Plan written. No implementation started.
 - 2026-12-31: MHD connection hardening landed in the same day with `MCP.MaxConnectionsPerIP` default 1000. Phase 4's other documentation is still open. Phase 1 has not started.
 - 2026-12-31: Revised Phase 1 to a 32768-entry open-addressing hash table with an intrusive LRU list, documented memory, added the 4096-slot fallback for a linear-scan release, and added collision, stress, and benchmark tests.
+- 2026-12-31: Phase 1 source started. The owner still runs the exit gate. The stress test advances the fake clock 240000 ms every 20000 ops so both idle and LRU eviction run; a 120000 ms step LRU-evicts callers before the 600000 ms idle window. Private -O2 bench, not the exit gate:
+
+```text
+MCP limiter bench: slots=128 case=hit ns_per_op=89.20 probes_per_lookup=1.69
+MCP limiter bench: slots=128 case=miss ns_per_op=95.87 probes_per_lookup=2.83
+MCP limiter bench: slots=128 case=reserve ns_per_op=241.19 probes_per_lookup=1.69
+MCP limiter bench: slots=1024 case=hit ns_per_op=79.83 probes_per_lookup=1.45
+MCP limiter bench: slots=1024 case=miss ns_per_op=76.15 probes_per_lookup=2.34
+MCP limiter bench: slots=1024 case=reserve ns_per_op=257.25 probes_per_lookup=1.45
+MCP limiter bench: slots=4096 case=hit ns_per_op=84.02 probes_per_lookup=1.49
+MCP limiter bench: slots=4096 case=miss ns_per_op=70.91 probes_per_lookup=2.44
+MCP limiter bench: slots=4096 case=reserve ns_per_op=240.92 probes_per_lookup=1.49
+MCP limiter bench: slots=32768 case=hit ns_per_op=99.11 probes_per_lookup=1.50
+MCP limiter bench: slots=32768 case=miss ns_per_op=82.79 probes_per_lookup=2.53
+MCP limiter bench: slots=32768 case=reserve ns_per_op=261.47 probes_per_lookup=1.50
+```
+
+- 2026-12-31: The scale name table is 16 bytes per key so `-Wformat-truncation` accepts the `k%05u` write. Private `-O1` ASan/UBSan `build/mcp-limits-scale/asan --skip-benchmark` exited 0. Private `mkl` reported 3340 of 3340 links. Neither is the exit gate.
+- 2026-12-31: cppcheck style findings in the limiter, the eviction test, and the scale file were fixed in place. The owner still runs `mkp`.
+- 2026-12-31: `config_process_bounded_int` moved to `src/config/config_bounded.c`. `config_utils.c` was 1030 lines and Test 99 stops at 1000. A new `src/` file needs `mkt`, not `mkq`.

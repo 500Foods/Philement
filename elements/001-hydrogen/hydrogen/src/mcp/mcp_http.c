@@ -527,6 +527,8 @@ bool mcp_start_listen(const MCPConfig *cfg) {
     unsigned int flags;
     unsigned int pool;
     const union MHD_DaemonInfo *info;
+    McpLimitSnapshot before = {0};
+    bool created = false;
 
     if (!cfg) {
         log_this(SR_MCP, "Cannot listen: NULL MCP config", LOG_LEVEL_ERROR, 0);
@@ -539,6 +541,21 @@ bool mcp_start_listen(const MCPConfig *cfg) {
     if (!mcp_fill_bind_addr(cfg, &mcp_bind_addr)) {
         log_this(SR_MCP, "Invalid MCP.Interface %s", LOG_LEVEL_ERROR, 1, cfg->Interface ? cfg->Interface : "(null)");
         return false;
+    }
+
+    mcp_limit_snapshot(&before);
+    if (!mcp_limit_ensure(cfg)) {
+        int requested = cfg->LimiterSlots != 0 ? cfg->LimiterSlots : MCP_LIMITER_SLOTS_DEFAULT;
+
+        log_this(SR_MCP, "Cannot listen: MCP limiter allocation failed for %d slots",
+                 LOG_LEVEL_ERROR, 1, requested);
+        return false;
+    }
+    if (before.capacity == 0) {
+        McpLimitSnapshot after = {0};
+
+        mcp_limit_snapshot(&after);
+        created = after.capacity > 0;
     }
 
     pool = cfg->ThreadPoolSize > 0 ? (unsigned int)cfg->ThreadPoolSize : 1U;
@@ -570,6 +587,9 @@ bool mcp_start_listen(const MCPConfig *cfg) {
         log_this(SR_MCP, "Failed to start MCP daemon on %s:%d (port may be in use)",
                  LOG_LEVEL_ERROR, 2, cfg->Interface, cfg->Port);
         mcp_http_cfg = NULL;
+        if (created) {
+            mcp_limit_reset();
+        }
         return false;
     }
 
@@ -580,6 +600,9 @@ bool mcp_start_listen(const MCPConfig *cfg) {
         MHD_stop_daemon(mcp_daemon);
         mcp_daemon = NULL;
         mcp_http_cfg = NULL;
+        if (created) {
+            mcp_limit_reset();
+        }
         return false;
     }
 

@@ -121,6 +121,7 @@ This document provides a comprehensive overview of the Hydrogen project's file o
 - [src/config/config_swagger.h](/elements/001-hydrogen/hydrogen/src/config/config_swagger.h) - Swagger configuration interface definitions
 - [src/config/config_terminal.c](/elements/001-hydrogen/hydrogen/src/config/config_terminal.c) - Terminal configuration implementation
 - [src/config/config_terminal.h](/elements/001-hydrogen/hydrogen/src/config/config_terminal.h) - Terminal configuration interface definitions
+- [src/config/config_bounded.c](/elements/001-hydrogen/hydrogen/src/config/config_bounded.c) - Strict integer configuration values
 - [src/config/config_utils.c](/elements/001-hydrogen/hydrogen/src/config/config_utils.c) - Configuration utilities implementation
 - [src/config/config_utils.h](/elements/001-hydrogen/hydrogen/src/config/config_utils.h) - Configuration utilities interface definitions
 - [src/config/config_webserver.c](/elements/001-hydrogen/hydrogen/src/config/config_webserver.c) - Web server configuration implementation

@@ -109,6 +109,7 @@ Every key below is optional. The compiled default leaves the feature off, and a 
 | `ConnectionMaxInFlight` | int | 0 | 0..64 | 0 does not cap in-flight calls |
 | `ConnectionRatePerMinute` | int | 0 | 0..10000 | 0 does not rate-limit |
 | `ConnectionRateBurst` | int | 0 | 0..10000 | 0 uses the per-minute value as the bucket size |
+| `LimiterSlots` | int | 32768 | 128..65536 | Both connection limits are 0. The table is still allocated |
 | `ConnectionLimitScope` | string | `account_client` | `account_client` or `account` | `account_client` counts per client id |
 | `ConnectionReplaceUrl` | string | `""` | Empty or an `https` URL with a host | Empty omits the replacement URL |
 | `ExemptPatFromClaims` | bool | false | Boolean | false runs session claims for `pat_` tokens when `ClaimParams` is set |

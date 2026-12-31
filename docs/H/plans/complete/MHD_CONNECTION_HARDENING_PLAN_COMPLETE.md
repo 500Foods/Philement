@@ -4,7 +4,7 @@
 
 **Date:** 2026-12-31 (PCT)
 **Author:** Garnet (for Andrew)
-**Status:** In progress. Source landed 2026-12-31. The owner still runs the build and Test 47.
+**Status:** Complete 2026-12-31 (PCT). Test 47 version 1.7.0, run `test_47_20261231_013150_973679731_2040756`, is 23 pass and 0 fail in 21.692 s. See Closeout.
 **Target:** Hydrogen MCP server and WebServer (libmicrohttpd).
 **Related:** [`mcp.md`](/docs/H/core/subsystems/mcp/mcp.md), [`configuration.md`](/docs/H/core/configuration.md), [`mcp_endpoints.md`](/docs/H/api/mcp/mcp_endpoints.md)
 
@@ -325,7 +325,7 @@ Landed:
 Not in this change:
 
 - The socket refusal, idle-timeout, and suspended-RPC procedures in Testing items 2–6. Test 47 does not open raw sockets or set `ConnectionTimeout` below `RequestTimeoutSeconds`.
-- The limiter table below. That work belongs to LIMITS_HARDENING Phase 1, which uses 4096 slots and a different layout. Do not implement the 32768 sketch from this file.
+- The limiter table below. That work belongs to [LIMITS_HARDENING_PLAN.md](/docs/H/plans/LIMITS_HARDENING_PLAN.md) Phase 1. The approved table is a hash of 32768 slots. The 4096 figure in that plan is only the temporary linear-scan cap in section 1.7a. Do not implement the sketch in this file.
 
 `MCPConfig` grew inside `AppConfig`, and `hydrogen.h` includes that header. The trial ninja rules depend on each `.c` file, not on headers, so `mkq` would keep objects that were compiled against the old layout. The owner runs `zsh -ic 'mkt'`, then `zsh -ic 'mku config_mcp_test_load_mcp_config'`, `zsh -ic 'mku mcp_http_test_start_listen'`, `zsh -ic 'mku web_server_core_test_run_web_server'`, and `zsh -ic 'mkp'`. Test 47 is the blackbox check. `zsh -ic 'mks'` covers the Test 47 script.
 
@@ -337,11 +337,13 @@ Not in this change:
 **What we need:** the per-pod limiter must track every active caller, not 128. Default **32768** slots, configurable.
 
 **Where it is today:**
+
 - `#define MCP_LIMIT_SLOTS 128` (line 14) is a fixed static array of `McpLimitSlot` (used, user_id, kind[16], client*, in_flight, tokens, last_ms). Each slot is about 60 bytes plus the client string.
 - Lookup (lines 61-85) is a linear scan with `strcmp` under one global `mcp_limit_lock`, on every MCP request.
 - There is no eviction. Once 128 distinct (user, kind, client) keys are seen, new callers have no slot.
 
 **How to change it:**
+
 1. Add config `MCP.LimiterSlots` (default 32768, min 128) in the MCP config section. Allocate the table at startup instead of using the static array.
 2. Replace the linear scan with a hash on (user_id, kind, client), using open addressing or buckets, so lookup is O(1). Memory at 32768 is about 3-4 MB per pod.
 3. Evict a slot when `in_flight == 0` and `now - last_ms` is more than 10 min (`MCP.LimiterIdleMs`, default 600000). If the table is full, evict the oldest idle slot. If none is idle, reject the call with 503 and log a warning once per minute.
@@ -350,3 +352,45 @@ Not in this change:
 6. Tests: fill past capacity, check that idle eviction frees slots, and check that in-flight slots are never evicted.
 
 **Interim:** if the hash change slips, raising `MCP_LIMIT_SLOTS` to 4096 alone is safe. Past that, the linear scan under the lock starts to cost real latency.
+
+## Closeout
+
+**Status:** Complete 2026-12-31 (PCT). Test 47 version 1.7.0, run `test_47_20261231_013150_973679731_2040756`, recorded 23 pass and 0 fail in 21.692 s. Each of the eight enabled engines logged `MCP connection limits: max 1000, per IP 1000, idle timeout 300 s`, `MCP polling mode: epoll`, and `Web server polling mode: epoll`. The disabled-MCP run logged the WebServer epoll line only.
+
+Variances:
+
+- Testing items 2–6 stay manual. Test 47 checks the three startup log lines and does not open raw sockets or set `ConnectionTimeout` below `RequestTimeoutSeconds`.
+- `MCP.MaxConnectionsPerIP` default is 1000. The first draft of this plan used 100. The loader still accepts 1–10000.
+- The limiter-table appendix was not implemented.
+- The live Amanapada JSON was not edited. Deploy the binary before adding the three keys.
+- Test 91 failed once on `variableScope` for `opt` in `tests/unity/mocks/mock_libmicrohttpd.c`. The declaration was moved into the loop (file time 01:14 PCT) before this Test 47 run (01:31 PCT). A later `mkp` transcript was not saved.
+- Nothing was committed.
+
+**Accomplished:**
+
+- `MCP.MaxConnections`, `MCP.MaxConnectionsPerIP`, and `MCP.ConnectionTimeout` in `src/config/config_mcp.h` and `src/config/config_mcp.c`, with a strict integer pre-check. Timeout 0 is allowed. Defaults are 1000, 1000, and 300.
+- `src/mcp/mcp_http.c` and `src/webserver/web_server_core.c` use `MHD_USE_EPOLL_INTERNAL_THREAD` when `MHD_is_feature_supported(MHD_FEATURE_EPOLL)` is `MHD_YES`, and log the mode at `LOG_LEVEL_STATE` after a successful start.
+- Unity: `config_mcp_test_load_mcp_config.c`, `mcp_http_test_start_listen.c`, `web_server_core_test_run_web_server.c`. The MHD mock records daemon flags and the three limit options and can force the select fallback. The implementation sitting ran those three binaries at 15/15, 10/10, and 9/9 before the owner rebuilt.
+- Test 47 records `mhd_limits`, `mhd_poll`, and `web_poll`. Checked-in configs omit the keys.
+- Docs: `mcp.md`, `configuration.md`, `mcp_endpoints.md`, `DEPLOYMENT.md`, `test_47_mcp.md`. Schema `tests/artifacts/hydrogen_config_schema.json` has an MCP object with `additionalProperties` true and the three keys.
+
+**Lessons learned:**
+
+- `PROCESS_INT` keeps the previous value for a non-integer and casts a large JSON integer to `int`. The pre-check has to reject those before `PROCESS_INT` stores them.
+- Inserting fields into `MCPConfig` shifts `AppConfig`, because `hydrogen.h` includes that header. Trial ninja rules depend on the `.c` file, so `mkq` keeps objects compiled against the old layout. The owner runs `mkt` after this kind of change.
+- `.lintignore-c` mentions `variableScope` in a comment and does not suppress it. Declare the variable in the tightest scope.
+- `MaxConnectionsPerIP` counts the direct TCP peer. A default of 100 shares one allowance across every client of one proxy address.
+
+**Handoff:**
+
+- Next plan: [LIMITS_HARDENING_PLAN.md](/docs/H/plans/LIMITS_HARDENING_PLAN.md) Phase 1. It is approved and not started. Ship the hash table with default 32768. Do not implement the sketch above, and do not ship the 4096 linear-scan cap unless the hash table slips.
+- The schema already has an MCP object. Merge `LimiterSlots` into it. Do not set `additionalProperties` to false, and do not add the Blobs keys until Phase 3.
+- Another field in `MCPConfig` shifts `AppConfig` again. The owner runs `mkt`, not `mkq`.
+- Phase 4 documentation is still open. WebServer defaults stay 200 / 100 / 60.
+- Leave the live Amanapada JSON alone until the binary that understands the keys is deployed.
+
+**Working Log:**
+
+- 2026-12-31: Connection limits and epoll landed. Per-IP default set to 1000. Limiter appendix left for Limits Hardening Phase 1.
+- 2026-12-31: Test 91 reported `variableScope` on `mock_libmicrohttpd.c`. The `opt` declaration moved into the loop.
+- 2026-12-31: Owner reported Test 47 passed. Run `test_47_20261231_013150_973679731_2040756` is 23/23 on version 1.7.0. Plan archived.

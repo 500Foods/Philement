@@ -29,6 +29,11 @@
  * A smaller MCP.MaxResultBytes lowers the cap. Zero means unset. */
 #define MCP_MAX_RESULT_BYTES_DEFAULT (100 * 1024 * 1024)
 
+/* Per-process caller table. 0 passed to mcp_limit_init selects the default. */
+#define MCP_LIMITER_SLOTS_DEFAULT 32768
+#define MCP_LIMITER_SLOTS_MIN 128
+#define MCP_LIMITER_SLOTS_MAX 65536
+
 typedef struct MCPConfig {
     bool Enabled;
     char *Interface;
@@ -73,6 +78,7 @@ typedef struct MCPConfig {
     int ConnectionMaxInFlight;
     int ConnectionRatePerMinute;
     int ConnectionRateBurst;
+    int LimiterSlots;
     char *ConnectionLimitScope;
     char *ConnectionReplaceUrl;
     bool ExemptPatFromClaims;

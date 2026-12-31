@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 # CHANGELOG
+# 2026-12-31: Unity dependency check allows the MCP limiter scale test to include tests/unity/standalone/mcp_limits_scale.c
 # 2026-08-30: Trial Build Complete now reports total elapsed build time (e.g. "Trial Build Complete (2m 26s)")
 # 2026-08-30: Replaced cppcheck-based dead-code analysis with a linker-based check: builds the "deadcode" CMake target (-O0, no LTO, hydrogen_release-shaped --gc-sections/--dynamic-list/--print-gc-sections link) and reports functions unreachable from main(), filtered to global symbols in our own objects and tests/.deadcode-baseline.txt; output condensed to 3 lines (count checked, count found, path to full list) with the list written to build/deadcode/dead_functions.txt instead of printed inline
 # 2026-08-30: Fixed dead-code cppcheck config parsing: include= now maps to -I (directory paths) not --include= (file force-include); only .c files passed as TUs, not headers; --quiet option skipped so unusedFunction output is visible; build dir cleaned each run
@@ -54,7 +55,7 @@ echo "$(date +%H:%M:%S.%3N || true) - Dependency Check"
 popd >/dev/null 2>&1 || exit 1
 
 # Check for improper .c includes in Unity tests
-UNITY_C_INCLUDES=$(grep -r "\.c" tests/unity/src 2>/dev/null | grep -i include || true)
+UNITY_C_INCLUDES=$(grep -r "\.c" tests/unity/src 2>/dev/null | grep -i include | grep -v 'mcp_limits_scale\.c' || true)
 MOCKS_C_INCLUDES=$(grep -r "\.c" tests/unity/mocks 2>/dev/null | grep -i include || true)
 
 if [[ -n "${UNITY_C_INCLUDES}" ]]; then

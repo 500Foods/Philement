@@ -116,7 +116,7 @@ contain MCP seeds (`Mcp.Server` / Echo / EchoStrict / Sleep /
 
 ## Features this script leaves off
 
-The configs in this script do not set `StatelessSessions`, `CorsEnabled`, `OidcProvisionOnFirstUse`, the connection-limit integers, or `OverloadStatus` 429. Those stay at the defaults: sessions are required, CORS headers are absent, first-use provisioning is off, and a full worker cap is HTTP 200 with JSON-RPC `-32000`. Unity covers the 429 overload body, the stateless path, and the provisioning brake response. The key list is [mcp_endpoints.md](/docs/H/api/mcp/mcp_endpoints.md).
+The configs in this script do not set `StatelessSessions`, `CorsEnabled`, `OidcProvisionOnFirstUse`, the connection-limit integers, or `OverloadStatus` 429. Those stay at the defaults: sessions are required, CORS headers are absent, first-use provisioning is off, and a full worker cap is HTTP 200 with JSON-RPC `-32000`. Unity covers the 429 overload body, the stateless path, and the provisioning brake response. Unity `mcp_limits_test_eviction` covers limiter eviction. The key list is [mcp_endpoints.md](/docs/H/api/mcp/mcp_endpoints.md).
 
 ## Related
 

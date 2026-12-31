@@ -228,6 +228,7 @@ Completed plans (historical). See also [/docs/H/TODO.md](/docs/H/TODO.md) for ac
 - [LUA_55_PLAN_COMPLETE.md](/docs/H/plans/complete/LUA_55_PLAN_COMPLETE.md): Upgrade embedded Lua 5.4 → 5.5
 - [LUA_CLIENT_COMPLETE.md](/docs/H/plans/complete/LUA_CLIENT_COMPLETE.md)
 - [MCP_COMPLETE.md](/docs/H/plans/complete/MCP_COMPLETE.md)
+- [MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md): MCP and WebServer connection limits and epoll (closed 2026-12-31)
 - [NATS_PLAN_COMPLETE.md](/docs/H/plans/complete/NATS_PLAN_COMPLETE.md): NATS client (Phases 0–12, complete 2026-10-06)
 - [MAILRELAY_BLACKBOX_PLAN_COMPLETE.md](/docs/H/plans/complete/MAILRELAY_BLACKBOX_PLAN_COMPLETE.md)
 - [MDNS_UPGRADE_COMPLETE.md](/docs/H/plans/complete/MDNS_UPGRADE_COMPLETE.md): mDNS RFC server + real client (Phases 0–8)

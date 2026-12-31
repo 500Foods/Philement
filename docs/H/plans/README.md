@@ -85,7 +85,7 @@ Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed,
 
 ### [Limits Hardening](/docs/H/plans/LIMITS_HARDENING_PLAN.md)
 
-### [MHD Connection Hardening](/docs/H/plans/MHD_CONNECTION_HARDENING_PLAN.md)
+Approved 2026-12-31. Phase 1 (MCP limiter table) is next. Phases 2–4 have not started.
 
 ---
 
@@ -121,6 +121,7 @@ Full index: [`complete/README.md`](/docs/H/plans/complete/README.md). Highlights
 | Session claims supplement | [SESSION_CLAIMS_SUPPLEMENT_COMPLETE.md](/docs/H/plans/complete/SESSION_CLAIMS_SUPPLEMENT_COMPLETE.md) |
 | Mail Relay blackbox | [MAILRELAY_BLACKBOX_PLAN_COMPLETE.md](/docs/H/plans/complete/MAILRELAY_BLACKBOX_PLAN_COMPLETE.md) |
 | MCP server | [MCP_COMPLETE.md](/docs/H/plans/complete/MCP_COMPLETE.md) |
+| MHD connection limits | [MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md) |
 | MCP uploads | [MCP_UPLOADS_PLAN_COMPLETE.md](/docs/H/plans/complete/MCP_UPLOADS_PLAN_COMPLETE.md) |
 | NATS client | [NATS_PLAN_COMPLETE.md](/docs/H/plans/complete/NATS_PLAN_COMPLETE.md) |
 | mDNS upgrade | [MDNS_UPGRADE_COMPLETE.md](/docs/H/plans/complete/MDNS_UPGRADE_COMPLETE.md) |

@@ -31,6 +31,7 @@ void test_load_mcp_config_discovery_rejected(void);
 void test_load_mcp_config_oauth_binding(void);
 void test_load_mcp_config_overload_status(void);
 void test_load_mcp_config_connection_limits(void);
+void test_load_mcp_config_limiter_slots(void);
 
 static bool load_one_mcp_key(AppConfig *config, const char *key, json_t *value) {
     json_t *root = json_object();
@@ -106,6 +107,7 @@ void test_load_mcp_config_null_root(void) {
     TEST_ASSERT_TRUE(config.mcp.OidcRequireEmailVerified);
     TEST_ASSERT_FALSE(config.mcp.ConnectionPolicyAppliesToHydrogenJWT);
     TEST_ASSERT_EQUAL(200, config.mcp.OverloadStatus);
+    TEST_ASSERT_EQUAL(32768, config.mcp.LimiterSlots);
 
     cleanup_mcp_config(&config.mcp);
 }
@@ -226,6 +228,7 @@ void test_dump_mcp_config_smoke(void) {
     TEST_ASSERT_TRUE(mock_logging_message_contains("MaxConnections: 1000"));
     TEST_ASSERT_TRUE(mock_logging_message_contains("MaxConnectionsPerIP: 1000"));
     TEST_ASSERT_TRUE(mock_logging_message_contains("ConnectionTimeout: 300"));
+    TEST_ASSERT_TRUE(mock_logging_message_contains("LimiterSlots: 32768"));
     cleanup_mcp_config(&config.mcp);
 }
 
@@ -543,6 +546,51 @@ void test_load_mcp_config_oauth_binding(void) {
     cleanup_mcp_config(&config.mcp);
 }
 
+static void expect_limiter_reject(json_t *value) {
+    AppConfig config;
+
+    mock_logging_reset_all();
+    TEST_ASSERT_FALSE(load_one_mcp_key(&config, "LimiterSlots", value));
+    TEST_ASSERT_EQUAL(32768, config.mcp.LimiterSlots);
+    TEST_ASSERT_TRUE(mock_logging_message_contains(
+        "MCP.LimiterSlots must be an integer from 128 to 65536"));
+    cleanup_mcp_config(&config.mcp);
+}
+
+void test_load_mcp_config_limiter_slots(void) {
+    AppConfig config;
+    json_t *root;
+    json_t *mcp;
+    const json_int_t goods[3] = {128, 1024, 65536};
+    size_t i;
+
+    for (i = 0; i < sizeof(goods) / sizeof(goods[0]); i++) {
+        TEST_ASSERT_TRUE(load_one_mcp_key(&config, "LimiterSlots", json_integer(goods[i])));
+        TEST_ASSERT_EQUAL((int)goods[i], config.mcp.LimiterSlots);
+        cleanup_mcp_config(&config.mcp);
+    }
+
+    expect_limiter_reject(json_integer(-1));
+    expect_limiter_reject(json_integer(0));
+    expect_limiter_reject(json_integer(127));
+    expect_limiter_reject(json_integer(65537));
+    expect_limiter_reject(json_integer((json_int_t)4294967296LL));
+    expect_limiter_reject(json_string("32768"));
+    expect_limiter_reject(json_real(32768.5));
+    expect_limiter_reject(json_true());
+    expect_limiter_reject(json_null());
+
+    TEST_ASSERT_TRUE(load_one_mcp_key(&config, "LimiterSlots", json_integer(4096)));
+    TEST_ASSERT_EQUAL(4096, config.mcp.LimiterSlots);
+    root = json_object();
+    mcp = json_object();
+    json_object_set_new(root, "MCP", mcp);
+    TEST_ASSERT_TRUE(load_mcp_config(root, &config));
+    TEST_ASSERT_EQUAL(32768, config.mcp.LimiterSlots);
+    json_decref(root);
+    cleanup_mcp_config(&config.mcp);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_load_mcp_config_null_config);
@@ -560,5 +608,6 @@ int main(void) {
     RUN_TEST(test_load_mcp_config_oauth_binding);
     RUN_TEST(test_load_mcp_config_overload_status);
     RUN_TEST(test_load_mcp_config_connection_limits);
+    RUN_TEST(test_load_mcp_config_limiter_slots);
     return UNITY_END();
 }

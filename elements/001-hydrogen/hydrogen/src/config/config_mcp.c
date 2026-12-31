@@ -47,6 +47,7 @@ void mcp_config_apply_defaults(MCPConfig *config) {
     config->ConnectionMaxInFlight = 0;
     config->ConnectionRatePerMinute = 0;
     config->ConnectionRateBurst = 0;
+    config->LimiterSlots = MCP_LIMITER_SLOTS_DEFAULT;
     config->ConnectionLimitScope = strdup("account_client");
     config->ConnectionReplaceUrl = strdup("");
     config->ExemptPatFromClaims = false;
@@ -327,6 +328,9 @@ bool load_mcp_config(json_t *root, AppConfig *config) {
     success = success && PROCESS_BOOL(root, mcp, ConnectionPolicyAppliesToHydrogenJWT,
                                       "MCP.ConnectionPolicyAppliesToHydrogenJWT", "MCP");
     success = success && PROCESS_INT(root, mcp, OverloadStatus, "MCP.OverloadStatus", "MCP");
+    success = success && config_process_bounded_int(root, "MCP", "LimiterSlots",
+                                                    MCP_LIMITER_SLOTS_MIN, MCP_LIMITER_SLOTS_MAX,
+                                                    &mcp->LimiterSlots);
 
     if (success) {
         json_t *section = json_is_object(root) ? json_object_get(root, "MCP") : NULL;
@@ -512,6 +516,7 @@ void dump_mcp_config(const MCPConfig *config) {
     log_this(SR_CONFIG_CURRENT, "  ConnectionRatePerMinute: %d", LOG_LEVEL_DEBUG, 1,
              config->ConnectionRatePerMinute);
     log_this(SR_CONFIG_CURRENT, "  ConnectionRateBurst: %d", LOG_LEVEL_DEBUG, 1, config->ConnectionRateBurst);
+    log_this(SR_CONFIG_CURRENT, "  LimiterSlots: %d", LOG_LEVEL_DEBUG, 1, config->LimiterSlots);
     log_this(SR_CONFIG_CURRENT, "  ConnectionLimitScope: %s", LOG_LEVEL_DEBUG, 1,
              config->ConnectionLimitScope ? config->ConnectionLimitScope : "(null)");
     log_this(SR_CONFIG_CURRENT, "  ConnectionReplaceUrl: %s", LOG_LEVEL_DEBUG, 1,

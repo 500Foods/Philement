@@ -4,6 +4,7 @@
 #include <unity/mocks/mock_libmicrohttpd.h>
 #include <unity/mocks/mock_logging.h>
 #include <src/mcp/mcp_http.h>
+#include <src/mcp/mcp_limits.h>
 #include <src/config/config_mcp.h>
 
 static MCPConfig cfg;
@@ -19,6 +20,7 @@ void test_mcp_start_listen_ipv6(void);
 void test_mcp_start_listen_zero_pool(void);
 void test_mcp_fill_bind_addr_null(void);
 void test_mcp_start_listen_select_fallback(void);
+void test_mcp_start_listen_limiter_alloc_failure(void);
 
 static void apply_ok_cfg(void) {
     memset(&cfg, 0, sizeof(cfg));
@@ -28,6 +30,7 @@ static void apply_ok_cfg(void) {
 }
 
 void setUp(void) {
+    mcp_limit_reset();
     mock_mhd_reset_all();
     mock_logging_reset_all();
     apply_ok_cfg();
@@ -37,6 +40,7 @@ void setUp(void) {
 
 void tearDown(void) {
     mcp_stop_listen();
+    mcp_limit_reset();
     cleanup_mcp_config(&cfg);
     mock_mhd_reset_all();
 }
@@ -46,19 +50,32 @@ void test_mcp_start_listen_null(void) {
 }
 
 void test_mcp_start_listen_bind_failure(void) {
+    McpLimitSnapshot snap;
+
     mock_mhd_set_start_daemon_should_fail(true);
     TEST_ASSERT_FALSE(mcp_start_listen(&cfg));
     TEST_ASSERT_FALSE(mcp_is_listening());
+    mcp_limit_snapshot(&snap);
+    TEST_ASSERT_EQUAL_INT(0, snap.capacity);
 }
 
 void test_mcp_start_listen_daemon_info_failure(void) {
+    McpLimitSnapshot snap;
+
     TEST_ASSERT_FALSE(mcp_start_listen(&cfg));
     TEST_ASSERT_FALSE(mcp_is_listening());
+    mcp_limit_snapshot(&snap);
+    TEST_ASSERT_EQUAL_INT(0, snap.capacity);
 }
 
 void test_mcp_start_listen_success_pool(void) {
+    McpLimitSnapshot snap;
+
+    cfg.LimiterSlots = 256;
     mock_mhd_set_daemon_info_result(&daemon_info);
     TEST_ASSERT_TRUE(mcp_start_listen(&cfg));
+    mcp_limit_snapshot(&snap);
+    TEST_ASSERT_EQUAL_INT(256, snap.capacity);
     TEST_ASSERT_TRUE(mcp_is_listening());
     TEST_ASSERT_EQUAL(6, mcp_http_thread_pool_size());
     TEST_ASSERT_TRUE((mock_mhd_get_last_daemon_flags() & MHD_USE_EPOLL) != 0);
@@ -71,6 +88,20 @@ void test_mcp_start_listen_success_pool(void) {
     mcp_stop_listen();
     TEST_ASSERT_FALSE(mcp_is_listening());
     TEST_ASSERT_EQUAL(0, mcp_http_thread_pool_size());
+    mcp_limit_snapshot(&snap);
+    TEST_ASSERT_EQUAL_INT(256, snap.capacity);
+}
+
+void test_mcp_start_listen_limiter_alloc_failure(void) {
+    McpLimitSnapshot snap;
+
+    mcp_limit_set_alloc_failure(1);
+    TEST_ASSERT_FALSE(mcp_start_listen(&cfg));
+    TEST_ASSERT_FALSE(mcp_is_listening());
+    mcp_limit_snapshot(&snap);
+    TEST_ASSERT_EQUAL_INT(0, snap.capacity);
+    TEST_ASSERT_TRUE(mock_logging_message_contains(
+        "Cannot listen: MCP limiter allocation failed for 32768 slots"));
 }
 
 void test_mcp_start_listen_invalid_interface(void) {
@@ -137,6 +168,7 @@ int main(void) {
     RUN_TEST(test_mcp_start_listen_ipv6);
     RUN_TEST(test_mcp_start_listen_zero_pool);
     RUN_TEST(test_mcp_start_listen_select_fallback);
+    RUN_TEST(test_mcp_start_listen_limiter_alloc_failure);
     RUN_TEST(test_mcp_fill_bind_addr_null);
     return UNITY_END();
 }

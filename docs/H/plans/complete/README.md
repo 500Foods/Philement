@@ -63,6 +63,7 @@ Active plans folder: [`/docs/H/plans/`](/docs/H/plans/).
 | [MAILRELAY_PLAN_COMPLETE.md](/docs/H/plans/complete/MAILRELAY_PLAN_COMPLETE.md) | Mail Relay subsystem (outbound, templates, API, Lua, OTP, events, inbound, security) |
 | [MDNS_UPGRADE_COMPLETE.md](/docs/H/plans/complete/MDNS_UPGRADE_COMPLETE.md) | mDNS RFC 6762/6763 server + real client (Phases 0–8) |
 | [MCP_COMPLETE.md](/docs/H/plans/complete/MCP_COMPLETE.md) | MCP server (Streamable HTTP + Lua) |
+| [MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md) | MCP and WebServer connection limits and epoll (closed 2026-12-31) |
 | [MCP_UPLOADS_PLAN_COMPLETE.md](/docs/H/plans/complete/MCP_UPLOADS_PLAN_COMPLETE.md) | Signed uploads, SSRF-safe URL import and optional MCP upload extensions (Hydrogen complete 2026 Dec 30) |
 | [NATS_PLAN_COMPLETE.md](/docs/H/plans/complete/NATS_PLAN_COMPLETE.md) | NATS client (Phases 0–12, complete 2026-10-06) |
 | [MIGRATIONS_COMPLETE.md](/docs/H/plans/complete/MIGRATIONS_COMPLETE.md) | Migration performance |

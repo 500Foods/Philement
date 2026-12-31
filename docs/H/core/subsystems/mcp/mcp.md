@@ -172,9 +172,25 @@ controls. All live under the `"MCP"` JSON key.
 | `MaxConnections` | `1000` | Per-pod libmicrohttpd connection limit (1–10000). A connection over the limit is closed, not answered with HTTP 429. Restart required. |
 | `MaxConnectionsPerIP` | `1000` | Per-pod limit for one direct TCP peer (1–10000). libmicrohttpd does not read `X-Forwarded-For`. Behind a reverse proxy, every client that arrives through the same proxy address shares this allowance, so keep it at 1000 or more. Restart required. |
 | `ConnectionTimeout` | `300` | Seconds of inactivity before libmicrohttpd closes the socket. `0` disables the timeout. The maximum is 3600. Reading or writing resets the timer. A suspended RPC does not time out. This is separate from `ConnectionMaxInFlight` and `ConnectionRatePerMinute`. Restart required. |
+| `LimiterSlots` | `32768` | Entries in the per-process caller hash table (128–65536). Restart required. The table is still allocated when `ConnectionMaxInFlight` and `ConnectionRatePerMinute` are both 0. |
 | `AllowedOrigins` | `[]` | Exact-match allowlist for a **present** `Origin` header (browser DNS-rebinding mitigation). Empty means only no-`Origin` or same-origin traffic is accepted. Non-browser agents send no `Origin` and are always allowed. |
 | `SessionIdleTimeoutSeconds` | `900` | Reaper interval for the session→subject table. Abandoned sessions expire after this many seconds of inactivity. |
 | `MaxSessions` | `256` | Hard cap on concurrent session entries. A new `initialize` beyond this is rejected with JSON-RPC error `-32001`. |
+
+### Per-process caller table
+
+`LimiterSlots` is one open-addressing hash table per process, guarded by a single mutex. Lookup, eviction, and token updates happen under that lock. The table is fixed at startup and is not shared with other pods.
+
+Each stored caller is 72 bytes plus a 4-byte hash-index cell. When the capacity is a power of two the index adds 8 bytes, so the fixed cost is 80 bytes per slot before the client-id string.
+
+| Capacity | Hash cells | Fixed memory at 80 bytes/slot | With 36-character client strings (37 bytes including NUL) |
+| ---: | ---: | ---: | ---: |
+| 128 | 256 | 10,240 bytes (10 KiB) | 14,976 bytes (about 14.6 KiB) |
+| 4096 | 8192 | 327,680 bytes (320 KiB) | 479,232 bytes (468 KiB) |
+| 32768 (default) | 65536 | 2,621,440 bytes (2.5 MiB) | 3,833,856 bytes (about 3.66 MiB) per pod |
+| 65536 (maximum) | 131072 | 5,242,880 bytes (5 MiB) | 7,667,712 bytes (about 7.31 MiB) per pod |
+
+A caller with no request in flight leaves after 10 minutes, or longer when the rate-bucket refill takes longer than that. A full table evicts the least recently used caller that has no request in flight. The first pressure warning is `MCP limiter pressure: reason=%s used=%d capacity=%d lru_evictions=%llu suppressed=%llu; consider raising MCP.LimiterSlots`, at most once a minute.
 
 ### Environment Variable Substitution
 
@@ -1012,6 +1028,8 @@ All MCP log lines are tagged `[MCP]`. Watch startup readiness, bind failures,
 auth rejections, and dispatch timeouts. Enable debug-level logging to see
 per-request envelope details (but never full tokens — MCP does not log
 `Authorization` header contents).
+
+`MCP limiter initialized: slots=%d` is logged when the caller table is allocated. `MCP limiter pressure: reason=%s used=%d capacity=%d lru_evictions=%llu suppressed=%llu; consider raising MCP.LimiterSlots` is logged at most once a minute. Neither line includes a user id, client id, or token.
 
 ---
 

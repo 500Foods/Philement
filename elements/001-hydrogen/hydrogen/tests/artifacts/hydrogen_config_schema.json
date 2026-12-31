@@ -1717,6 +1717,13 @@
                     "maximum": 3600,
                     "default": 300,
                     "description": "Seconds of inactivity before libmicrohttpd closes the connection. 0 disables the timeout. Restart required."
+                },
+                "LimiterSlots": {
+                    "type": "integer",
+                    "minimum": 128,
+                    "maximum": 65536,
+                    "default": 32768,
+                    "description": "Entries in the per-process MCP caller table. Restart required."
                 }
             }
         }

@@ -96,6 +96,12 @@ bool process_bool_config(json_t* root, ConfigValue value, const char* path,
 bool process_int_config(json_t* root, ConfigValue value, const char* path,
                        const char* section);
 
+/* Require section.key, when present, to be an integer in [min, max].
+ * Absent keys keep *out and go through process_config_value.
+ * The body is config_bounded.c. */
+bool config_process_bounded_int(json_t *root, const char *section, const char *key,
+                                int min_value, int max_value, int *out);
+
 // Process float configuration
 bool process_float_config(json_t* root, ConfigValue value, const char* path,
                          const char* section);
