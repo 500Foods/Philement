@@ -202,7 +202,7 @@ The watchdog's startup log line shows the effective bounds:
 
 - A secondary admin MySQL connection for KILL (today's `mysql_kill` on the same connection can block the watchdog thread if the socket is dead).
 - Loading `mysql_errno` for proper numeric classification (today's MySQL classification is substring-based on the error message).
-- A server-wide per-query timeout knob. Conduit copies the cache entry's `timeout_seconds` onto the submitted query. That value is `queries.query_timeout` in milliseconds, converted to seconds when the cache loads. Zero still uses the worker's 30 second default.
+- A server-wide per-query timeout knob. Conduit copies the cache entry's `timeout_seconds` onto the submitted query. That value is `queries.query_timeout` in milliseconds, converted to seconds when the cache loads. A positive value rounds up to whole seconds, so 1–999 ms becomes 1 second. Zero or a negative value stays 0, and the worker uses its 30 second default. When a loaded query's stored timeout is from 1 to 999 milliseconds, bootstrap logs one `LOG_LEVEL_ALERT` for that query. The message names the queue and the query ref, says the value is under 1000 ms, and states that `query_timeout` is stored in milliseconds. It does not include SQL text or parameters. A later successful bootstrap warns again. Query execution does not warn. The cached seconds are unchanged.
 
 ## Runtime QueryRef transactions
 

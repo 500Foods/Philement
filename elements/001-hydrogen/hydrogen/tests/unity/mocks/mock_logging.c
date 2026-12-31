@@ -178,13 +178,31 @@ bool mock_logging_message_contains(const char* substring) {
     bool found = false;
     for (size_t i = 0; i < mock_history_count; i++) {
         size_t idx = (mock_history_start + i) % MOCK_LOG_HISTORY_SIZE;
-        if (strstr(mock_history[idx], substring) != NULL) {
+        if (strstr(mock_history[idx], substring)) {
             found = true;
             break;
         }
     }
     pthread_mutex_unlock(&mock_log_mutex);
     return found;
+}
+
+/* Count history entries that contain substring. The ring is mutex-protected. */
+int mock_logging_count_messages(const char *substring) {
+    int count = 0;
+
+    if (!substring) {
+        return 0;
+    }
+    pthread_mutex_lock(&mock_log_mutex);
+    for (size_t i = 0; i < mock_history_count; i++) {
+        size_t idx = (mock_history_start + i) % MOCK_LOG_HISTORY_SIZE;
+        if (strstr(mock_history[idx], substring)) {
+            count++;
+        }
+    }
+    pthread_mutex_unlock(&mock_log_mutex);
+    return count;
 }
 
 // Get last priority

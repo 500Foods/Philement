@@ -9,6 +9,7 @@
 
 #include <unity/mocks/mock_system.h>
 #include <unity/mocks/mock_database_engine.h>
+#include <unity/mocks/mock_logging.h>
 
 #include "unity.h"
 
@@ -48,6 +49,7 @@ void test_parameters_json_allocation_failure(void);
 void test_query_execution_failure(void);
 void test_successful_execution_no_qtc(void);
 void test_successful_execution_with_qtc(void);
+void test_qtc_short_timeout_warning(void);
 void test_qtc_add_entry_failure(void);
 void test_migration_tracking_available(void);
 void test_migration_tracking_installed(void);
@@ -515,77 +517,140 @@ void test_successful_execution_no_qtc(void) {
     database_subsystem_shutdown();
 }
 
-// Test: Successful execution with QTC population (lines 106-111, 142-166)
-void test_successful_execution_with_qtc(void) {
-    database_subsystem_init();
-    
-    DatabaseQueue* queue = calloc(1, sizeof(DatabaseQueue));
-    if (!queue) return;
-    queue->is_lead_queue = true;
-    queue->database_name = strdup("test_success_qtc");
-    queue->bootstrap_query = strdup("SELECT 1");  // Add missing bootstrap query
+static DatabaseQueue *lead_bootstrap_queue(const char *name, DatabaseHandle **out_conn) {
+    DatabaseQueue *queue = calloc(1, sizeof(*queue));
 
-    // cppcheck-suppress nullPointerOutOfMemory
+    if (!queue || !out_conn) {
+        free(queue);
+        return NULL;
+    }
+    queue->is_lead_queue = true;
+    queue->database_name = strdup(name);
+    queue->bootstrap_query = strdup("SELECT 1");
     pthread_mutex_init(&queue->connection_lock, NULL);
-    // cppcheck-suppress nullPointerOutOfMemory
     pthread_mutex_init(&queue->bootstrap_lock, NULL);
-    // cppcheck-suppress nullPointerOutOfMemory
     pthread_cond_init(&queue->bootstrap_cond, NULL);
 
-    DatabaseHandle* conn = calloc(1, sizeof(DatabaseHandle));
+    DatabaseHandle *conn = calloc(1, sizeof(*conn));
     if (!conn) {
         free(queue->database_name);
         free(queue->bootstrap_query);
+        pthread_mutex_destroy(&queue->connection_lock);
+        pthread_mutex_destroy(&queue->bootstrap_lock);
+        pthread_cond_destroy(&queue->bootstrap_cond);
         free(queue);
-        return;
+        return NULL;
     }
-    // cppcheck-suppress nullPointerOutOfMemory
     conn->engine_type = DB_ENGINE_POSTGRESQL;
-    // cppcheck-suppress nullPointerOutOfMemory
     conn->designator = strdup("mock_conn");
     pthread_mutex_init(&conn->connection_lock, NULL);
-    // cppcheck-suppress nullPointerOutOfMemory
     queue->persistent_connection = conn;
-    // cppcheck-suppress nullPointerOutOfMemory
     queue->is_connected = true;
+    *out_conn = conn;
+    return queue;
+}
 
-    // JSON with QTC fields and migration
-    const char* json_data = "["
+static void lead_bootstrap_queue_free(DatabaseQueue *queue, DatabaseHandle *conn) {
+    if (queue && queue->query_cache) {
+        query_cache_destroy(queue->query_cache, NULL);
+    }
+    if (queue) {
+        free(queue->database_name);
+        free(queue->bootstrap_query);
+        pthread_mutex_destroy(&queue->connection_lock);
+        pthread_mutex_destroy(&queue->bootstrap_lock);
+        pthread_cond_destroy(&queue->bootstrap_cond);
+        free(queue);
+    }
+    if (conn) {
+        free(conn->designator);
+        pthread_mutex_destroy(&conn->connection_lock);
+        free(conn);
+    }
+}
+
+static void assert_cached_seconds(DatabaseQueue *queue, int query_ref, int seconds) {
+    QueryCacheEntry *entry = query_cache_lookup(queue->query_cache, query_ref, NULL);
+
+    TEST_ASSERT_NOT_NULL(entry);
+    if (entry) {
+        TEST_ASSERT_EQUAL_INT(seconds, entry->timeout_seconds);
+    }
+}
+
+/* Test: Successful execution with QTC population */
+void test_successful_execution_with_qtc(void) {
+    DatabaseHandle *conn = NULL;
+    const char *json_data = "["
         "{\"ref\": 1001, \"query\": \"SELECT * FROM users\", \"name\": \"Users Query\", \"queue\": 3, \"timeout\": 30, \"type\": 0},"
         "{\"type\": 1000, \"ref\": 10}"
     "]";
+    DatabaseQueue *queue;
+
+    database_subsystem_init();
+    queue = lead_bootstrap_queue("test_success_qtc", &conn);
+    if (!queue) {
+        database_subsystem_shutdown();
+        return;
+    }
     mock_database_engine_set_execute_json_data(json_data);
     mock_database_engine_set_execute_result(true);
-
     database_queue_execute_bootstrap_query(queue);
 
-    // Verify QTC created and populated
     TEST_ASSERT_NOT_NULL(queue->query_cache);
     TEST_ASSERT_EQUAL(1, query_cache_get_entry_count(queue->query_cache));
-
-    // Verify migration
     TEST_ASSERT_EQUAL(10, queue->latest_loaded_migration);
-    // cppcheck-suppress nullPointerOutOfMemory
     TEST_ASSERT_EQUAL(0, queue->latest_applied_migration);
-    // cppcheck-suppress nullPointerOutOfMemory
     TEST_ASSERT_FALSE(queue->empty_database);
-    // cppcheck-suppress nullPointerOutOfMemory
     TEST_ASSERT_TRUE(queue->bootstrap_completed);
 
-    // Cleanup QTC
-    query_cache_destroy(queue->query_cache, NULL);
+    lead_bootstrap_queue_free(queue, conn);
+    database_subsystem_shutdown();
+}
 
-    free(queue->database_name);
-    free(queue->bootstrap_query);
-    // cppcheck-suppress nullPointerOutOfMemory
-    if (conn->designator) free(conn->designator);
-    pthread_mutex_destroy(&conn->connection_lock);
-    free(conn);
-    pthread_mutex_destroy(&queue->connection_lock);
-    pthread_mutex_destroy(&queue->bootstrap_lock);
-    pthread_cond_destroy(&queue->bootstrap_cond);
-    free(queue);
-    
+/* Rows 101 and 102 store a timeout under 1000 ms. 106 is type 1002 and is not cached. */
+void test_qtc_short_timeout_warning(void) {
+    DatabaseHandle *conn = NULL;
+    const char *json_data = "["
+        "{\"ref\": 101, \"query\": \"SELECT 1\", \"name\": \"A\", \"queue\": 0, \"timeout\": 15, \"type\": 0},"
+        "{\"ref\": 102, \"query\": \"SELECT 1\", \"name\": \"B\", \"queue\": 0, \"TIMEOUT\": 999, \"type\": 0},"
+        "{\"ref\": 103, \"query\": \"SELECT 1\", \"name\": \"C\", \"queue\": 0, \"timeout\": 0, \"type\": 0},"
+        "{\"ref\": 104, \"query\": \"SELECT 1\", \"name\": \"D\", \"queue\": 0, \"timeout\": 1000, \"type\": 0},"
+        "{\"ref\": 105, \"query\": \"SELECT 1\", \"name\": \"E\", \"queue\": 0, \"timeout\": -5, \"type\": 0},"
+        "{\"ref\": 106, \"query\": \"SELECT 1\", \"name\": \"F\", \"queue\": 0, \"timeout\": 30, \"type\": 1002}"
+    "]";
+    DatabaseQueue *queue;
+
+    database_subsystem_init();
+    queue = lead_bootstrap_queue("test_short_timeout", &conn);
+    if (!queue) {
+        database_subsystem_shutdown();
+        return;
+    }
+    mock_logging_reset_all();
+    mock_database_engine_set_execute_json_data(json_data);
+    mock_database_engine_set_execute_result(true);
+    database_queue_execute_bootstrap_query(queue);
+
+    TEST_ASSERT_EQUAL(5, query_cache_get_entry_count(queue->query_cache));
+    assert_cached_seconds(queue, 101, 1);
+    assert_cached_seconds(queue, 102, 1);
+    assert_cached_seconds(queue, 103, 0);
+    assert_cached_seconds(queue, 104, 1);
+    assert_cached_seconds(queue, 105, 0);
+    TEST_ASSERT_NULL(query_cache_lookup(queue->query_cache, 106, NULL));
+    TEST_ASSERT_TRUE(mock_logging_message_contains("Query 101 has query_timeout 15 ms, under 1000 ms"));
+    TEST_ASSERT_TRUE(mock_logging_message_contains("Query 102 has query_timeout 999 ms, under 1000 ms"));
+    TEST_ASSERT_FALSE(mock_logging_message_contains("Query 103 has query_timeout"));
+    TEST_ASSERT_FALSE(mock_logging_message_contains("Query 104 has query_timeout"));
+    TEST_ASSERT_FALSE(mock_logging_message_contains("Query 105 has query_timeout"));
+    TEST_ASSERT_FALSE(mock_logging_message_contains("Query 106 has query_timeout"));
+    TEST_ASSERT_EQUAL_INT(2, mock_logging_count_messages("under 1000 ms"));
+
+    database_queue_execute_bootstrap_query(queue);
+    TEST_ASSERT_EQUAL_INT(4, mock_logging_count_messages("under 1000 ms"));
+
+    lead_bootstrap_queue_free(queue, conn);
     database_subsystem_shutdown();
 }
 
@@ -891,6 +956,7 @@ int main(void) {
     RUN_TEST(test_query_execution_failure);
     RUN_TEST(test_successful_execution_no_qtc);
     RUN_TEST(test_successful_execution_with_qtc);
+    RUN_TEST(test_qtc_short_timeout_warning);
     RUN_TEST(test_migration_tracking_available);
     RUN_TEST(test_migration_tracking_installed);
     RUN_TEST(test_migration_tracking_mixed);

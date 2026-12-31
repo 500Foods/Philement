@@ -43,6 +43,20 @@ int query_timeout_ms_to_seconds(int timeout_ms) {
 }
 
 /*
+ * Warn once per cached query whose stored timeout is under one second.
+ * Callers pass the original millisecond value. The cache stores only seconds.
+ */
+void database_bootstrap_warn_short_timeout(const char *dqm_label, int query_ref,
+                                           long long timeout_ms, int effective_seconds) {
+    if (timeout_ms < 1 || timeout_ms > 999) {
+        return;
+    }
+    log_this(dqm_label,
+             "Query %d has query_timeout %lld ms, under 1000 ms; effective timeout is %d s. query_timeout is stored in milliseconds",
+             LOG_LEVEL_ALERT, 3, query_ref, timeout_ms, effective_seconds);
+}
+
+/*
  * Execute bootstrap query
  * This ALWAYS loads migration information (AVAIL/LOAD/APPLY)
  * This ALWAYS populates QTC with query templates for Conduit and migrations
@@ -344,8 +358,9 @@ void database_queue_execute_bootstrap_query(DatabaseQueue* db_queue) {
 
                                      if (entry && db_queue->query_cache) {
                                          if (query_cache_add_entry(db_queue->query_cache, entry, dqm_label)) {
-                                            //  log_this(dqm_label, "Added QTC entry: ref=%d, type=%d, queue=%s",
-                                            //          LOG_LEVEL_DEBUG, 3, query_ref, query_type, queue_type_str);
+                                             database_bootstrap_warn_short_timeout(dqm_label, query_ref,
+                                                 (long long)json_integer_value(timeout_seconds_obj),
+                                                 timeout_seconds);
                                          } else {
                                              log_this(dqm_label, "Failed to add QTC entry: ref=%d", LOG_LEVEL_ERROR, 1, query_ref);
                                              query_cache_entry_destroy(entry);

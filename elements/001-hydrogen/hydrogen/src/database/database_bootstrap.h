@@ -21,6 +21,14 @@ typedef struct DatabaseQueue DatabaseQueue;
 int query_timeout_ms_to_seconds(int timeout_ms);
 
 /*
+ * Log one alert when a stored query_timeout is 1–999 ms.
+ * The cache still keeps the converted seconds. 0, negative, and
+ * values of 1000 ms or more are silent.
+ */
+void database_bootstrap_warn_short_timeout(const char *dqm_label, int query_ref,
+                                           long long timeout_ms, int effective_seconds);
+
+/*
  * Execute bootstrap query after successful Lead DQM connection
  * This ALWAYS loads migration information (AVAIL/LOAD/APPLY)
  * This ALWAYS populates QTC with query templates for Conduit and migrations

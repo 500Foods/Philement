@@ -188,6 +188,10 @@ To end every stored JWT for one account after that account's claims change, the 
 
 Amanapada's logout is a separate review. A separate membership lifecycle plan covers invitations, role changes, and a Cancelled status that frees the account. Each of those changes ends that account's JWT sessions by running QueryRef #020. That lifecycle is not part of Hydrogen. The design note is [Revocation](/docs/H/plans/complete/SESSION_CLAIMS_COMPLETE.md#4-revocation).
 
+### Query timeouts
+
+`queries.query_timeout` is milliseconds. Bootstrap converts a positive value to whole seconds, rounding up, and stores that on the query cache. Zero or a negative value stays 0, and the worker then uses its 30 second default. A stored value from 1 to 999 milliseconds logs one warning for that query when the cache loads. The warning and the conversion are described in [Database](/docs/H/core/subsystems/database/database.md).
+
 ## Using Environment Variables
 
 Hydrogen supports using environment variables in your configuration file, providing flexibility and security for sensitive settings.

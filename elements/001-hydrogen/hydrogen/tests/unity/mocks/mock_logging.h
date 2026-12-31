@@ -43,5 +43,6 @@ const char* mock_logging_get_last_message(void);
 int mock_logging_get_last_priority(void);
 void mock_logging_set_expected_calls(int count);
 bool mock_logging_message_contains(const char* substring);
+int mock_logging_count_messages(const char *substring);
 
 #endif // MOCK_LOGGING_H

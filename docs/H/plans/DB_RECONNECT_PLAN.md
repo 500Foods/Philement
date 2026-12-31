@@ -24,6 +24,7 @@ Rule: new behavior is project- and database-agnostic and controlled by config. D
 > "In general a database connection needs to be retried and if ultimately unsuccessful it should stop accepting connections I'd imagine?"
 
 Two parts:
+
 1. **Retry.** A lost connection is reconnected with jittered exponential backoff, on every queue and every engine.
 2. **Stop accepting.** If a required database stays down past a threshold, the pod reports not-ready, so Kubernetes and Traefik stop sending it traffic. Requests that still arrive get a fast 503 with `Retry-After`. Liveness stays OK. The pod becomes ready again by itself once it reconnects.
 
@@ -34,6 +35,7 @@ Paths are relative to `elements/001-hydrogen/hydrogen/`.
 ### 3.1 Heartbeat does not reconnect a dead connection
 
 `src/database/dbqueue/heartbeat.c`, `database_queue_perform_heartbeat` (line 367):
+
 - If `persistent_connection` exists, it calls `database_engine_health_check`. On failure it sets `is_connected = false`. It does **not** set `need_reconnect`, and it does not close or clear the dead handle.
 - `need_reconnect = true` only when `persistent_connection` is NULL, or when its mutex looks corrupted.
 - Only then does it call `database_queue_check_connection`.
@@ -44,10 +46,12 @@ This is the bug behind the incident.
 ### 3.2 The worker loop
 
 `src/database/dbqueue/process.c`, `database_queue_worker_thread`:
+
 - Each queue (Lead, slow, medium, fast, cache) has one worker thread. The loop calls `database_queue_perform_heartbeat` when `heartbeat_interval_seconds` has passed. That interval is hard-coded to 30 in `create_lead_api.c` line 60 and `create_worker.c` line 75.
 - The same thread runs `database_queue_process_single_query`.
 
 `database_queue_process_single_query`:
+
 - If `persistent_connection` exists, it executes the query even when the connection is dead. The dead handle stays non-NULL, so every query fails with a transport error.
 - If there is no handle, it retries `database_queue_check_connection` only for `mysql://` connection strings. Otherwise it falls into the "simulate processing time" branch, and the waiter gets no result until its timeout.
 - Failures are returned as they are. There is no reconnect and no retry.
@@ -55,11 +59,13 @@ This is the bug behind the incident.
 ### 3.3 Engine retry does not reconnect
 
 `src/database/database_engine.c`, `database_engine_execute`:
+
 - Retries only when `request->max_retries > 0`. The default is 0, and the incident logs show `failed after 1 attempt(s)`.
 - A retry calls the engine again on the **same** handle. It never reconnects, so retrying a dead connection cannot succeed.
 - It retries `DB_ERR_TRANSPORT` and `DB_ERR_TIMEOUT`, and sleeps 1, 2, 4, ... seconds (capped at 30) between attempts.
 
 Error classification (`DatabaseErrorClass` in `src/database/database.h`):
+
 - PostgreSQL `src/database/postgresql/query.c`: `PQexec` returning NULL gives `DB_ERR_TRANSPORT`. By SQLSTATE: `08` gives TRANSPORT; `40` and `53` give TRANSPORT; `57` gives TIMEOUT.
 - The incident's `FATAL: terminating connection due to administrator command` came back as a result with SQLSTATE class 57, and was logged as `(other)`. So it was not classed as a connection loss.
 - PostgreSQL runs `SET statement_timeout` before each query. On a dead connection that fails first (`Failed to set statement timeout`), and the failure is ignored.
@@ -76,6 +82,7 @@ Prepared statements: `database_engine_cleanup_connection` (`database_engine.c` l
 ### 3.4 Readiness only reflects startup
 
 `src/api/system/readiness/readiness.c`, `handle_system_readiness_request`:
+
 - `ready = (server_ready != 0) || (db_ready && readiness.expected > 0)`.
 - `server_ready` is set once, when all Lead queues finish startup, and is never cleared afterwards.
 - So after startup, readiness stays 200 even if every database connection is dead.
@@ -105,7 +112,7 @@ Prepared statements: `database_engine_cleanup_connection` (`database_engine.c` l
 New optional object `Databases.Reconnect`, plus optional per-connection keys. All keys are optional. With the defaults below, reconnect is on. A deployment that wants today's behavior sets `Databases.Reconnect.Enabled: false`.
 
 | Key | Type | Default | Validation |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `Databases.Reconnect.Enabled` | bool | `true` from the first release | Turns on reconnect, query retry-once, and connection-state tracking. Set `false` to keep the old behavior. |
 | `Databases.Reconnect.InitialDelayMs` | int | `250` | 50–10000 |
 | `Databases.Reconnect.MaxDelayMs` | int | `5000` | ≥ InitialDelayMs, ≤ 300000 |
@@ -121,6 +128,7 @@ New optional object `Databases.Reconnect`, plus optional per-connection keys. Al
 | `Databases.Connections[].Reconnect` | bool | value of `Enabled` | Per-database override. |
 
 Validation rules, in `src/config/config_databases.c`, next to the existing `PROCESS_INT`/`PROCESS_BOOL` reads:
+
 - Wrong type or out of range: log ERROR `Config: Databases.Reconnect.<Key>=<value> is invalid (<reason>); using default <default>` and use the default. Do not refuse to start, so a typo cannot take a deployment down.
 - `ReadinessDrain: true` with `Enabled: false`: log ALERT `Config: Databases.Reconnect.ReadinessDrain needs Databases.Reconnect.Enabled; drain disabled` and treat drain as false.
 - If the effective `HeartbeatSeconds` is greater than `UnavailableAfterSeconds` / 2, log ALERT `Config: Databases.Reconnect.HeartbeatSeconds=<h> delays detection beyond half of UnavailableAfterSeconds=<u>`. Keep the configured values, since both are still valid on their own.
@@ -138,6 +146,7 @@ Each `DatabaseQueue` gets these fields, used only when reconnect is enabled for 
 `conn_state`, `reconnect_attempts`, `next_reconnect_at_ms`, `disconnected_since` (0 when connected), `last_error` (short text).
 
 States:
+
 - **CONNECTED**: handle exists and last health check or query succeeded.
 - **LOST**: the handle exists but is dead, or a query failed with a connection-class error. Entered from the heartbeat or the query path.
 - **BACKOFF**: the dead handle has been cleaned up, and the next attempt is scheduled at `next_reconnect_at_ms`.
@@ -145,6 +154,7 @@ States:
 - Back to **CONNECTED** on success. Back to **BACKOFF** with the next delay on failure.
 
 Transitions:
+
 1. CONNECTED → LOST: health check fails on an existing handle, or a query returns a connection-class error (4.3). Set `disconnected_since = now` (monotonic clock) if it is 0. Log ALERT `<label>: Database connection lost (<reason>); reconnect scheduled in <ms> ms`.
 2. LOST → BACKOFF: under `connection_lock`, call `database_engine_cleanup_connection(persistent_connection)` (this also clears the prepared statement cache), set `persistent_connection = NULL`, `is_connected = false`. Compute the first delay.
 3. BACKOFF → CONNECTING: when `now >= next_reconnect_at_ms`, on the worker thread. Log STATE `<label>: Reconnect attempt <n>`.
@@ -154,6 +164,7 @@ Transitions:
 Backoff never sleeps on the worker thread. When reconnect is enabled, `database_queue_worker_thread` sets its `sem_timedwait` timeout to the earliest of: 1 s, the time until `next_reconnect_at_ms`, and the time until the next heartbeat (minimum 50 ms). This keeps the initial 250 ms delay from being rounded up to a full second. When reconnect is disabled, keep the existing 1 s wait. Queries that arrive while a queue is disconnected either make the one allowed attempt (4.4) or fail fast (4.5).
 
 Timing limits for reconnect-enabled queues:
+
 - Each background reconnect attempt and each health check must finish within 2 s, using the engine's connection and statement timeouts. The readiness endpoint does not depend on these calls finishing, because it computes elapsed time from atomic fields (4.6).
 - Publish `disconnected_since` as an atomic value as soon as the failure is detected, **before** cleaning up the handle or attempting to reconnect. Repeated failures and reconnect attempts never reset it. Only a successful reconnect clears it.
 - With default settings, an idle dead connection is detected within about 2–3 s (2 s heartbeat plus scheduling). A query on a dead connection detects it immediately.
@@ -166,6 +177,7 @@ Every queue type uses the same code, because Lead, slow, medium, fast and cache 
 ### 4.3 What counts as a connection-class error
 
 Add one generic classifier, `database_error_is_connection_loss(DatabaseEngine engine, const QueryResult *result, bool handle_dead)`, in a new file `src/database/database_reconnect.c`. It returns true when:
+
 - `handle_dead` is true: the engine health check fails, or for PostgreSQL `PQstatus` is not `CONNECTION_OK`.
 - `result->error_class == DB_ERR_TRANSPORT`.
 - PostgreSQL or DB2 SQLSTATE class `08`, or `57P01`, `57P02`, `57P03`. `57014` (query canceled) is **not** a connection loss.
@@ -183,6 +195,7 @@ Transaction blocks: in `transaction_query.c`, keep the engine's error class and 
 ### 4.4 Query path: reconnect and retry once, only when safe
 
 In `database_queue_process_single_query`:
+
 1. Before executing, if the state is not CONNECTED and reconnect is enabled: try one reconnect if `next_reconnect_at_ms` has passed and within `QueryRetryBudgetMs`. If still not connected, fail fast (4.5).
 2. Execute as today.
 3. If the result is a connection-class error: move the queue to LOST, clean up, and try one reconnect within `QueryRetryBudgetMs`.
@@ -194,6 +207,7 @@ In `database_queue_process_single_query`:
 5. Otherwise return the failure, marked as in 4.5. Never silently retry a write whose outcome is unknown.
 
 Deciding "read" and "before send":
+
 - **Read**: the first keyword, after whitespace, comments and an optional `WITH ...` prefix, is `SELECT`, `SHOW`, `EXPLAIN`, `VALUES` or `TABLE`, and the statement has no `INSERT`, `UPDATE`, `DELETE` or `MERGE` anywhere (data-modifying CTEs), and no `FOR UPDATE`/`FOR SHARE`. Anything else counts as a write.
 - **Before send**: the failure came from the pre-query `SET statement_timeout`, from `PQstatus != CONNECTION_OK` before sending, or from a health check before execution. Add a `bool failed_before_send` flag to `QueryResult`, set by the engine in those cases.
 - A write that fails mid-statement or after sending is returned with `"outcome_unknown": true` in its error result, and is not retried (confirmed by Andrew, section 12). Pass `outcome_unknown` through to the API/Conduit error body and to MCP tool error results, together with the original error message. The caller must check whether the write took effect before sending it again.
@@ -203,12 +217,14 @@ Prepared statements: after any reconnect the new handle has an empty cache, so s
 ### 4.5 Fast failure while disconnected
 
 When a queue cannot run a query because it is disconnected:
+
 - Build a `QueryResult` with `success = false`, `error_class = DB_ERR_TRANSPORT`, `error_message = "database unavailable: connection lost"`, and signal the waiter. This replaces the "simulate processing time" branch for non-MySQL engines, which today leaves the waiter to time out.
 - Apply this only when reconnect is enabled for that database.
 
 ### 4.6 Database state and readiness
 
 Per database (the Lead queue), compute from the Lead and all its children whenever readiness or a request gate is evaluated. Do not wait for the next heartbeat or for a blocking reconnect attempt:
+
 - **AVAILABLE**: every queue is CONNECTED.
 - **DEGRADED**: at least one queue is not CONNECTED, but no single queue has been disconnected for `UnavailableAfterSeconds`. Requests to a disconnected queue fail fast; the pod stays ready.
 - **UNAVAILABLE**: at least one queue has been disconnected for at least `UnavailableAfterSeconds` (default 10 s).
@@ -216,6 +232,7 @@ Per database (the Lead queue), compute from the Lead and all its children whenev
 Today's incident was one dead slow queue while the other queues on the same pod were healthy. Andrew confirmed that **any one** dead queue (Lead, slow, medium, fast, cache, or any other) of a required database makes that database unavailable and the pod not-ready, once that queue passes the threshold. The database returns to AVAILABLE only when every queue is connected.
 
 Readiness (`handle_system_readiness_request`):
+
 - Keep the current startup logic.
 - When `ReadinessDrain` is true and startup is complete: if any enabled database with `Required: true` is UNAVAILABLE, return HTTP 503 with `"ready": false`, `"status": "database unavailable"`, and `"unavailable": ["<db>", ...]`. Otherwise return 200 as today.
 - When the database reconnects, the next probe returns 200 and the pod rejoins. No restart is needed.
@@ -225,6 +242,7 @@ Liveness (`/api/system/health`) is unchanged and always returns 200, so a databa
 ### 4.7 Fast 503 for requests that need an unavailable database
 
 When `ReadinessDrain` is true and the target database is UNAVAILABLE:
+
 - **Conduit** (`src/api/api_service.c`, beside the existing startup readiness gate around line 685): return HTTP 503, header `Retry-After: <RetryAfterSeconds>`, body `{"success":false,"error":"Service Unavailable","message":"Database unavailable; retry later","retry_after":<n>}`.
 - **MCP** (`src/mcp/mcp_http.c`, before `mcp_validate_bearer`, because bearer validation can itself query the database): return HTTP 503 through `mcp_queue_auth_json(connection, MHD_HTTP_SERVICE_UNAVAILABLE, body, RetryAfterSeconds)`, body `{"error":"database_unavailable","retry_after":<n>}`.
 - **Other API endpoints that query a database** (auth, OIDC, blobs metadata): same 503 and `Retry-After`. Static files are still served.
@@ -259,7 +277,7 @@ livenessProbe:
 Timing with the defaults:
 
 | Stage | Time |
-|---|---|
+| --- | --- |
 | Detection | Immediate if a query touches the dead connection; up to about 3 s for an idle connection (`HeartbeatSeconds` 2 s plus scheduling) |
 | Readiness endpoint returns 503 | 10 s after detection (`UnavailableAfterSeconds`), evaluated directly by the endpoint |
 | Kubernetes marks the pod not ready | Up to about 5 s for the first failed probe, plus 5 s for the second (`periodSeconds: 5`, `failureThreshold: 2`) |
@@ -277,7 +295,7 @@ Probe changes are a deployment change for Andrew or Garnet to apply. Dev does no
 ## 5. Code changes (minimal generic hooks)
 
 | File | Function | Change |
-|---|---|---|
+| --- | --- | --- |
 | `src/config/config_databases.h` | `DatabaseConfig`, `DatabaseConnection` | Add `Reconnect` settings struct and per-connection `required`, `reconnect`. |
 | `src/config/config_databases.c`, `src/config/config_defaults.c` | database config load, defaults | Read and validate the keys in 4.1. |
 | `src/database/dbqueue/dbqueue.h` | `struct DatabaseQueue` | Add connection state fields (4.2). |
@@ -298,6 +316,7 @@ Probe changes are a deployment change for Andrew or Garnet to apply. Dev does no
 ## 6. amanapada Lua
 
 `amanapada/mcp/lua/Gate.lua`:
+
 - Add `G.is_connection_error(err)`: true if `err` contains any of `no connection to the server`, `database unavailable`, `connection reset`, `server closed the connection`, `terminating connection due to administrator command`, `Connection refused`, or starts with `57P01`, `57P02`, `57P03`, or `08`.
 - In `G.authenticate`, at lines 284 and 447: if `G.is_connection_error(rerr)` (or `verr`), return `nil, "unavailable: database connection lost; retry in a few seconds"` instead of `"auth lookup failed: " .. err`. Log nothing sensitive.
 - Other `G.query` callers that report errors to clients should use the same check, so a connection loss is never reported as a data or permission problem.
@@ -321,6 +340,7 @@ When reconnect is disabled, export the gauges from current state and leave count
 ### 8.1 Unit tests (Unity, `tests/unity/src/database/`)
 
 Add `dbqueue/heartbeat_test_reconnect.c`, `database_reconnect_test_classify.c`, `database_reconnect_test_backoff.c`, `dbqueue/process_test_retry_once.c`, and `tests/unity/src/api/readiness_test_drain.c`:
+
 - Heartbeat: existing handle fails health check, reconnect enabled: handle is cleaned up, state BACKOFF, reconnect attempted when due. An idle dead connection is detected within 2 s plus scheduling at the default heartbeat. A recent successful query postpones the periodic check by at most `HeartbeatSeconds`. Disabled: behavior unchanged.
 - Classifier: each SQLSTATE and message in 4.3; `57014` and syntax errors are not connection loss.
 - Backoff: delays grow by Multiplier, cap at MaxDelayMs (default 5000) even after positive jitter, jitter stays within bounds, attempt counter resets after success.
@@ -338,6 +358,7 @@ Run the reconnect tests against PostgreSQL, MySQL, SQLite and DB2 where the test
 ### 8.3 Acceptance tests (staging or a scratch namespace, never t-500nodes)
 
 **A. Reproduce today's failure (one backend connection killed).**
+
 1. Deploy a build with `Databases.Reconnect.Enabled: true`, `ReadinessDrain: true`.
 2. Pick one pod. Find its slow-queue backend PID: in `pg_stat_activity`, the connection from that pod running the periodic suggestion-receipt query, or list backends through the Odyssey admin console (`SHOW SERVERS`/`SHOW CLIENTS`).
 3. Kill it with `SELECT pg_terminate_backend(<pid>);` or the Odyssey admin console kill command.
@@ -347,14 +368,17 @@ Run the reconnect tests against PostgreSQL, MySQL, SQLite and DB2 where the test
 7. Repeat once with the pod idle, sending no queries after the kill. Confirm from logs that the heartbeat detects the loss within about 3 s and reconnects without a restart.
 
 **A2. One queue stays dead while other queues are healthy.**
+
 - In a scratch deployment, use a test hook or fault-injecting proxy to terminate one queue's connection and prevent only that queue from reconnecting.
 - Pass if that pod's readiness endpoint returns 503 10 s after detection (about 13 s after the kill for an idle connection), and the pod is removed from both EndpointSlices within about 23 s after the kill.
 - The other queues on that pod remain connected. Liveness stays 200. Remove the fault; the queue reconnects and the pod returns to both EndpointSlices without a restart, within about 5 s plus the reconnect backoff.
 
 **B. Public MCP traffic during A.**
+
 - Use test A2 to keep one pod's slow queue down, and send 50 public MCP calls across the period. Pass if none returns `auth lookup failed: no connection to the server`. Failures during the first 10 s (DEGRADED) must say `unavailable: database connection lost`. From 10 s after detection, a direct request to that pod returns HTTP 503 with `Retry-After`. Once two readiness probes fail, the pod is removed from endpoints and all calls routed through Traefik succeed.
 
 **C. Full database outage.**
+
 1. Block the pods from YugabyteDB/Odyssey in the scratch namespace (NetworkPolicy), or stop the scratch database.
 2. Pass if: reconnect attempts continue with backoff; every pod detects the loss within about 3 s; each readiness endpoint returns 503 10 s after its detection (no later than about 13 s after the outage began); Kubernetes removes all pods within about 23 s after the outage began; liveness stays 200 and restart counts do not increase; Conduit and MCP requests return HTTP 503 with `Retry-After`.
 3. Restore the database. Pass if all pods reconnect and become ready by themselves within 20 s, and MCP and web requests succeed. Kubernetes should return each pod on its next readiness probe (up to 5 s).
@@ -362,17 +386,20 @@ Run the reconnect tests against PostgreSQL, MySQL, SQLite and DB2 where the test
 5. **Configured override:** set `UnavailableAfterSeconds: 15` on one scratch deployment. Repeat the full outage and confirm its readiness endpoint changes at 15 s after detection, not 10 s.
 
 **D. Compatibility.**
+
 - With default config (reconnect on, drain off), run `tests/test_30_database.sh`, `tests/test_21_system_endpoints.sh`, `tests/test_47_mcp.sh`, and the full suite. With a healthy database, results must match the previous build, apart from the extra heartbeat checks.
 - With `Databases.Reconnect.Enabled: false`, the same suites must match the previous build exactly.
 
 ## 9. Rollout
 
 ### Phase 1: implement and test
+
 1. Dev implements reconnect with its default `true`, and `ReadinessDrain` default `false`. Live QTC refresh (section 10) is implemented in the same release but stays inert until a deployment configures it.
 2. Run unit tests, and the compatibility runs in 8.3 D (defaults, and explicit `Enabled: false`).
 3. Build and deploy to a scratch namespace. Run acceptance tests A, A2, B, C and D, then the QTC tests in 10.11.
 
 ### Phase 2: amanapada
+
 - Deploy the new Hydrogen build to t-amanapada. Reconnect is on by default, so no config change is needed for it.
 - Andrew or Garnet sets `Databases.Reconnect.ReadinessDrain: true` for t-amanapada, and in the **same rollout** applies the readiness probe change in section 4.8 (period 5 s, timeout 2 s, failure threshold 2). Liveness and startup probes stay unchanged.
 - In the same or a following rollout, add the NATS and `Databases.LiveRefresh` blocks from 10.9 to turn on live QTC refresh.
@@ -380,12 +407,14 @@ Run the reconnect tests against PostgreSQL, MySQL, SQLite and DB2 where the test
 - Other deployments get reconnect on by default when they take the new build. They keep drain off, and live refresh inert, until their owners opt in.
 
 ### Phase 3: watch
+
 - Watch t-amanapada logs and metrics for unexpected reconnects, readiness drains, or retried writes. This is monitoring, not a gate: there is no waiting period before other deployments receive the default.
 - Rollback for reconnect: set `Databases.Reconnect.Enabled: false` and restart the affected deployment, or deploy the previous build.
 - Rollback for drain: set `ReadinessDrain: false` and restore the old readiness probe.
 - Rollback for live refresh: set `Databases.LiveRefresh.Enabled: false`.
 
 ### Later phase: local JWT and session cache
+
 Section 11 is a separate later phase. It starts only after Andrew approves it, and after live QTC refresh has run on amanapada.
 
 ## 10. Live refresh of the query table cache (QTC)
@@ -420,7 +449,7 @@ Goal: changing a stored query no longer needs a pod roll. When a query that modi
 One new optional object, `Databases.LiveRefresh`, plus per-database trigger lists. Everything is inert unless `Databases.LiveRefresh.Enabled` is true **and** `NATS.Enabled` is true for the broadcast part. Local reload after a local trigger also works when NATS is disabled; only the broadcast is skipped.
 
 | Key | Type | Default | Validation |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `Databases.LiveRefresh.Enabled` | bool | `false` | Master switch for QTC live refresh. |
 | `Databases.LiveRefresh.DebounceMs` | int | `500` | 0–10000. Quiet time after the last trigger before a reload runs. |
 | `Databases.LiveRefresh.MaxDebounceMs` | int | `3000` | ≥ DebounceMs, ≤ 60000. Longest a reload waits during a continuous burst. |
@@ -449,6 +478,7 @@ It returns immediately unless `Databases.LiveRefresh.Enabled` is true, `committe
 For amanapada, `QtcTriggerQueryRefs` is `[28, 29]`.
 
 **Manual, for changes outside Hydrogen** (psql, migrations, restores):
+
 - `POST <api prefix>/system/qtc/reload` with body `{"database":"<name>"}`. Enabled only when `ManualReload.Enabled` is true. It requires the system API key (`HYDROGEN_SYSTEM_API_KEY`), compared in constant time, the same way other system endpoints are protected. Without it: HTTP 401. It calls `live_refresh_mark_dirty(database, LIVE_REFRESH_QTC, "manual")`, which reloads locally and broadcasts. Response: `{"success":true,"database":"...","scheduled":true}`.
 - Lua: `H.qtc.reload(database)`, same effect, for admin Lua scripts. It returns `true` or `nil, error`.
 - A NATS command is **not** offered as a separate manual trigger. The dirty message itself is already a "reload from DB" signal, and with no NATS authorization anyone in the cluster could send it; the rate limit in 10.7 bounds that.
@@ -482,6 +512,7 @@ int live_refresh_reload(const char *database, LiveRefreshKind kind, const char *
 One live-refresh thread per process owns the debounce timers and runs reloads, so reloads never run on a NATS thread or a queue worker. Per database and kind it keeps: `dirty` flag, `first_dirty_ms`, `last_dirty_ms`, `last_reload_ms`, `loaded_version`, and counters.
 
 **Publisher flow** (`live_refresh_mark_dirty`):
+
 1. Set `dirty`, update `last_dirty_ms`, set `first_dirty_ms` if it was clear.
 2. The thread runs the reload when `now - last_dirty_ms >= DebounceMs` or `now - first_dirty_ms >= MaxDebounceMs`, and `now - last_reload_ms >= MinReloadIntervalMs`.
 3. `live_refresh_reload` runs locally.
@@ -491,6 +522,7 @@ One live-refresh thread per process owns the debounce timers and runs reloads, s
 **Subscriber flow** (`live_refresh_on_message`): see 10.7.
 
 **Shared reload for the QTC** (`live_refresh_reload(database, LIVE_REFRESH_QTC, reason)`):
+
 1. Find the Lead queue for `database`. If it is not connected, return -1 and keep `dirty` set, so the reload is retried after reconnect (10.8).
 2. Run the configured bootstrap SELECT on the Lead connection, or on a short-lived connection if the Lead worker is busy, with the bootstrap timeout. Do not run migrations.
 3. Parse the rows into a **new** `QueryTableCache` created with `query_cache_create`. Use the same row parsing as `database_queue_execute_bootstrap_query`; move that parsing into a helper `qtc_build_from_bootstrap_result(QueryResult *, const char *label)` that returns a new cache or NULL, and make the existing bootstrap function call it too.
@@ -532,6 +564,7 @@ Add `qtc.dirty` to the event handling beside `cache.invalidate_by_ref`: a new su
 ### 10.7 Receiving and validating
 
 In `nats_dispatch_message`, before the existing envelope checks drop unknown events, add: if `event` is `qtc.dirty` and live refresh is enabled, call `live_refresh_on_message(wire_subject, root)` and return. The handler:
+
 1. Checks the envelope fields are strings, the claimed `subject` equals the wire subject, and the wire subject equals the subject built for `SubjectSuffix`.
 2. Ignores the message if `instance_id` equals this instance (`nats_dispatch_is_self`), because the publisher already reloaded locally.
 3. Checks `data.database` names an enabled database with live refresh configured. Otherwise drop.
@@ -589,6 +622,7 @@ and at the top level of `Databases`:
 ```
 
 Notes:
+
 - `K8S_POD_NAME` is already set in the deployment. If `InstanceId` is left out, the hostname is used, which is also the pod name.
 - `ClusterId: "amanapada"` keeps the subject separate from any other deployment that enables NATS later.
 - The version query includes `query_status_a27`, so disabling a query changes the version. It reads about 1,227 rows and about 2.3 MB of SQL text once every 5 minutes per pod by default, which is small.
@@ -598,6 +632,7 @@ Notes:
 ### 10.10 Observability
 
 Logs (subsystem `LiveRefresh`):
+
 - STATE `QTC <db>: marked dirty (<reason>)`
 - STATE `QTC <db>: reloaded generation <g>, <n> entries, version <v> (<reason>)`
 - STATE `QTC <db>: published qtc.dirty version <v>`
@@ -606,6 +641,7 @@ Logs (subsystem `LiveRefresh`):
 - DEBUG `LiveRefresh: dropped qtc.dirty (<reason>)`
 
 Metrics:
+
 - `hydrogen_qtc_generation{database}`: gauge, local reload counter.
 - `hydrogen_qtc_entries{database}`: gauge.
 - `hydrogen_qtc_reloads_total{database,reason,result}`: counter, `reason` = `query`, `manual`, `nats`, `version_check`, `reconnect`; `result` = `success`, `failed`.
@@ -618,6 +654,7 @@ Status: add to `GET /api/system/readiness` response, or to `GET /api/nats/status
 ### 10.11 Tests
 
 Unit tests (`tests/unity/src/database/live_refresh_test_*.c`):
+
 - Trigger: success of QueryRef 28 or 29 marks dirty; failure, rollback and `outcome_unknown` do not; other QueryRefs do not; disabled config does nothing.
 - Debounce: 50 triggers within 1 s give one reload and one publish; a continuous stream reloads at least every `MaxDebounceMs`.
 - Rate limit: reloads are at least `MinReloadIntervalMs` apart.
@@ -629,6 +666,7 @@ Unit tests (`tests/unity/src/database/live_refresh_test_*.c`):
 - Leak test with repeated reloads.
 
 Acceptance tests (scratch namespace with 5 pods, then t-amanapada with approval):
+
 - **Q1.** Update a harmless test query through system QueryRef 28 on one pod. Pass if all 5 pods serve the new SQL within **N = 5 s** (debounce 0.5 s plus reload), without a roll, and each pod's status shows the new version.
 - **Q2.** Forged message: from another pod, publish a `qtc.dirty` message with bad fields, then a valid-looking one with a new version string. Pass if bad messages are dropped, the valid-looking one causes at most one reload, a flood of 100 messages causes no more than one reload per `MinReloadIntervalMs`, and the served queries are unchanged unless the database changed.
 - **Q3.** NATS down: stop or block NATS, update a query through QueryRef 28 on one pod. Pass if that pod reloads locally, and the other pods reload within that database's `VersionCheckSeconds` + 5 s: **305 s** with the default 300 s. A shortened run may set `VersionCheckSeconds: 10` for the test database (limit 15 s); run the default timing at least once. Restore NATS; pods stay consistent.
@@ -664,11 +702,13 @@ Separate later phase. Start only after Andrew approves it. Andrew's design, as g
 ### 11.2 Design
 
 Per pod, per database, an in-memory table `AuthStateCache`:
+
 - Token entries keyed by token hash: `kind` (jwt or access token), `account_id`, `token_id` (access tokens), `state` (active or revoked), `expires_at`, `checked_at`, `ip_address` (Query 18 matches IP), roles ceiling for access tokens.
 - Account entries keyed by `account_id`: status (enabled, disabled, access revoked), roles, and the Gate authorization facts if Lua uses the cache (11.6).
 - Never store the token itself, passwords, or secrets. Store only the hash that the database already stores.
 
 **Lookup** (Andrew's order):
+
 1. Check the local table first.
 2. If the token is there, active, not expired, and the entry is younger than the effective TTL, accept it without a database read.
 3. If the token is there and revoked, refuse it.
@@ -676,6 +716,7 @@ Per pod, per database, an in-memory table `AuthStateCache`:
 5. If the database cannot be reached and there is no fresh local entry, refuse with the existing unavailable result. Never accept on a miss that cannot be checked.
 
 **Refresh on NATS.** Every login, token issue, renew, logout, revoke, and account disable publishes an `auth.dirty` message through the same publisher, `live_refresh_mark_dirty(database, LIVE_REFRESH_JWT, reason)`. Receivers handle it in `live_refresh_on_message`. The shared reload routine `live_refresh_reload(database, LIVE_REFRESH_JWT, reason)` applies the event:
+
 - `login` / `issued`: fetch that token's row from the database and store it as active. Optionally the publisher may include only identifiers and the receiver fetches.
 - `logout` / `logout_all` / `revoked` / `renewed` (old token): mark that token hash, or each hash in `token_hashes`, revoked locally. Applying a revocation directly is safe, because it only removes trust.
 - `account_logout_all` / `account_disabled` / `account_changed`: mark every token of that account, and the account entry, as needing a database check, or remove them. Removing trust is safe; granting it again always needs the database.
@@ -688,7 +729,7 @@ Per pod, per database, an in-memory table `AuthStateCache`:
 Publish only after the database write committed successfully.
 
 | Event | Code path | Hook |
-|---|---|---|
+| --- | --- | --- |
 | Login | `api/auth/login/login.c` line 425, after `store_jwt` succeeds | `auth` login, token hash, account id |
 | OIDC login | `api/auth/oidc_rp/oidc_rp_callback.c` line 692, after `store_jwt` succeeds | same |
 | MCP token mint/exchange | `api/auth/tokens/tokens.c` line 519, after `store_jwt`; access token insert (QueryRef 176) in `tokens_store.c` | same, plus `token_id` |
@@ -702,6 +743,7 @@ Publish only after the database write committed successfully.
 | Account disable, access revoked, role or researcher change | Conduit queries listed in `JwtTriggerQueryRefs` (for amanapada 4618, 4622, and any others Andrew names), through `live_refresh_note_query` after commit | account id from the request parameters when present; otherwise mark all account entries for recheck |
 
 **Logout all.** Hydrogen has no separate logout-all endpoint; `/auth/logout` ends one JWT. The bulk paths are the two OIDC back-channel logout functions above. Each publishes **one** `auth.dirty` event, not one per JWT:
+
 - `oidc_rp_backchannel_revoke_account`: after QueryRef 20 commits, mark every cached JWT of that account locally as needing a database check, then publish one `account_logout_all` message with `account_id`. Publish it before, and regardless of, the result of the later `oidc_rp_idp_purge_account`, because the JWTs are already deleted at that point. If QueryRef 20 fails, publish nothing.
 - `oidc_rp_backchannel_end_sid`: collect the hashes of the JWTs revoked successfully by the loop, mark each one revoked locally, and after the loop publish one `logout_all` message with `token_hashes`. Do not also publish inside `oidc_rp_backchannel_revoke_jwt` for these calls. If some revocations fail, still publish the set that succeeded. Publish nothing if none succeeded.
 - Limit one `token_hashes` list to 200 hashes to stay well below the NATS maximum payload. A larger set is split into chunks, one event per chunk of 200.
@@ -738,7 +780,7 @@ Identifiers only: token hash (already a one-way hash), token id, account id, eve
 Under `Databases.LiveRefresh` (master switch shared with section 10 is not required; this has its own):
 
 | Key | Type | Default | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `Databases.AuthCache.Enabled` | bool | `false` | Turns on the local JWT/session cache. |
 | `Databases.AuthCache.TtlSeconds` | int | `30` | 1–3600. |
 | `Databases.AuthCache.NatsDownTtlSeconds` | int | `5` | 0–TtlSeconds. |
