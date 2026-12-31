@@ -543,7 +543,11 @@ bool mcp_start_listen(const MCPConfig *cfg) {
 
     pool = cfg->ThreadPoolSize > 0 ? (unsigned int)cfg->ThreadPoolSize : 1U;
     flags = MHD_USE_INTERNAL_POLLING_THREAD;
-    flags |= MHD_USE_SELECT_INTERNALLY;
+    if (MHD_is_feature_supported(MHD_FEATURE_EPOLL) == MHD_YES) {
+        flags |= MHD_USE_EPOLL_INTERNAL_THREAD;
+    } else {
+        flags |= MHD_USE_INTERNAL_POLLING_THREAD;
+    }
     flags |= MHD_ALLOW_SUSPEND_RESUME;
     if (mcp_bind_addr.ss_family == AF_INET6) {
         flags |= MHD_USE_DUAL_STACK;
@@ -558,6 +562,9 @@ bool mcp_start_listen(const MCPConfig *cfg) {
                                   MHD_OPTION_THREAD_POOL_SIZE, pool,
                                   MHD_OPTION_NOTIFY_COMPLETED, mcp_request_completed, NULL,
                                   MHD_OPTION_LISTENING_ADDRESS_REUSE, 1,
+                                  MHD_OPTION_CONNECTION_LIMIT, (unsigned int)cfg->MaxConnections,
+                                  MHD_OPTION_PER_IP_CONNECTION_LIMIT, (unsigned int)cfg->MaxConnectionsPerIP,
+                                  MHD_OPTION_CONNECTION_TIMEOUT, (unsigned int)cfg->ConnectionTimeout,
                                   MHD_OPTION_END);
     if (mcp_daemon == NULL) {
         log_this(SR_MCP, "Failed to start MCP daemon on %s:%d (port may be in use)",
@@ -579,6 +586,10 @@ bool mcp_start_listen(const MCPConfig *cfg) {
     mcp_listen_pool_size = (int)pool;
     log_this(SR_MCP, "MCP listening on %s:%d path %s (pool %d)", LOG_LEVEL_STATE, 4,
              cfg->Interface, cfg->Port, cfg->Path ? cfg->Path : "/mcp", mcp_listen_pool_size);
+    log_this(SR_MCP, "MCP connection limits: max %d, per IP %d, idle timeout %d s", LOG_LEVEL_STATE, 3,
+             cfg->MaxConnections, cfg->MaxConnectionsPerIP, cfg->ConnectionTimeout);
+    log_this(SR_MCP, "MCP polling mode: %s", LOG_LEVEL_STATE, 1,
+             (flags & MHD_USE_EPOLL) ? "epoll" : "select");
     return true;
 }
 

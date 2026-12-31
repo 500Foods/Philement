@@ -1691,6 +1691,34 @@
                 }
             },
             "additionalProperties": false
+        },
+        "MCP": {
+            "type": "object",
+            "description": "MCP listener connection limits. Other MCP keys remain valid.",
+            "additionalProperties": true,
+            "properties": {
+                "MaxConnections": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000,
+                    "default": 1000,
+                    "description": "Per-pod libmicrohttpd connection limit. Restart required."
+                },
+                "MaxConnectionsPerIP": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000,
+                    "default": 1000,
+                    "description": "Per-pod limit for one direct TCP peer. libmicrohttpd does not use X-Forwarded-For. Behind a reverse proxy, use 1000 or more. Restart required."
+                },
+                "ConnectionTimeout": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "default": 300,
+                    "description": "Seconds of inactivity before libmicrohttpd closes the connection. 0 disables the timeout. Restart required."
+                }
+            }
         }
     },
     "required": [

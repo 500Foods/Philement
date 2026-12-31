@@ -5,8 +5,11 @@
 #include <src/hydrogen.h>
 #include <unity.h>
 
+#include <string.h>
+
 #include <src/config/config_mcp.h>
 #include <src/config/config.h>
+#include <unity/mocks/mock_logging.h>
 
 bool load_mcp_config(json_t *root, AppConfig *config);
 void cleanup_mcp_config(MCPConfig *config);
@@ -27,8 +30,30 @@ void test_load_mcp_config_discovery_and_cors(void);
 void test_load_mcp_config_discovery_rejected(void);
 void test_load_mcp_config_oauth_binding(void);
 void test_load_mcp_config_overload_status(void);
+void test_load_mcp_config_connection_limits(void);
+
+static bool load_one_mcp_key(AppConfig *config, const char *key, json_t *value) {
+    json_t *root = json_object();
+    json_t *mcp = json_object();
+    bool ok;
+
+    memset(config, 0, sizeof(*config));
+    if (!root || !mcp || !initialize_config_defaults(config)) {
+        json_decref(value);
+        json_decref(mcp);
+        json_decref(root);
+        cleanup_mcp_config(&config->mcp);
+        return false;
+    }
+    json_object_set_new(mcp, key, value);
+    json_object_set_new(root, "MCP", mcp);
+    ok = load_mcp_config(root, config);
+    json_decref(root);
+    return ok;
+}
 
 void setUp(void) {
+    mock_logging_reset_all();
 }
 
 void tearDown(void) {
@@ -57,6 +82,9 @@ void test_load_mcp_config_null_root(void) {
     TEST_ASSERT_FALSE(config.mcp.AcceptOidcIdP);
     TEST_ASSERT_FALSE(config.mcp.AcceptOidcRp);
     TEST_ASSERT_EQUAL(4, config.mcp.ThreadPoolSize);
+    TEST_ASSERT_EQUAL(1000, config.mcp.MaxConnections);
+    TEST_ASSERT_EQUAL(1000, config.mcp.MaxConnectionsPerIP);
+    TEST_ASSERT_EQUAL(300, config.mcp.ConnectionTimeout);
     TEST_ASSERT_EQUAL(1048576, config.mcp.MaxBodyBytes);
     TEST_ASSERT_EQUAL(MCP_MAX_RESULT_BYTES_DEFAULT, config.mcp.MaxResultBytes);
     TEST_ASSERT_EQUAL(0, config.mcp.AllowedOriginCount);
@@ -120,6 +148,9 @@ void test_load_mcp_config_full_custom(void) {
     json_object_set_new(mcp, "MaxResultBytes", json_integer(4096));
     json_object_set_new(mcp, "RequestTimeoutSeconds", json_integer(15));
     json_object_set_new(mcp, "ThreadPoolSize", json_integer(8));
+    json_object_set_new(mcp, "MaxConnections", json_integer(10));
+    json_object_set_new(mcp, "MaxConnectionsPerIP", json_integer(4));
+    json_object_set_new(mcp, "ConnectionTimeout", json_integer(30));
     json_object_set_new(mcp, "SessionIdleTimeoutSeconds", json_integer(60));
     json_object_set_new(mcp, "MaxSessions", json_integer(16));
     json_array_append_new(origins, json_string("http://localhost:3000"));
@@ -134,6 +165,9 @@ void test_load_mcp_config_full_custom(void) {
     TEST_ASSERT_EQUAL_STRING("Mcp.Server", config.mcp.Protocol);
     TEST_ASSERT_TRUE(config.mcp.AcceptOidcIdP);
     TEST_ASSERT_EQUAL(8, config.mcp.ThreadPoolSize);
+    TEST_ASSERT_EQUAL(10, config.mcp.MaxConnections);
+    TEST_ASSERT_EQUAL(4, config.mcp.MaxConnectionsPerIP);
+    TEST_ASSERT_EQUAL(30, config.mcp.ConnectionTimeout);
     TEST_ASSERT_TRUE(config.mcp.RequireAudience);
     TEST_ASSERT_EQUAL(1, config.mcp.AllowedOriginCount);
     TEST_ASSERT_EQUAL_STRING("http://localhost:3000", config.mcp.AllowedOrigins[0]);
@@ -189,6 +223,90 @@ void test_dump_mcp_config_smoke(void) {
 
     initialize_config_defaults(&config);
     dump_mcp_config(&config.mcp);
+    TEST_ASSERT_TRUE(mock_logging_message_contains("MaxConnections: 1000"));
+    TEST_ASSERT_TRUE(mock_logging_message_contains("MaxConnectionsPerIP: 1000"));
+    TEST_ASSERT_TRUE(mock_logging_message_contains("ConnectionTimeout: 300"));
+    cleanup_mcp_config(&config.mcp);
+}
+
+void test_load_mcp_config_connection_limits(void) {
+    AppConfig config;
+
+    TEST_ASSERT_TRUE(load_one_mcp_key(&config, "MaxConnections", json_integer(1)));
+    TEST_ASSERT_EQUAL(1, config.mcp.MaxConnections);
+    TEST_ASSERT_EQUAL(1000, config.mcp.MaxConnectionsPerIP);
+    TEST_ASSERT_EQUAL(300, config.mcp.ConnectionTimeout);
+    cleanup_mcp_config(&config.mcp);
+
+    TEST_ASSERT_TRUE(load_one_mcp_key(&config, "MaxConnections", json_integer(10000)));
+    TEST_ASSERT_EQUAL(10000, config.mcp.MaxConnections);
+    cleanup_mcp_config(&config.mcp);
+
+    TEST_ASSERT_TRUE(load_one_mcp_key(&config, "MaxConnectionsPerIP", json_integer(1)));
+    TEST_ASSERT_EQUAL(1, config.mcp.MaxConnectionsPerIP);
+    cleanup_mcp_config(&config.mcp);
+
+    TEST_ASSERT_TRUE(load_one_mcp_key(&config, "MaxConnectionsPerIP", json_integer(10000)));
+    TEST_ASSERT_EQUAL(10000, config.mcp.MaxConnectionsPerIP);
+    cleanup_mcp_config(&config.mcp);
+
+    TEST_ASSERT_TRUE(load_one_mcp_key(&config, "ConnectionTimeout", json_integer(0)));
+    TEST_ASSERT_EQUAL(0, config.mcp.ConnectionTimeout);
+    cleanup_mcp_config(&config.mcp);
+
+    TEST_ASSERT_TRUE(load_one_mcp_key(&config, "ConnectionTimeout", json_integer(3600)));
+    TEST_ASSERT_EQUAL(3600, config.mcp.ConnectionTimeout);
+    cleanup_mcp_config(&config.mcp);
+
+    mock_logging_reset_all();
+    TEST_ASSERT_FALSE(load_one_mcp_key(&config, "MaxConnections", json_integer(0)));
+    TEST_ASSERT_TRUE(mock_logging_message_contains("MCP.MaxConnections must be between"));
+    cleanup_mcp_config(&config.mcp);
+
+    mock_logging_reset_all();
+    TEST_ASSERT_FALSE(load_one_mcp_key(&config, "MaxConnectionsPerIP", json_integer(0)));
+    TEST_ASSERT_TRUE(mock_logging_message_contains("MCP.MaxConnectionsPerIP must be between"));
+    cleanup_mcp_config(&config.mcp);
+
+    mock_logging_reset_all();
+    TEST_ASSERT_FALSE(load_one_mcp_key(&config, "MaxConnections", json_integer(-1)));
+    TEST_ASSERT_TRUE(mock_logging_message_contains(
+        "MCP.MaxConnections must be a non-negative integer in range"));
+    cleanup_mcp_config(&config.mcp);
+
+    mock_logging_reset_all();
+    TEST_ASSERT_FALSE(load_one_mcp_key(&config, "MaxConnections", json_integer(10001)));
+    TEST_ASSERT_TRUE(mock_logging_message_contains(
+        "MCP.MaxConnections must be a non-negative integer in range"));
+    cleanup_mcp_config(&config.mcp);
+
+    mock_logging_reset_all();
+    TEST_ASSERT_FALSE(load_one_mcp_key(&config, "ConnectionTimeout", json_integer(3601)));
+    TEST_ASSERT_TRUE(mock_logging_message_contains("MCP.ConnectionTimeout must be between 0 and"));
+    cleanup_mcp_config(&config.mcp);
+
+    mock_logging_reset_all();
+    TEST_ASSERT_FALSE(load_one_mcp_key(&config, "MaxConnections", json_string("1000")));
+    TEST_ASSERT_TRUE(mock_logging_message_contains(
+        "MCP.MaxConnections must be a non-negative integer in range"));
+    cleanup_mcp_config(&config.mcp);
+
+    mock_logging_reset_all();
+    TEST_ASSERT_FALSE(load_one_mcp_key(&config, "ConnectionTimeout", json_real(1.5)));
+    TEST_ASSERT_TRUE(mock_logging_message_contains(
+        "MCP.ConnectionTimeout must be a non-negative integer in range"));
+    cleanup_mcp_config(&config.mcp);
+
+    mock_logging_reset_all();
+    TEST_ASSERT_FALSE(load_one_mcp_key(&config, "MaxConnectionsPerIP", json_integer(4294967296LL)));
+    TEST_ASSERT_TRUE(mock_logging_message_contains(
+        "MCP.MaxConnectionsPerIP must be a non-negative integer in range"));
+    cleanup_mcp_config(&config.mcp);
+
+    mock_logging_reset_all();
+    TEST_ASSERT_FALSE(load_one_mcp_key(&config, "MaxConnections", json_true()));
+    TEST_ASSERT_TRUE(mock_logging_message_contains(
+        "MCP.MaxConnections must be a non-negative integer in range"));
     cleanup_mcp_config(&config.mcp);
 }
 
@@ -441,5 +559,6 @@ int main(void) {
     RUN_TEST(test_load_mcp_config_discovery_rejected);
     RUN_TEST(test_load_mcp_config_oauth_binding);
     RUN_TEST(test_load_mcp_config_overload_status);
+    RUN_TEST(test_load_mcp_config_connection_limits);
     return UNITY_END();
 }

@@ -32,6 +32,7 @@ Validates across all seven database engines (parallel):
 - `notifications/cancelled` → **202**; shutdown still clean
 - `DELETE` → **204** then reuse → **404**
 - JWT `GET /api/mcp/status` on the WebServer port
+- Startup log contains the default MCP connection limits (`1000`, `1000`, `300`) and `polling mode: epoll` for both MCP and the WebServer
 - `resources/list` includes `hydrogen://mcp/info`; `resources/read` returns text
 - Unknown resource URI → JSON-RPC **-32602**
 - `prompts/list` includes `Mcp.Intro`; `prompts/get` returns messages
@@ -42,7 +43,7 @@ Validates across all seven database engines (parallel):
 - **Test Name**: MCP Server
 - **Test Abbreviation**: MCP
 - **Test Number**: 47
-- **Version**: 1.1.6
+- **Version**: 1.7.0
 
 ## Port Assignment
 

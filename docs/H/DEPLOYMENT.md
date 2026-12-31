@@ -114,6 +114,12 @@ internet. That requires:
    }
    ```
 
+   Omitted `MaxConnections`, `MaxConnectionsPerIP`, and `ConnectionTimeout`
+   use 1000, 1000, and 300 seconds. The per-IP cap counts the ingress
+   address, not `X-Forwarded-For`. Behind Traefik, leave
+   `MaxConnectionsPerIP` at 1000 or higher. Deploy a binary that knows
+   these keys before adding them to a config file.
+
 2. **TLS at the Ingress.** The MCP daemon speaks plain HTTP (the MCP
    transport is HTTP). Use Traefik / nginx / your ingress to terminate
    TLS and forward to `MCP.Port`. Do not enable `verify_ssl = false` on

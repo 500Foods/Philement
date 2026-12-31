@@ -136,6 +136,8 @@ Each key defaults off. A deployment that omits it is unchanged. The inventory is
 
 `ConnectionMaxInFlight` 0 does not cap in-flight calls. The range is 0..64. `ConnectionRatePerMinute` 0 does not rate-limit. The range is 0..10000. `ConnectionRateBurst` 0 uses the per-minute value as the bucket size. `ConnectionLimitScope` is `account_client` or `account`. A refused call is HTTP 429, no `WWW-Authenticate`, body `{"error":"rate_limited","reason":"concurrency","retry_after":1}` or `"reason":"rate"` with the computed `retry_after`. A policy denial is HTTP 403 `{"error":"connection_denied","reason":"..."}`. When that reason is `replace_required`, the body also has `limit`, `active`, and `replace_url` when `ConnectionReplaceUrl` is set. That URL is empty or an `https` URL with a host.
 
+`MaxConnections` (default 1000) and `MaxConnectionsPerIP` (default 1000) are libmicrohttpd socket caps for this pod. A connection past either cap is closed before HTTP. `MaxConnectionsPerIP` counts the direct TCP peer. Behind a reverse proxy, clients that share that proxy address also share the per-IP cap, so leave it at 1000 or higher. `ConnectionTimeout` (default 300 seconds, `0` disables it) closes an idle socket. It is not a request deadline. These three are separate from the authenticated caller limits above.
+
 A paused provisioning brake is HTTP 503, `Retry-After` set to the provider's `RetryAfterSeconds`, and `{"error":"signup_paused","reason":"try_again_later","retry_after":N}`. A link or query failure on that path is HTTP 503 `{"error":"auth_backend_unavailable"}` with `Retry-After: 5`.
 
 ### Overload

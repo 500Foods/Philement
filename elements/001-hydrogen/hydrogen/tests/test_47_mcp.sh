@@ -10,6 +10,7 @@
 # run_disabled()
 
 # CHANGELOG
+# 1.7.0 - 2026-12-31 - Startup log must show default MCP connection limits and epoll
 # 1.6.0 - 2026-12-30 - Unauthenticated GET on MCP.Path expects 401 with
 #                     resource_metadata (R4.5 / R6). Authenticated GET stays 405.
 # 1.5.0 - 2026-11-09 - Soft-skip SQLite full-fixture check when sqlite not in HYDROGEN_ENGINES
@@ -42,7 +43,7 @@ TEST_NAME="MCP Server"
 TEST_ABBR="MCP"
 TEST_NUMBER="47"
 TEST_COUNTER=0
-TEST_VERSION="1.6.0"
+TEST_VERSION="1.7.0"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "$(dirname "${BASH_SOURCE[0]}")/lib/framework.sh"
@@ -144,6 +145,22 @@ run_engine() {
     wait_http "${base_url}/api/version" "${GROUP40_READY_TIMEOUT}" || true
     # shellcheck disable=SC2310 # MCP bind can lag WebServer under suite load
     wait_http "${mcp_url}/healthz" "${GROUP40_READY_TIMEOUT}" || true
+
+    if "${GREP}" -q "MCP connection limits: max 1000, per IP 1000, idle timeout 300 s" "${log_file}"; then
+        record_case "${result_file}" "mhd_limits" 1
+    else
+        record_case "${result_file}" "mhd_limits" 0
+    fi
+    if "${GREP}" -q "MCP polling mode: epoll" "${log_file}"; then
+        record_case "${result_file}" "mhd_poll" 1
+    else
+        record_case "${result_file}" "mhd_poll" 0
+    fi
+    if "${GREP}" -q "Web server polling mode: epoll" "${log_file}"; then
+        record_case "${result_file}" "web_poll" 1
+    else
+        record_case "${result_file}" "web_poll" 0
+    fi
 
     local body hdr http_st
     body="${result_file}.body"

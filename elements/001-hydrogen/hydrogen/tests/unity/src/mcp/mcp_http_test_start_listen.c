@@ -1,6 +1,8 @@
-#include <unity/mocks/mock_libmicrohttpd.h>
 #include <src/hydrogen.h>
 #include <unity.h>
+
+#include <unity/mocks/mock_libmicrohttpd.h>
+#include <unity/mocks/mock_logging.h>
 #include <src/mcp/mcp_http.h>
 #include <src/config/config_mcp.h>
 
@@ -16,6 +18,7 @@ void test_mcp_start_listen_already_listening(void);
 void test_mcp_start_listen_ipv6(void);
 void test_mcp_start_listen_zero_pool(void);
 void test_mcp_fill_bind_addr_null(void);
+void test_mcp_start_listen_select_fallback(void);
 
 static void apply_ok_cfg(void) {
     memset(&cfg, 0, sizeof(cfg));
@@ -26,6 +29,7 @@ static void apply_ok_cfg(void) {
 
 void setUp(void) {
     mock_mhd_reset_all();
+    mock_logging_reset_all();
     apply_ok_cfg();
     memset(&daemon_info, 0, sizeof(daemon_info));
     daemon_info.port = 3100;
@@ -57,6 +61,13 @@ void test_mcp_start_listen_success_pool(void) {
     TEST_ASSERT_TRUE(mcp_start_listen(&cfg));
     TEST_ASSERT_TRUE(mcp_is_listening());
     TEST_ASSERT_EQUAL(6, mcp_http_thread_pool_size());
+    TEST_ASSERT_TRUE((mock_mhd_get_last_daemon_flags() & MHD_USE_EPOLL) != 0);
+    TEST_ASSERT_EQUAL(1000, mock_mhd_get_last_connection_limit());
+    TEST_ASSERT_EQUAL(1000, mock_mhd_get_last_per_ip_limit());
+    TEST_ASSERT_EQUAL(300, mock_mhd_get_last_connection_timeout());
+    TEST_ASSERT_TRUE(mock_logging_message_contains("MCP polling mode: epoll"));
+    TEST_ASSERT_TRUE(mock_logging_message_contains(
+        "MCP connection limits: max 1000, per IP 1000, idle timeout 300 s"));
     mcp_stop_listen();
     TEST_ASSERT_FALSE(mcp_is_listening());
     TEST_ASSERT_EQUAL(0, mcp_http_thread_pool_size());
@@ -90,6 +101,24 @@ void test_mcp_start_listen_zero_pool(void) {
     TEST_ASSERT_EQUAL(1, mcp_http_thread_pool_size());
 }
 
+void test_mcp_start_listen_select_fallback(void) {
+    cfg.MaxConnections = 10;
+    cfg.MaxConnectionsPerIP = 3;
+    cfg.ConnectionTimeout = 0;
+    mock_mhd_set_epoll_supported(false);
+    mock_mhd_set_daemon_info_result(&daemon_info);
+    TEST_ASSERT_TRUE(mcp_start_listen(&cfg));
+    TEST_ASSERT_EQUAL(0, mock_mhd_get_last_daemon_flags() & MHD_USE_EPOLL);
+    TEST_ASSERT_TRUE((mock_mhd_get_last_daemon_flags() & MHD_USE_INTERNAL_POLLING_THREAD) != 0);
+    TEST_ASSERT_TRUE((mock_mhd_get_last_daemon_flags() & MHD_ALLOW_SUSPEND_RESUME) != 0);
+    TEST_ASSERT_EQUAL(10, mock_mhd_get_last_connection_limit());
+    TEST_ASSERT_EQUAL(3, mock_mhd_get_last_per_ip_limit());
+    TEST_ASSERT_EQUAL(0, mock_mhd_get_last_connection_timeout());
+    TEST_ASSERT_TRUE(mock_logging_message_contains("MCP polling mode: select"));
+    TEST_ASSERT_FALSE(mock_logging_message_contains("MCP polling mode: epoll"));
+    TEST_ASSERT_TRUE(mock_logging_message_contains("idle timeout 0 s"));
+}
+
 void test_mcp_fill_bind_addr_null(void) {
     struct sockaddr_storage addr;
     TEST_ASSERT_FALSE(mcp_fill_bind_addr(NULL, NULL));
@@ -107,6 +136,7 @@ int main(void) {
     RUN_TEST(test_mcp_start_listen_already_listening);
     RUN_TEST(test_mcp_start_listen_ipv6);
     RUN_TEST(test_mcp_start_listen_zero_pool);
+    RUN_TEST(test_mcp_start_listen_select_fallback);
     RUN_TEST(test_mcp_fill_bind_addr_null);
     return UNITY_END();
 }

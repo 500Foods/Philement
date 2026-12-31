@@ -47,6 +47,10 @@ typedef struct MCPConfig {
     int MaxResultBytes;
     int RequestTimeoutSeconds;
     int ThreadPoolSize;
+    /* Per-pod MHD limits. MaxConnectionsPerIP counts the direct TCP peer. */
+    int MaxConnections;
+    int MaxConnectionsPerIP;
+    int ConnectionTimeout; /* seconds of inactivity; 0 disables */
     char *AllowedOrigins[MCP_MAX_ALLOWED_ORIGINS];
     size_t AllowedOriginCount;
     int SessionIdleTimeoutSeconds;

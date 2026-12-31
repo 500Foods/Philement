@@ -460,10 +460,13 @@ void* run_web_server(void* arg) {
     freeifaddrs(ifaddr);
 
     // Configure server flags for proper thread handling
-    unsigned int flags = MHD_USE_INTERNAL_POLLING_THREAD;  // Base flag for internal polling
+    unsigned int flags = MHD_USE_INTERNAL_POLLING_THREAD;
 
-    // Add thread pool support
-    flags |= MHD_USE_SELECT_INTERNALLY;
+    if (MHD_is_feature_supported(MHD_FEATURE_EPOLL) == MHD_YES) {
+        flags |= MHD_USE_EPOLL_INTERNAL_THREAD;
+    } else {
+        flags |= MHD_USE_INTERNAL_POLLING_THREAD;
+    }
 
     // Enable suspend/resume for long-running queries
     flags |= MHD_ALLOW_SUSPEND_RESUME;
@@ -474,7 +477,6 @@ void* run_web_server(void* arg) {
     }
 
     log_this(SR_WEBSERVER, "Setting SO_REUSEADDR to enable immediate socket rebinding", LOG_LEVEL_DEBUG, 0);
-    log_this(SR_WEBSERVER, "Using internal polling thread with select", LOG_LEVEL_DEBUG, 0);
     log_this(SR_WEBSERVER, "Maximum connections: %d", LOG_LEVEL_DEBUG, 1, server_web_config->max_connections);
     log_this(SR_WEBSERVER, "Maximum connections per IP: %d", LOG_LEVEL_DEBUG, 1, server_web_config->max_connections_per_ip);
     log_this(SR_WEBSERVER, "Connection timeout: %d seconds", LOG_LEVEL_DEBUG, 1, server_web_config->connection_timeout);
@@ -525,6 +527,8 @@ void* run_web_server(void* arg) {
     log_this(SR_WEBSERVER, port_info, LOG_LEVEL_DEBUG, 0);
 
     log_this(SR_WEBSERVER, "Web server started successfully", LOG_LEVEL_DEBUG, 0);
+    log_this(SR_WEBSERVER, "Web server polling mode: %s", LOG_LEVEL_STATE, 1,
+             (flags & MHD_USE_EPOLL) ? "epoll" : "select");
 
     return NULL;
 }

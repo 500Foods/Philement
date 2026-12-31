@@ -68,20 +68,34 @@ int getnameinfo(const struct sockaddr *addr, socklen_t addrlen,
     return 0;
 }
 
-// Note: MHD_start_daemon is mocked by the mock_libmicrohttpd library
+// Note: MHD_start_daemon and MHD_get_daemon_info come from mock_libmicrohttpd.
 
-__attribute__((weak))
-const union MHD_DaemonInfo* MHD_get_daemon_info(struct MHD_Daemon *daemon, enum MHD_DaemonInfoType info_type, ...) {
-    // Mock implementation - return NULL to simulate failure
-    (void)daemon;
-    (void)info_type;
-    return NULL;
+static WebServerConfig *make_server_config(void) {
+    WebServerConfig *config = calloc(1, sizeof(WebServerConfig));
+
+    if (!config) {
+        return NULL;
+    }
+    config->port = 8080;
+    config->enable_ipv6 = false;
+    config->thread_pool_size = 4;
+    config->max_connections = 100;
+    config->max_connections_per_ip = 10;
+    config->connection_timeout = 30;
+    config->web_root = strdup("/tmp");
+    config->upload_path = strdup("/tmp/upload");
+    config->upload_dir = strdup("/tmp/upload");
+    return config;
 }
 
-__attribute__((weak))
-void MHD_stop_daemon(struct MHD_Daemon *daemon) {
-    // Mock implementation - do nothing
-    (void)daemon;
+static void free_server_config(WebServerConfig *config) {
+    if (!config) {
+        return;
+    }
+    free(config->web_root);
+    free(config->upload_path);
+    free(config->upload_dir);
+    free(config);
 }
 
 void setUp(void) {
@@ -123,6 +137,7 @@ void test_run_web_server_getifaddrs_failure(void);
 void test_run_web_server_mhd_start_daemon_failure(void);
 void test_run_web_server_mhd_get_daemon_info_failure(void);
 void test_run_web_server_successful_startup(void);
+void test_run_web_server_select_fallback(void);
 
 // Test cases for run_web_server function
 
@@ -313,41 +328,65 @@ void test_run_web_server_successful_startup(void) {
     server_starting = 1;
     webserver_daemon = NULL;
 
-    // Create mock config
-    WebServerConfig *config = calloc(1, sizeof(WebServerConfig));
+    WebServerConfig *config = make_server_config();
     TEST_ASSERT_NOT_NULL(config);
-    config->port = 8080;
-    config->enable_ipv6 = false;
-    config->thread_pool_size = 4;
-    config->max_connections = 100;
-    config->max_connections_per_ip = 10;
-    config->connection_timeout = 30;
-    config->web_root = strdup("/tmp");
-    config->upload_path = strdup("/tmp/upload");
-    config->upload_dir = strdup("/tmp/upload");
+    if (!config) {
+        return;
+    }
     server_web_config = config;
 
-    // Mock successful startup
     mock_mhd_set_start_daemon_should_fail(false);
 
-    // Create mock daemon info for successful MHD_get_daemon_info
     static union MHD_DaemonInfo daemon_info;
-    daemon_info.port = 8080;  // Mock bound port
+    daemon_info.port = 8080;
     mock_mhd_set_daemon_info_result(&daemon_info);
 
-    // Execute
     void* result = run_web_server(NULL);
 
-    // Verify
-    TEST_ASSERT_NULL(result); // Thread function returns NULL
+    TEST_ASSERT_NULL(result);
     TEST_ASSERT_TRUE(mock_logging_get_call_count() >= 1);
     TEST_ASSERT_EQUAL_STRING("WebServer", mock_logging_get_last_subsystem());
+    TEST_ASSERT_TRUE((mock_mhd_get_last_daemon_flags() & MHD_USE_EPOLL) != 0);
+    TEST_ASSERT_EQUAL(100, mock_mhd_get_last_connection_limit());
+    TEST_ASSERT_EQUAL(10, mock_mhd_get_last_per_ip_limit());
+    TEST_ASSERT_EQUAL(30, mock_mhd_get_last_connection_timeout());
+    TEST_ASSERT_TRUE(mock_logging_message_contains("Web server polling mode: epoll"));
 
-    // Cleanup
-    free(config->web_root);
-    free(config->upload_path);
-    free(config->upload_dir);
-    free(config);
+    free_server_config(config);
+    server_web_config = NULL;
+}
+
+void test_run_web_server_select_fallback(void) {
+    WebServerConfig *config;
+    union MHD_DaemonInfo daemon_info;
+    void *result;
+
+    server_stopping = 0;
+    web_server_shutdown = 0;
+    server_starting = 1;
+    webserver_daemon = NULL;
+
+    config = make_server_config();
+    TEST_ASSERT_NOT_NULL(config);
+    if (!config) {
+        return;
+    }
+    server_web_config = config;
+    memset(&daemon_info, 0, sizeof(daemon_info));
+    daemon_info.port = 8080;
+    mock_mhd_set_epoll_supported(false);
+    mock_mhd_set_daemon_info_result(&daemon_info);
+
+    result = run_web_server(NULL);
+
+    TEST_ASSERT_NULL(result);
+    TEST_ASSERT_EQUAL(0, mock_mhd_get_last_daemon_flags() & MHD_USE_EPOLL);
+    TEST_ASSERT_TRUE((mock_mhd_get_last_daemon_flags() & MHD_USE_INTERNAL_POLLING_THREAD) != 0);
+    TEST_ASSERT_TRUE((mock_mhd_get_last_daemon_flags() & MHD_ALLOW_SUSPEND_RESUME) != 0);
+    TEST_ASSERT_TRUE(mock_logging_message_contains("Web server polling mode: select"));
+    TEST_ASSERT_FALSE(mock_logging_message_contains("Web server polling mode: epoll"));
+
+    free_server_config(config);
     server_web_config = NULL;
 }
 
@@ -362,6 +401,7 @@ int main(void) {
     RUN_TEST(test_run_web_server_mhd_start_daemon_failure);
     RUN_TEST(test_run_web_server_mhd_get_daemon_info_failure);
     RUN_TEST(test_run_web_server_successful_startup);
+    RUN_TEST(test_run_web_server_select_fallback);
 
     return UNITY_END();
 }

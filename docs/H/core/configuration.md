@@ -117,6 +117,9 @@ Every key below is optional. The compiled default leaves the feature off, and a 
 | `OidcRequireEmailVerified` | bool | true | Boolean | true refuses an unverified email on first use |
 | `ConnectionPolicyAppliesToHydrogenJWT` | bool | false | Boolean | false does not run the policy query for a Hydrogen JWT |
 | `OverloadStatus` | int | 200 | 200 or 429 | 200 keeps JSON-RPC `-32000` and HTTP 200 |
+| `MaxConnections` | int | 1000 | 1..10000 | Per-pod socket cap. Over-limit connections are closed, not HTTP 429 |
+| `MaxConnectionsPerIP` | int | 1000 | 1..10000 | Counts the direct TCP peer, not `X-Forwarded-For`. Behind a reverse proxy, use 1000 or more |
+| `ConnectionTimeout` | int | 300 | 0..3600 seconds. 0 disables | Idle seconds. Activity resets the timer. A suspended RPC does not time out |
 
 ## Databases.Connections
 

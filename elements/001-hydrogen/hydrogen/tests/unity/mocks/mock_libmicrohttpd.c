@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdarg.h>
 #include <microhttpd.h>
 
 // Project headers for TerminalConfig
@@ -25,6 +26,11 @@ static const union MHD_DaemonInfo* mock_mhd_daemon_info_result = NULL;
 static bool mock_mhd_suspend_should_fail = false;
 static int mock_mhd_suspend_count = 0;
 static int mock_mhd_resume_count = 0;
+static enum MHD_Result mock_mhd_epoll_supported = MHD_YES;
+static unsigned int mock_mhd_last_daemon_flags = 0;
+static int mock_mhd_last_connection_limit = -1;
+static int mock_mhd_last_per_ip_limit = -1;
+static int mock_mhd_last_connection_timeout = -1;
 static MHD_ContentReaderCallback mock_mhd_cr_callback = NULL;
 static MHD_ContentReaderFreeCallback mock_mhd_cr_free = NULL;
 static void *mock_mhd_cr_cls = NULL;
@@ -237,13 +243,63 @@ void MHD_destroy_response(struct MHD_Response *response) {
 }
 
 /*
+ * Read the options both Hydrogen daemons pass. An unknown option stops the
+ * walk so a new option cannot pull the next argument off the stack.
+ */
+static void mock_mhd_consume_options(va_list ap) {
+    for (;;) {
+        int opt = va_arg(ap, int);
+        if (opt == MHD_OPTION_END) {
+            return;
+        }
+        switch (opt) {
+            case MHD_OPTION_CONNECTION_MEMORY_LIMIT:
+            case MHD_OPTION_CONNECTION_MEMORY_INCREMENT:
+            case MHD_OPTION_THREAD_STACK_SIZE:
+                (void)va_arg(ap, size_t);
+                break;
+            case MHD_OPTION_CONNECTION_LIMIT:
+                mock_mhd_last_connection_limit = (int)va_arg(ap, unsigned int);
+                break;
+            case MHD_OPTION_CONNECTION_TIMEOUT:
+                mock_mhd_last_connection_timeout = (int)va_arg(ap, unsigned int);
+                break;
+            case MHD_OPTION_PER_IP_CONNECTION_LIMIT:
+                mock_mhd_last_per_ip_limit = (int)va_arg(ap, unsigned int);
+                break;
+            case MHD_OPTION_THREAD_POOL_SIZE:
+            case MHD_OPTION_LISTENING_ADDRESS_REUSE:
+                (void)va_arg(ap, unsigned int);
+                break;
+            case MHD_OPTION_NOTIFY_COMPLETED:
+            case MHD_OPTION_EXTERNAL_LOGGER:
+            case MHD_OPTION_URI_LOG_CALLBACK:
+                (void)va_arg(ap, void *);
+                (void)va_arg(ap, void *);
+                break;
+            case MHD_OPTION_SOCK_ADDR:
+                (void)va_arg(ap, void *);
+                break;
+            default:
+                return;
+        }
+    }
+}
+
+/*
  * Mock implementation of MHD_start_daemon
  */
 __attribute__((weak))
 struct MHD_Daemon* MHD_start_daemon(unsigned int flags, uint16_t port,
                                    MHD_AcceptPolicyCallback apc, void *apc_cls,
                                    MHD_AccessHandlerCallback dh, void *dh_cls, ...) {
-    (void)flags; (void)port; (void)apc; (void)apc_cls; (void)dh; (void)dh_cls;
+    va_list ap;
+
+    (void)port; (void)apc; (void)apc_cls; (void)dh; (void)dh_cls;
+    mock_mhd_last_daemon_flags = flags;
+    va_start(ap, dh_cls);
+    mock_mhd_consume_options(ap);
+    va_end(ap);
 
     if (mock_mhd_start_daemon_should_fail) {
         return NULL;
@@ -276,6 +332,14 @@ void MHD_resume_connection(struct MHD_Connection *connection) {
     mock_mhd_resume_count++;
 }
 
+__attribute__((weak))
+enum MHD_Result MHD_is_feature_supported(enum MHD_FEATURE feature) {
+    if (feature == MHD_FEATURE_EPOLL) {
+        return mock_mhd_epoll_supported;
+    }
+    return MHD_NO;
+}
+
 /*
  * Reset all mock state
  */
@@ -297,6 +361,11 @@ void mock_mhd_reset_all(void) {
     mock_mhd_suspend_count = 0;
     mock_mhd_resume_count = 0;
     mock_mhd_suspend_should_fail = false;
+    mock_mhd_epoll_supported = MHD_YES;
+    mock_mhd_last_daemon_flags = 0;
+    mock_mhd_last_connection_limit = -1;
+    mock_mhd_last_per_ip_limit = -1;
+    mock_mhd_last_connection_timeout = -1;
     mock_mhd_cr_callback = NULL;
     mock_mhd_cr_free = NULL;
     mock_mhd_cr_cls = NULL;
@@ -614,4 +683,24 @@ int mock_mhd_get_resume_count(void) {
 
 void mock_mhd_set_suspend_should_fail(bool should_fail) {
     mock_mhd_suspend_should_fail = should_fail;
+}
+
+void mock_mhd_set_epoll_supported(bool supported) {
+    mock_mhd_epoll_supported = supported ? MHD_YES : MHD_NO;
+}
+
+unsigned int mock_mhd_get_last_daemon_flags(void) {
+    return mock_mhd_last_daemon_flags;
+}
+
+int mock_mhd_get_last_connection_limit(void) {
+    return mock_mhd_last_connection_limit;
+}
+
+int mock_mhd_get_last_per_ip_limit(void) {
+    return mock_mhd_last_per_ip_limit;
+}
+
+int mock_mhd_get_last_connection_timeout(void) {
+    return mock_mhd_last_connection_timeout;
 }

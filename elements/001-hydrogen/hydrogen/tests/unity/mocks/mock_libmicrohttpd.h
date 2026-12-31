@@ -75,6 +75,11 @@ void mock_mhd_set_daemon_info_result(const union MHD_DaemonInfo *info);
 int mock_mhd_get_suspend_count(void);
 int mock_mhd_get_resume_count(void);
 void mock_mhd_set_suspend_should_fail(bool should_fail);
+void mock_mhd_set_epoll_supported(bool supported);
+unsigned int mock_mhd_get_last_daemon_flags(void);
+int mock_mhd_get_last_connection_limit(void);
+int mock_mhd_get_last_per_ip_limit(void);
+int mock_mhd_get_last_connection_timeout(void);
 
 // Additional mock functions for session management
 bool session_manager_has_capacity(void);

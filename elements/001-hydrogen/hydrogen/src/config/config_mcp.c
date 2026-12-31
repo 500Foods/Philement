@@ -28,6 +28,9 @@ void mcp_config_apply_defaults(MCPConfig *config) {
     config->MaxResultBytes = MCP_MAX_RESULT_BYTES_DEFAULT;
     config->RequestTimeoutSeconds = 30;
     config->ThreadPoolSize = 4;
+    config->MaxConnections = 1000;
+    config->MaxConnectionsPerIP = 1000;
+    config->ConnectionTimeout = 300;
     config->AllowedOriginCount = 0;
     config->SessionIdleTimeoutSeconds = 900;
     config->MaxSessions = 256;
@@ -252,6 +255,33 @@ bool load_mcp_config(json_t *root, AppConfig *config) {
     success = success && PROCESS_INT(root, mcp, MaxResultBytes, "MCP.MaxResultBytes", "MCP");
     success = success && PROCESS_INT(root, mcp, RequestTimeoutSeconds, "MCP.RequestTimeoutSeconds", "MCP");
     success = success && PROCESS_INT(root, mcp, ThreadPoolSize, "MCP.ThreadPoolSize", "MCP");
+    {
+        const char *keys[] = { "MaxConnections", "MaxConnectionsPerIP", "ConnectionTimeout" };
+        json_t *mcp_section = json_is_object(root) ? json_object_get(root, "MCP") : NULL;
+        size_t i;
+
+        for (i = 0; success && json_is_object(mcp_section) && i < sizeof(keys) / sizeof(keys[0]); i++) {
+            json_t *value = json_object_get(mcp_section, keys[i]);
+
+            if (!value) {
+                continue;
+            }
+            if (!json_is_integer(value)) {
+                log_this(SR_CONFIG, "MCP.%s must be a non-negative integer in range", LOG_LEVEL_ERROR, 1, keys[i]);
+                success = false;
+                break;
+            }
+            json_int_t number = json_integer_value(value);
+            if (number < 0 || number > MAX_CONNECTIONS) {
+                log_this(SR_CONFIG, "MCP.%s must be a non-negative integer in range", LOG_LEVEL_ERROR, 1, keys[i]);
+                success = false;
+                break;
+            }
+        }
+    }
+    success = success && PROCESS_INT(root, mcp, MaxConnections, "MCP.MaxConnections", "MCP");
+    success = success && PROCESS_INT(root, mcp, MaxConnectionsPerIP, "MCP.MaxConnectionsPerIP", "MCP");
+    success = success && PROCESS_INT(root, mcp, ConnectionTimeout, "MCP.ConnectionTimeout", "MCP");
     success = success && process_string_array_config(root,
         (ConfigStringArray){
             .array = mcp->AllowedOrigins,
@@ -398,6 +428,22 @@ bool load_mcp_config(json_t *root, AppConfig *config) {
                  mcp->OverloadStatus);
         success = false;
     }
+    if (success && (mcp->MaxConnections < MIN_CONNECTIONS || mcp->MaxConnections > MAX_CONNECTIONS)) {
+        log_this(SR_CONFIG, "MCP.MaxConnections must be between %d and %d (got %d)", LOG_LEVEL_ERROR, 3,
+                 MIN_CONNECTIONS, MAX_CONNECTIONS, mcp->MaxConnections);
+        success = false;
+    }
+    if (success && (mcp->MaxConnectionsPerIP < MIN_CONNECTIONS_PER_IP ||
+                    mcp->MaxConnectionsPerIP > MAX_CONNECTIONS_PER_IP)) {
+        log_this(SR_CONFIG, "MCP.MaxConnectionsPerIP must be between %d and %d (got %d)", LOG_LEVEL_ERROR, 3,
+                 MIN_CONNECTIONS_PER_IP, MAX_CONNECTIONS_PER_IP, mcp->MaxConnectionsPerIP);
+        success = false;
+    }
+    if (success && (mcp->ConnectionTimeout < 0 || mcp->ConnectionTimeout > MAX_CONNECTION_TIMEOUT)) {
+        log_this(SR_CONFIG, "MCP.ConnectionTimeout must be between 0 and %d seconds (got %d)", LOG_LEVEL_ERROR, 2,
+                 MAX_CONNECTION_TIMEOUT, mcp->ConnectionTimeout);
+        success = false;
+    }
     if (success && !mcp_config_uploads_load(root, mcp)) {
         success = false;
     }
@@ -437,6 +483,9 @@ void dump_mcp_config(const MCPConfig *config) {
     log_this(SR_CONFIG_CURRENT, "  MaxResultBytes: %d", LOG_LEVEL_DEBUG, 1, config->MaxResultBytes);
     log_this(SR_CONFIG_CURRENT, "  RequestTimeoutSeconds: %d", LOG_LEVEL_DEBUG, 1, config->RequestTimeoutSeconds);
     log_this(SR_CONFIG_CURRENT, "  ThreadPoolSize: %d", LOG_LEVEL_DEBUG, 1, config->ThreadPoolSize);
+    log_this(SR_CONFIG_CURRENT, "  MaxConnections: %d", LOG_LEVEL_DEBUG, 1, config->MaxConnections);
+    log_this(SR_CONFIG_CURRENT, "  MaxConnectionsPerIP: %d", LOG_LEVEL_DEBUG, 1, config->MaxConnectionsPerIP);
+    log_this(SR_CONFIG_CURRENT, "  ConnectionTimeout: %d", LOG_LEVEL_DEBUG, 1, config->ConnectionTimeout);
     log_this(SR_CONFIG_CURRENT, "  AllowedOriginCount: %zu", LOG_LEVEL_DEBUG, 1, config->AllowedOriginCount);
     log_this(SR_CONFIG_CURRENT, "  RequiredScopeCount: %zu", LOG_LEVEL_DEBUG, 1, config->RequiredScopeCount);
     log_this(SR_CONFIG_CURRENT, "  SessionIdleTimeoutSeconds: %d", LOG_LEVEL_DEBUG, 1,

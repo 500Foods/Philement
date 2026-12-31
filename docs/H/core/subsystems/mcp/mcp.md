@@ -169,6 +169,9 @@ controls. All live under the `"MCP"` JSON key.
 | `MaxResultBytes` | `104857600` | Cap on one MCP result before truncation (100 MiB). `Mcp.Server` reads `params._hydrogen.max_result_bytes`. A smaller value lowers the cap. |
 | `RequestTimeoutSeconds` | `30` | Per-RPC timeout. The MHD connection stays suspended this long. Many MCP clients time out around 30–60s, so keep this reasonable. |
 | `ThreadPoolSize` | `4` | Number of MHD worker threads for the MCP daemon. This is the HTTP thread pool, not "one thread per client." |
+| `MaxConnections` | `1000` | Per-pod libmicrohttpd connection limit (1–10000). A connection over the limit is closed, not answered with HTTP 429. Restart required. |
+| `MaxConnectionsPerIP` | `1000` | Per-pod limit for one direct TCP peer (1–10000). libmicrohttpd does not read `X-Forwarded-For`. Behind a reverse proxy, every client that arrives through the same proxy address shares this allowance, so keep it at 1000 or more. Restart required. |
+| `ConnectionTimeout` | `300` | Seconds of inactivity before libmicrohttpd closes the socket. `0` disables the timeout. The maximum is 3600. Reading or writing resets the timer. A suspended RPC does not time out. This is separate from `ConnectionMaxInFlight` and `ConnectionRatePerMinute`. Restart required. |
 | `AllowedOrigins` | `[]` | Exact-match allowlist for a **present** `Origin` header (browser DNS-rebinding mitigation). Empty means only no-`Origin` or same-origin traffic is accepted. Non-browser agents send no `Origin` and are always allowed. |
 | `SessionIdleTimeoutSeconds` | `900` | Reaper interval for the session→subject table. Abandoned sessions expire after this many seconds of inactivity. |
 | `MaxSessions` | `256` | Hard cap on concurrent session entries. A new `initialize` beyond this is rejected with JSON-RPC error `-32001`. |
