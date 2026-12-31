@@ -4,11 +4,6 @@ Status: **Design decisions D1â€“D7 approved by Andrew** on 2026 Dec 30 at 22:41â
 
 Owner tags used throughout: **[Hydrogen]**, **[amanapada]**, **[Operator/Garnet]**, **[Andrew decisions]**.
 
-Related archived plans:
-
-- [complete/OAUTH_21_PLAN_COMPLETE.md](complete/OAUTH_21_PLAN_COMPLETE.md)
-- [complete/MCP_UPLOADS_PLAN_COMPLETE.md](complete/MCP_UPLOADS_PLAN_COMPLETE.md)
-
 ---
 
 ## 1. Goal

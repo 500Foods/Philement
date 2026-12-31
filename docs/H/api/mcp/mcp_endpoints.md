@@ -142,6 +142,8 @@ Each key defaults off. A deployment that omits it is unchanged. The inventory is
 
 A paused provisioning brake is HTTP 503, `Retry-After` set to the provider's `RetryAfterSeconds`, and `{"error":"signup_paused","reason":"try_again_later","retry_after":N}`. A link or query failure on that path is HTTP 503 `{"error":"auth_backend_unavailable"}` with `Retry-After: 5`.
 
+`WebServer.MaxConnectionsPerIP` and `MCP.MaxConnectionsPerIP` count the direct TCP peer. Behind a reverse proxy, set that listener to 1000 or more ([Connection limits behind a reverse proxy](/docs/H/core/reference/service.md#connection-limits-behind-a-reverse-proxy)).
+
 ### Overload
 
 `OverloadStatus` defaults to 200. Any value other than 200 or 429 fails config load. At 200, a full worker cap is HTTP 200 and JSON-RPC `-32000` with message `Overloaded`. At 429 the same condition is HTTP 429, `Retry-After: 1`, no `WWW-Authenticate`, and `{"error":"rate_limited","reason":"overloaded","retry_after":1}`. The in-flight slot is released on that return. The log is `MCP overloaded: in_flight=%d cap=%d` at most once every 10 seconds.

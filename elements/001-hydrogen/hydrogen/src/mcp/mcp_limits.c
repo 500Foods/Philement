@@ -1,6 +1,16 @@
 /*
- * Per-pod MCP caller table. Open-addressing hash, intrusive LRU, free list.
- * Another pod has its own table. The arrays are fixed until restart.
+ * Per-pod MCP caller table. Another pod has its own table.
+ * The slot array and the hash index are fixed until restart.
+ *
+ * Lookup is open addressing with linear probing. The index has twice
+ * as many cells as slots, rounded up to a power of two. An empty cell
+ * is -1 and ends a probe. Deletion slides later entries in that cluster
+ * backward, so a hole does not hide a key that probed past it.
+ *
+ * Occupied slots are an intrusive list, head newest and tail oldest.
+ * A periodic sweep walks back from the tail at most once a minute.
+ * A new caller sweeps only when the free list is empty, then evicts
+ * the oldest slot that has no request in flight.
  */
 
 #include <src/hydrogen.h>
@@ -100,6 +110,8 @@ void mcp_limit_copy_kind(const char *kind, char out[16]) {
     snprintf(out, 16, "%s", kind ? kind : "");
 }
 
+/* FNV-1a over the user id, the kind, and the client. The kind is the
+ * same 15-byte truncation stored on the slot, then one zero separator. */
 unsigned int mcp_limit_hash(int user_id, const char *kind, const char *client) {
     unsigned long long hash = 14695981039346656037ULL;
     const unsigned long long prime = 1099511628211ULL;
@@ -341,6 +353,9 @@ void mcp_limit_hash_delete_locked(int slot) {
                 return;
             }
             home = mcp_limit_slots[idx].hash & mask;
+            /* True when home still lies on the probe path after the hole.
+             * Leave that entry. An entry whose home is outside that span
+             * reached its cell by passing the hole, so move it back. */
             between = (uh <= pos) ? (uh < home && home <= pos) : (uh < home || home <= pos);
             if (!between) {
                 mcp_limit_index[hole] = idx;
@@ -431,6 +446,7 @@ void mcp_limit_sweep_locked(long long now) {
         int prev = mcp_limit_slots[slot].prev;
         long long active = mcp_limit_slots[slot].active_ms;
         guard++;
+        /* The head side is at least this recent, so the walk can stop. */
         if (now <= active || (now - active) < mcp_limit_idle_ms) {
             break;
         }
@@ -582,7 +598,14 @@ int mcp_limit_slot(int user_id, const char *kind, const char *client, bool creat
     if (!copied) {
         return -1;
     }
-    return mcp_limit_pop_insert_locked(user_id, kind_buf, copied, hash);
+    /* pop_insert leaves prev and next at -1. Link the slot or a sweep
+     * never sees it. Nothing calls this create path today. The caller
+     * holds mcp_limit_lock; this function does not lock. */
+    {
+        int created = mcp_limit_pop_insert_locked(user_id, kind_buf, copied, hash);
+        mcp_limit_touch_locked(created, mcp_limit_now_ms());
+        return created;
+    }
 }
 
 bool mcp_limit_applies(const MCPConfig *cfg, const McpAuthResult *auth) {
@@ -677,7 +700,11 @@ bool mcp_limit_reserve(const MCPConfig *cfg, McpAuthResult *auth,
             } else {
                 bool evicted = false;
                 bool evicted_live = false;
-                mcp_limit_sweep_locked(now);
+                /* Free slots remain: do not walk the list. The periodic
+                 * sweep above already ran when its minute was due. */
+                if (mcp_limit_free < 0) {
+                    mcp_limit_sweep_locked(now);
+                }
                 if (mcp_limit_free < 0) {
                     int victim = mcp_limit_lru_victim_locked();
                     if (victim < 0) {

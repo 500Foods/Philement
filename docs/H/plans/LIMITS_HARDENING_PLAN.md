@@ -1,13 +1,13 @@
 # Hydrogen Limits Hardening (MCP limiter, query timeout warnings, blob leases)
 
 **Date:** 2026-12-31 (PCT)
-**Status:** Approved for implementation by Andrew (2026-12-31, 00:33 PCT). Phases 1, 2, and 3 are complete. Phase 4 is next.
+**Status:** Approved for implementation by Andrew (2026-12-31, 00:33 PCT). Phases 1, 2, 3, and 4 are complete.
 **Target:** Hydrogen MCP, database query cache, Blobs, and their documentation.
 **Related:** [MHD Connection Hardening](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md)
 
 ## Resume
 
-Start at Phase 4. Phases 1, 2, and 3 are complete. Andrew approved all of this plan together; complete the phases in order. Leave the work uncommitted unless Andrew asks for a commit.
+The plan is complete. Phases 1 through 4 are done. Leave the work uncommitted unless Andrew asks for a commit. Do not archive this file unless he asks.
 
 Paths below without a prefix are relative to elements/001-hydrogen/hydrogen/src/. tests/ is relative to elements/001-hydrogen/hydrogen/, and docs/ is relative to the Philement root. Line numbers refer to the working tree at d287ac16f.
 
@@ -33,7 +33,7 @@ Paths below without a prefix are relative to elements/001-hydrogen/hydrogen/src/
 | 1 | Top | Configurable MCP limiter table with idle and LRU eviction; docs | Complete |
 | 2 | Small | Warning for queries with a timeout under 1000 ms; docs | Complete |
 | 3 | Low | Configurable blob cell lease and wait; docs | Complete |
-| 4 | Documentation | Proxy connection-limit documentation and consistency with the MHD plan | Not started |
+| 4 | Documentation | Proxy connection-limit documentation and consistency with the MHD plan | Complete |
 
 ## Configuration
 
@@ -500,7 +500,7 @@ Fixture:
 | `test_limiter_expired_same_caller_refreshes` | Init at time 1000000 and touch caller 1. Set time to 1599999 and touch caller 2; this runs the periodic sweep and keeps caller 1. Set time to 1600000: caller 1 has expired but no periodic sweep is due. Touch caller 1. Caller 1 exists, used is 2, `idle_evictions` is 1, and `lru_evictions` is 0. An in-place refresh of an expired caller counts as one idle eviction. |
 | `test_limiter_lru_order` | Touch callers 1–128 in order, then touch caller 1 again. Touch caller 129: caller 2 is gone; callers 1 and 3 remain. Touch caller 130: caller 3 is gone. |
 | `test_limiter_refused_attempt_updates_lru` | Rate 1, burst 1. Touch callers 1–128. Caller 1's next reserve is refused with rate. Touch caller 129. Caller 2 is evicted, caller 1 remains, and caller 1 is still refused for rate. |
-| `test_limiter_extended_refill` | Rate 1, burst 20, so a full refill takes 1200000 ms. Touch caller 1. Advance 1199999 ms and touch caller 2: caller 1 remains. Advance 1 ms and touch caller 3: caller 1 is gone and `idle_evictions` is 1. |
+| `test_limiter_extended_refill` | Rate 1, burst 20, so a full refill takes 1200000 ms. Touch caller 1. Advance 1199999 ms and touch caller 2: caller 1 remains. Advance 1 ms and fill callers 3–128: caller 1 remains, because a new caller sweeps only when the free list is empty. Touch caller 129: caller 1 is gone and `idle_evictions` is 1. |
 | `test_limiter_inflight_protected` | With ConnectionMaxInFlight 2, hold two requests for caller 1 and one for caller 2. Touch callers 3–128 and release each. Touch caller 129: caller 3 is evicted; callers 1 and 2 remain. Reset and reinit 128. Hold caller 1, then hold caller 2. Advance 600000 ms and touch caller 3: callers 1 and 2 remain. Release one request of caller 1: `in_flight` and `active_requests` are 1. Release the other: both are 0. Release it again: nothing changes. |
 | `test_limiter_rate_only_active_protected` | Rate 10000, ConnectionMaxInFlight 0. Reserve caller 1 and do not release it. Its `in_flight` is 0 and `active_requests` is 1. Touch and release callers 2–128. Touch caller 129. Caller 1 remains and caller 2 is evicted. Release caller 1; `active_requests` becomes 0. |
 | `test_limiter_release_restarts_idle_time` | Hold caller 1. Advance 700000 ms and release caller 1. Advance 599999 ms and touch caller 2: caller 1 remains. Advance 60000 ms and touch caller 3: caller 1 is gone. |
@@ -965,15 +965,15 @@ Independent of Phases 1–3; normally do it last. This phase does not require th
 
 ### Work items
 
-- [ ] Add the following text, under the heading **Connection limits behind a reverse proxy**, to docs/H/core/reference/service.md after its WebServer settings table:
+- [x] Add the following text, under the heading **Connection limits behind a reverse proxy**, to docs/H/core/reference/service.md after its WebServer settings table:
 
   > `WebServer.MaxConnectionsPerIP` and `MCP.MaxConnectionsPerIP` count the direct TCP peer. libmicrohttpd does not use X-Forwarded-For or another forwarded header for this limit. Behind a reverse proxy such as Traefik, all clients coming through the same proxy address share one allowance. When either listener is behind a reverse proxy, set that listener's MaxConnectionsPerIP to **1000 or more**. Also set its MaxConnections high enough for the expected total, because the lower of the two limits is reached first. Enforce limits for individual clients at the proxy. `MCP.LimiterSlots`, `MCP.ConnectionRatePerMinute`, and `MCP.ConnectionMaxInFlight` are separate application limits keyed by authenticated caller.
 
-- [ ] In that same paragraph, link to the MHD plan while `MCP.MaxConnectionsPerIP` is unimplemented, and state that the MCP key requires the MHD connection changes. If those changes have landed, remove that sentence.
-- [ ] Add a one-sentence note and link to that section in docs/H/core/reference/performance.md and docs/H/core/reference/thread_monitoring.md, below each table that lists MaxConnectionsPerIP.
-- [ ] Add the note to docs/H/core/subsystems/mcp/mcp.md after the Configuration Reference table, and to docs/H/api/mcp/mcp_endpoints.md at the end of "Binding, first use, and limits".
-- [ ] Add a short **Reverse proxies** subsection, or extend an existing proxy subsection, in docs/H/core/configuration.md with a link to the same section.
-- [ ] Add `MCP.MaxConnectionsPerIP`, `MCP.MaxConnections`, and `MCP.ConnectionTimeout` descriptions to the schema only when the MHD plan is implemented. Leave every MCP key optional.
+- [x] In that same paragraph, link to the MHD plan while `MCP.MaxConnectionsPerIP` is unimplemented, and state that the MCP key requires the MHD connection changes. If those changes have landed, remove that sentence.
+- [x] Add a one-sentence note and link to that section in docs/H/core/reference/performance.md and docs/H/core/reference/thread_monitoring.md, below each table that lists MaxConnectionsPerIP.
+- [x] Add the note to docs/H/core/subsystems/mcp/mcp.md after the Configuration Reference table, and to docs/H/api/mcp/mcp_endpoints.md at the end of "Binding, first use, and limits".
+- [x] Add a short **Reverse proxies** subsection, or extend an existing proxy subsection, in docs/H/core/configuration.md with a link to the same section.
+- [x] Add `MCP.MaxConnectionsPerIP`, `MCP.MaxConnections`, and `MCP.ConnectionTimeout` descriptions to the schema only when the MHD plan is implemented. Leave every MCP key optional.
 
 #### Align the companion MHD plan
 
@@ -983,15 +983,15 @@ Independent of Phases 1–3; normally do it last. This phase does not require th
   - Its Unity and integration expectations, struct defaults, and rollback text use 1000.
   - Its documentation section says to keep the proxy warning added here.
   - Keep its valid range 1–10000. Do not reject values below 1000 in C, because direct deployments can legitimately use smaller limits.
-- [ ] If the MHD plan is already implemented with a default of 100, change the default in `config/config_mcp.c`, its tests, and its docs to 1000, with the same documentation text. Do not change an operator's explicit value.
-- [ ] Leave WebServer generic defaults unchanged (200 total, 100 per IP) so other deployments keep their current behavior.
-- [ ] The two plans add different fields to MCPConfig. Whichever is implemented later keeps both sets of fields, loaders, dumps, tests, and doc rows.
+- [x] If the MHD plan is already implemented with a default of 100, change the default in `config/config_mcp.c`, its tests, and its docs to 1000, with the same documentation text. Do not change an operator's explicit value.
+- [x] Leave WebServer generic defaults unchanged (200 total, 100 per IP) so other deployments keep their current behavior.
+- [x] The two plans add different fields to MCPConfig. Whichever is implemented later keeps both sets of fields, loaders, dumps, tests, and doc rows.
 
 ### Tests and acceptance
 
-- [ ] Search current documentation, excluding docs/H/plans/complete/, for MaxConnectionsPerIP. Every current reference page that lists the key either contains the proxy note or links to the section that does.
-- [ ] Confirm the MHD plan and the docs agree on name, default 1000, and range 1–10000 for `MCP.MaxConnectionsPerIP`.
-- [ ] Build-level check: run zsh -ic 'mkl'. If Phase 4 changes C because the MHD changes already landed, also run mkt, mku `config_mcp_test_load_mcp_config`, and mkp.
+- [x] Search current documentation, excluding docs/H/plans/complete/, for MaxConnectionsPerIP. Every current reference page that lists the key either contains the proxy note or links to the section that does.
+- [x] Confirm the MHD plan and the docs agree on name, default 1000, and range 1–10000 for `MCP.MaxConnectionsPerIP`.
+- [x] Build-level check: run zsh -ic 'mkl'. If Phase 4 changes C because the MHD changes already landed, also run mkt, mku `config_mcp_test_load_mcp_config`, and mkp.
 
 ### Done means
 
@@ -1003,7 +1003,31 @@ zsh -ic 'mkl' passes, plus the C checks above if C changed.
 
 ### Status
 
-Not started.
+Complete on 2026-12-31. The exit gate passed. No C file changed. The tree is uncommitted.
+
+### Accomplished
+
+`WebServer.MaxConnectionsPerIP` and `MCP.MaxConnectionsPerIP` are documented as direct-TCP-peer limits. The shared text is [Connection limits behind a reverse proxy](/docs/H/core/reference/service.md#connection-limits-behind-a-reverse-proxy) in `docs/H/core/reference/service.md`. It tells an operator behind a reverse proxy to set that listener's per-IP limit to 1000 or more, and to raise the total limit for the expected load. The MHD key was already implemented, so the paragraph does not say the MCP key is waiting on that plan.
+
+`docs/H/core/reference/performance.md` and `docs/H/core/reference/thread_monitoring.md` each add one sentence under the table that lists the WebServer key, linking to that section. `docs/H/core/subsystems/mcp/mcp.md` adds the note after the Configuration Reference table. `docs/H/api/mcp/mcp_endpoints.md` adds it at the end of "Binding, first use, and limits". `docs/H/core/configuration.md` adds a Reverse proxies subsection. `docs/H/DEPLOYMENT.md` already said to leave the per-IP cap at 1000 or higher and not to use `X-Forwarded-For`.
+
+The schema already described `MCP.MaxConnections`, `MCP.MaxConnectionsPerIP`, and `MCP.ConnectionTimeout`. Defaults are 1000, 1000, and 300. The per-IP range is 1–10000. Every MCP key stays optional. `config_mcp.c` already defaulted `MaxConnectionsPerIP` to 1000, so the conditional edit from 100 did not run. WebServer defaults stayed 200 total and 100 per IP. `MCPConfig` already keeps both the limiter fields and the three connection fields.
+
+Exit gate, 2026-12-31:
+
+- `zsh -ic 'mkl'`: 3,349 of 3,349 links across 380 files, 0 missing.
+- Markdownlint on the six edited pages reported no issues.
+- No `mkt`, `mku`, or `mkp`, because no C file changed.
+
+### Lessons learned
+
+The MHD plan had already landed the default of 1000, the schema descriptions, and the MCP table rows. Phase 4's remaining gap was the WebServer pages, which still showed the generic default of 100 with no proxy note, and the lack of one section the other pages could link to.
+
+`docs/H/DEPLOYMENT.md` already contained the proxy warning. It did not need a second copy.
+
+### Handoff
+
+The plan is complete. It stays in `docs/H/plans/` until Andrew asks to archive it. The work is uncommitted. Do not change the blob lease, the query-timeout warning, or the limiter table. Deployment and rollback below still apply.
 
 ## Deployment and rollback
 
@@ -1044,3 +1068,5 @@ MCP limiter bench: slots=32768 case=reserve ns_per_op=261.47 probes_per_lookup=1
 - 2026-12-31: Phase 1 closed on suite `20261231_130526`, Build 2828, generated 13:05:26 MST. 71 tests, 8,819 subtests, 8,816 pass, 3 fail. Unity 1,457/1,457. Test 91 and Test 99 pass. Combined title coverage is 85.180%. The three fails are outside the limiter: Test 04 relative link at `docs/H/plans/AGENT_REGISTRATION_PLAN.md` line 7 to `complete/OAUTH_21_PLAN_COMPLETE.md`; Test 89 Unity `RUN_TEST` counts against binaries recorded before the Phase 2 tests existed; Test 90 markdownlint on `docs/H/plans/DB_RECONNECT_PLAN.md`. The bench and ASan results above stay private runs.
 - 2026-12-31: Phase 2 closed. `mkq` exit 0 (3m 29s). Unity: timeout boundaries 5/5, full bootstrap 16/16, execute bootstrap 3/3, error paths 9/9. `mkp` clean on 2,426 files. `mkl` 3,343/3,343 links, 0 missing. A stored timeout of 1–999 ms logs one alert and keeps the same converted seconds. Uncommitted. Phase 3 has not started.
 - 2026-12-31: Phase 3 closed. `mkq` exit 0 (4m 1s). Unity: config blobs 25/25, quota enforce 14/14, blob cell 3/3, blob put 28/28. `mkp` clean on 2,426 files. `mks` 3/3 on 225 files. `mkl` 3,343/3,343 links, 0 missing. Test 93 158/158 (192 JSON files, 156 schemas). An omitted Blobs section keeps a 30-second lease and a 2000 ms wait. Uncommitted. Phase 4 has not started.
+- 2026-12-31: Phase 4 closed. Documentation only. `mkl` 3,349/3,349 links, 0 missing. `MCP.MaxConnectionsPerIP` was already default 1000, range 1–10000, so no C change. WebServer defaults stayed 200 and 100. Uncommitted. The plan is complete and not archived.
+- 2026-12-31: A new caller swept idle entries even when a free slot remained. The immediate sweep now runs only when the free list is empty. `mcp_limit_slot` with create links the new slot into the LRU list. The extended-refill test fills the table before expecting that removal.

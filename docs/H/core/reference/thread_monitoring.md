@@ -18,6 +18,8 @@ the launch registry, and you *size* them with the keys below.
 | `Print.MaxConcurrentJobs` | 2 | Print/Beryllium jobs (when enabled). |
 | `Terminal.MaxSessions` | 4 | Concurrent PTY sessions (Terminal defaults to enabled). |
 
+Behind a reverse proxy, `WebServer.MaxConnectionsPerIP` counts that proxy address, so use 1000 or more ([Connection limits behind a reverse proxy](/docs/H/core/reference/service.md#connection-limits-behind-a-reverse-proxy)).
+
 The query watchdog is a dedicated thread started with
 `Database query watchdog initialized (min=%ds, max=%ds, default=%ds, heartbeat=%ds)`.
 It is not sized by a thread-count key.

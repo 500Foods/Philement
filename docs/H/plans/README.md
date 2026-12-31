@@ -85,7 +85,7 @@ Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed,
 
 ### [Limits Hardening](/docs/H/plans/LIMITS_HARDENING_PLAN.md)
 
-Approved 2026-12-31. Phases 1, 2, and 3 are complete. Phase 4 (proxy connection-limit documentation) is next.
+Approved 2026-12-31. Phases 1 through 4 are complete. The plan is uncommitted and has not been archived.
 
 ### [Datbase Reconnects](/docs/H/plans/DB_RECONNECT_PLAN.md)
 

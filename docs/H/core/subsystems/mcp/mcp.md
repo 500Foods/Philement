@@ -177,6 +177,8 @@ controls. All live under the `"MCP"` JSON key.
 | `SessionIdleTimeoutSeconds` | `900` | Reaper interval for the session→subject table. Abandoned sessions expire after this many seconds of inactivity. |
 | `MaxSessions` | `256` | Hard cap on concurrent session entries. A new `initialize` beyond this is rejected with JSON-RPC error `-32001`. |
 
+`MaxConnectionsPerIP` counts the direct TCP peer. Behind a reverse proxy, keep it at 1000 or more. `WebServer.MaxConnectionsPerIP` uses the same rule ([Connection limits behind a reverse proxy](/docs/H/core/reference/service.md#connection-limits-behind-a-reverse-proxy)).
+
 ### Per-process caller table
 
 `LimiterSlots` is one open-addressing hash table per process, guarded by a single mutex. Lookup, eviction, and token updates happen under that lock. The table is fixed at startup and is not shared with other pods.

@@ -456,14 +456,18 @@ static int model_reserve(int key, McpAuthResult *auth) {
             g_idle++;
         }
     } else {
-        ref_sweep();
+        /* Same rule as mcp_limit_reserve: sweep only when the table is full.
+         * The inner check is after the sweep, which may have freed a slot. */
         if (g_used >= g_cap) {
-            victim = ref_victim();
-            if (victim < 0) {
-                skipped = 1;
-            } else {
-                ref_remove(victim);
-                g_lru++;
+            ref_sweep();
+            if (g_used >= g_cap) {
+                victim = ref_victim();
+                if (victim < 0) {
+                    skipped = 1;
+                } else {
+                    ref_remove(victim);
+                    g_lru++;
+                }
             }
         }
         if (!skipped) {

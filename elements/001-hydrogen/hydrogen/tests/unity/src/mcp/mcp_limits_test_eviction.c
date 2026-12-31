@@ -31,6 +31,7 @@ void test_limiter_expired_same_caller(void);
 void test_limiter_lru_order(void);
 void test_limiter_refused_attempt_updates_lru(void);
 void test_limiter_extended_refill(void);
+void test_limiter_slot_create_links_lru(void);
 void test_limiter_inflight_protected(void);
 void test_limiter_rate_only_active_protected(void);
 void test_limiter_release_restarts_idle_time(void);
@@ -251,6 +252,8 @@ void test_limiter_refused_attempt_updates_lru(void) {
 }
 
 void test_limiter_extended_refill(void) {
+    int user;
+
     cfg.ConnectionRatePerMinute = 1;
     cfg.ConnectionRateBurst = 20;
     touch_user(1);
@@ -258,11 +261,24 @@ void test_limiter_extended_refill(void) {
     touch_user(2);
     assert_here(1, k_client, 1);
     fake_now += 1;
-    touch_user(3);
+    for (user = 3; user <= 128; user++) {
+        touch_user(user);
+    }
+    /* Free slots remained, so caller 1 is still present at 1200000 ms. */
+    assert_here(1, k_client, 1);
+    touch_user(129);
     assert_here(1, k_client, 0);
     assert_here(2, k_client, 1);
-    assert_here(3, k_client, 1);
-    assert_counts(2, 0u, 1u);
+    assert_here(129, k_client, 1);
+    assert_counts(128, 0u, 1u);
+}
+
+void test_limiter_slot_create_links_lru(void) {
+    int slot = mcp_limit_slot(9, "pat", k_client, true);
+
+    TEST_ASSERT_GREATER_OR_EQUAL_INT(0, slot);
+    TEST_ASSERT_TRUE(mcp_limit_validate());
+    assert_here(9, k_client, 1);
 }
 
 void test_limiter_inflight_protected(void) {
@@ -614,6 +630,7 @@ int main(void) {
     RUN_TEST(test_limiter_lru_order);
     RUN_TEST(test_limiter_refused_attempt_updates_lru);
     RUN_TEST(test_limiter_extended_refill);
+    RUN_TEST(test_limiter_slot_create_links_lru);
     RUN_TEST(test_limiter_inflight_protected);
     RUN_TEST(test_limiter_rate_only_active_protected);
     RUN_TEST(test_limiter_release_restarts_idle_time);

@@ -57,6 +57,8 @@ bug. SQLite without WAL logs
 | `Print.MaxQueuedJobs` | 100 | Print defaults to disabled. |
 | `Print.MaxConcurrentJobs` | 2 | |
 
+Behind a reverse proxy, `WebServer.MaxConnectionsPerIP` counts that proxy address, so use 1000 or more ([Connection limits behind a reverse proxy](/docs/H/core/reference/service.md#connection-limits-behind-a-reverse-proxy)).
+
 ## Worked example (database queues)
 
 ```json

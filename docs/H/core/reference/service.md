@@ -43,6 +43,10 @@ Defaults from `initialize_config_defaults_webserver()`; loaded in
 | `WebServer.MaxConnectionsPerIP` | integer | `100` | |
 | `WebServer.ConnectionTimeout` | integer | `60` | Seconds. |
 
+## Connection limits behind a reverse proxy
+
+`WebServer.MaxConnectionsPerIP` and `MCP.MaxConnectionsPerIP` count the direct TCP peer. libmicrohttpd does not use X-Forwarded-For or another forwarded header for this limit. Behind a reverse proxy such as Traefik, all clients coming through the same proxy address share one allowance. When either listener is behind a reverse proxy, set that listener's MaxConnectionsPerIP to **1000 or more**. Also set its MaxConnections high enough for the expected total, because the lower of the two limits is reached first. Enforce limits for individual clients at the proxy. `MCP.LimiterSlots`, `MCP.ConnectionRatePerMinute`, and `MCP.ConnectionMaxInFlight` are separate application limits keyed by authenticated caller.
+
 ## Worked example
 
 ```json

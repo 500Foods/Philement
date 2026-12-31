@@ -122,6 +122,10 @@ Every key below is optional. The compiled default leaves the feature off, and a 
 | `MaxConnectionsPerIP` | int | 1000 | 1..10000 | Counts the direct TCP peer, not `X-Forwarded-For`. Behind a reverse proxy, use 1000 or more |
 | `ConnectionTimeout` | int | 300 | 0..3600 seconds. 0 disables | Idle seconds. Activity resets the timer. A suspended RPC does not time out |
 
+### Reverse proxies
+
+`WebServer.MaxConnectionsPerIP` and `MCP.MaxConnectionsPerIP` count the direct TCP peer. Behind a reverse proxy, set that listener's per-IP limit to 1000 or more and raise its total limit to match the expected load. See [Connection limits behind a reverse proxy](/docs/H/core/reference/service.md#connection-limits-behind-a-reverse-proxy).
+
 ## Databases.Connections
 
 Session claims are off unless a connection sets `ClaimParams`. The settings table is in [Database Configuration](/docs/H/core/reference/database_configuration.md).
