@@ -2422,7 +2422,6 @@ Zero-touch MCP sign-up lets any MCP client start a Keycloak registration. Keyclo
 
 > **Note, 2026 Dec 31:** The edge limits in this archived section were not applied. Live Keycloak registration is limited to 30/min per IP per Traefik pod (burst 30) and 10 in flight per IP per Traefik pod; the 30/min rule was kept. Amanapada routes have CrowdSec but no Traefik rate limits. Hydrogen limits MCP to 120 requests/min per connection per pod. An optional `/amanapada/mcp` Traefik limit of 600/min with burst 200 per Traefik pod is pending Garnet. Current limits: [LIMITS.md](https://github.com/500Foods/Andrew-Ancestry/blob/main/amanapada/docs/LIMITS.md).
 
-
 Traefik `rateLimit` middlewares, keyed by client IP (`sourceCriterion.ipStrategy`), answering 429. **Decided (Andrew, 2026 Dec 30 06:17 PCT):** double the first proposal; tighten later only if abuse shows up.
 
 | Route | Average | Burst | Period |

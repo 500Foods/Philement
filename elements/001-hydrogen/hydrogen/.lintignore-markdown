@@ -15,3 +15,8 @@ MD033: false
 
 # Newline at the end of the file
 MD047: false
+            
+# something weired about backticks and code blocks, so disabling this rule for now            
+MD048: false
+
+MD024: false

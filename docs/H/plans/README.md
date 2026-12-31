@@ -87,6 +87,8 @@ Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed,
 
 Approved 2026-12-31. Phase 1 (MCP limiter table) is next. Phases 2–4 have not started.
 
+### [Datbase Reconnects](/docs/H/plans/DB_RECONNECT_PLAN.md)
+
 ---
 
 ## Completed plans

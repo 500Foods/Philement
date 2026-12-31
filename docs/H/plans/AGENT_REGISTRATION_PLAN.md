@@ -278,7 +278,7 @@ File: `amanapada/mcp/migrations/036_agent_registration.sql`. Idempotent and addi
 
 ### 7.1 Tables
 
-```sql
+~~~sql
 CREATE TABLE IF NOT EXISTS amanapada.agent_registrations (
   registration_id     TEXT PRIMARY KEY,              -- 'reg_' + 22 chars base64url, random
   poll_secret_hash    TEXT NOT NULL,                 -- sha256 hex of the poll secret
@@ -330,7 +330,7 @@ CREATE TABLE IF NOT EXISTS amanapada.agent_registration_ip_counters (
   starts          INT NOT NULL DEFAULT 0,
   PRIMARY KEY (client_ip_hash, window_start)
 );
-```
+~~~
 
 `status = 'existing'` is internal. It is never returned to the agent; the status tool maps it to `pending` before expiry and `expired` after.
 
@@ -383,7 +383,7 @@ Annotations: `title: "Start registration"`, `readOnlyHint: false`, `destructiveH
 
 Input schema:
 
-```json
+~~~json
 {
   "type": "object",
   "additionalProperties": false,
@@ -396,13 +396,13 @@ Input schema:
     "agent_name": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Optional name shown in change history to tell this agent's edits from the person's own edits. Defaults to the client name. The person can change it when confirming." }
   }
 }
-```
+~~~
 
 `client_name` resolution is in section 17.3: the registered name of `client_id` if one was supplied and found, else the supplied `client_name`, else `_hydrogen.client_info_name`, else "An AI assistant". Sanitize: letters, digits, spaces, and `. _ - '`, collapse spaces, max 60. Escape every value placed in HTML or email. The agent name uses the separate rules in section 17.3.
 
 Output (`structuredContent`), HTTP 200:
 
-```json
+~~~json
 {
   "registration_id": "reg_8fK2mQ0xV7pL3nT9sB1cYw",
   "poll_secret": "rps_<43 chars>",
@@ -411,7 +411,7 @@ Output (`structuredContent`), HTTP 200:
   "expires_at": "2026-12-31T22:30:00Z",
   "message": "If this address can receive a new amanapada confirmation, an email has been sent. Ask the person to open it and confirm. If they already have an amanapada account, connect with the normal amanapada sign-in instead. Keep poll_secret private and poll get_registration_status every poll_interval_seconds."
 }
-```
+~~~
 
 The poll secret is returned with prefix `rps_`. `expires_at` is UTC ISO 8601 in the protocol; docs shown to people use PCT.
 
@@ -436,7 +436,7 @@ Annotations: `title: "Registration status"`, `readOnlyHint: false` (it records d
 
 Input schema:
 
-```json
+~~~json
 {
   "type": "object",
   "additionalProperties": false,
@@ -446,15 +446,15 @@ Input schema:
     "poll_secret": { "type": "string", "pattern": "^rps_[A-Za-z0-9_-]{43}$" }
   }
 }
-```
+~~~
 
 Outputs, HTTP 200:
 
-```json
+~~~json
 { "status": "pending", "poll_interval_seconds": 5, "expires_at": "2026-12-31T22:30:00Z" }
-```
+~~~
 
-```json
+~~~json
 {
   "status": "confirmed",
   "tokens_delivered": false,
@@ -469,19 +469,19 @@ Outputs, HTTP 200:
   "agent_name": "Grok Bot",
   "message": "Confirmed. Store both tokens securely. Use refresh_registration_token on the registration endpoint before the access token expires."
 }
-```
+~~~
 
-```json
+~~~json
 { "status": "confirmed", "tokens_delivered": true, "message": "The tokens for this registration were already delivered. If they were lost, connect with the normal amanapada sign-in." }
-```
+~~~
 
-```json
+~~~json
 { "status": "expired", "message": "This registration expired. Start again with start_registration, or connect with the normal amanapada sign-in." }
-```
+~~~
 
-```json
+~~~json
 { "status": "refused", "message": "This registration was cancelled." }
-```
+~~~
 
 `refused` is used only when the mailbox owner pressed "This wasn't me" on the confirm page (section 10.3) or an operator cancelled it. It is never used for an existing email.
 
@@ -499,18 +499,18 @@ Description: "Exchange a registration refresh token for a new access token and a
 
 Input schema:
 
-```json
+~~~json
 {
   "type": "object",
   "additionalProperties": false,
   "required": ["refresh_token"],
   "properties": { "refresh_token": { "type": "string", "pattern": "^regr_[A-Za-z0-9_-]{43}$" } }
 }
-```
+~~~
 
 Output, HTTP 200:
 
-```json
+~~~json
 {
   "token_type": "Bearer",
   "access_token": "pat_amanapada_<43 chars>",
@@ -518,7 +518,7 @@ Output, HTTP 200:
   "refresh_token": "regr_<43 chars>",
   "refresh_expires_in": 31536000
 }
-```
+~~~
 
 Errors:
 
@@ -573,7 +573,7 @@ The email contains only the client product name. **Never put `agent_name` in the
 
 Text:
 
-```text
+~~~text
 Hello ${first_name},
 
 ${agent_client_name} asked to start an amanapada archive for you.
@@ -587,7 +587,7 @@ The link works once and expires in 24 hours.
 If you did not ask for this, ignore this email. Nothing will be created, and the request expires on its own.
 
 amanapada
-```
+~~~
 
 HTML: the same words, with the link as a button labelled "Review and confirm".
 
@@ -662,7 +662,7 @@ Run against a staging copy first, then live with Andrew's OK for any test that c
 | T16 | **Login theme for DCR and CIMD clients.** Read-only. Register nothing new if an existing DCR client and a CIMD client are already available; otherwise use clients created by earlier tests and delete only those this test created, with Andrew's OK. Open the Keycloak authorization page for one client created through DCR and one through CIMD in the `amanapada` realm. Then, read-only, confirm the theme is set at the realm level (`loginTheme`), not only as a per-client `login_theme` override on the `amanapada` web client. Change nothing in Keycloak. | Both pages load the amanapada login theme (`resources/.../login/amanapada/...`, title "Sign in to amanapada"). The realm representation shows `loginTheme` = `amanapada`. If the realm value is empty and only the web client has the override, DCR and CIMD clients fall back to the default theme, and that is reported as a failure. |
 | T17 | **In-app notice.** [D3] Start a registration with an existing owner's email, twice within 24 hours, then sign in to the web app as that owner. | No email is sent. One information window shows the time (24-hour PCT), agent name, client name, coarse IP, and an attempt count of 2. The same item is in Account → Notifications. Press **Dismiss**: the item disappears and stays dismissed on another browser. Another account cannot dismiss or read that item through 4684 or 4685. No full IP is stored. |
 | T18 | **"This wasn't me".** [D4] Open a valid confirm link and press "This wasn't me". Try to confirm with the same link. Start again with the same email and, for Gmail, a dotted or plus alias. Repeat after moving `blocked_until` into the past on staging. | Registration is `refused`; no account, tree, or token. Starts during the block return `registration_blocked` and send no email. One `declined` event is stored and logged without the email or nonce. A GET does not decline. After the block ends, a new registration works. |
-| T19 | **Agent name validation and defaults.** [D6] Supply a 1-character name, a 40-character name, `  Zoë & Co.  `, 41 characters, only spaces, `<b>x</b>`, a newline inside the name, and an emoji. Omit `agent_name` and try each default: MCP `clientInfo.name`, a DCR `client_id`, plain JSON with no client information. | The first three are accepted (the third trimmed); the invalid ones return `invalid_agent_name` before any Keycloak user or email is created. Defaults are the MCP client name, then the DCR client name, then `Assistant`. No name is rejected for its wording. |
+| T19 | **Agent name validation and defaults.** [D6] Supply a 1-character name, a 40-character name, `Zoë & Co.`, 41 characters, only spaces, `<b>x</b>`, a newline inside the name, and an emoji. Omit `agent_name` and try each default: MCP `clientInfo.name`, a DCR `client_id`, plain JSON with no client information. | The first three are accepted (the third trimmed); the invalid ones return `invalid_agent_name` before any Keycloak user or email is created. Defaults are the MCP client name, then the DCR client name, then `Assistant`. No name is rejected for its wording. |
 | T20 | **Agent name in email and on confirm page.** [D6] Start with client product `Grok Bot` and agent name `Family Helper`. | The email subject, text, and HTML contain `Grok Bot` and do not contain `Family Helper`. The confirm page shows `Family Helper` in an editable field. |
 | T21 | **Edit and rename; history follows the id.** [D6] Change the agent name on the confirm page to `Research Helper` and confirm. Make an MCP edit on a person and an event. Then rename the agent to `Archive Helper` on Family → Agents & MCP. | The delivered token response and `mcp_connections` show `Research Helper` before the rename. After it, the earlier edits show `Archive Helper` in History (4614), revisions (4642 and `get_revisions`), "Last edited by" (4649), and MCP `get_change_history`. The stored `actions` and `revisions` rows refer to the connection id and contain no copied agent name. A refresh keeps the same connection id and name. A non-curator, or a curator of another tree, cannot rename it. |
 | T22 | **Set up web sign-in now.** [D7] Run three new registrations, one per choice: passkey, password, and password plus authenticator app (1Password or another). Run a fourth and press **Skip for now**. | Each of the first three goes directly to Keycloak and creates the chosen credentials; the person can then sign in on the web with them. The skipped person returns to the agent, and the agent works in all four cases. Reusing the setup token, or using it after 15 minutes, fails. No temporary or chosen password, setup token, or Keycloak action URL appears in any agent response or log. |
@@ -949,7 +949,6 @@ Content-Type: application/json
 
 **Realm settings [Operator/Garnet].** Report, then enable with Andrew's OK if missing: required actions `UPDATE_PASSWORD`, `CONFIGURE_TOTP`, and `webauthn-register-passwordless` (enabled, not default actions); **Enable Passkeys** for the realm; **Forgot password**. Verify in T22 that a user who set a password and an authenticator app is asked for the authenticator code on later sign-ins. Keep the existing login theme.
 
-
 ## 18. Email delivery via Mail Relay
 
 **Decided (Andrew, 2026 Dec 30 22:51 PCT):** amanapada emails are themed and, ultimately, sent through Hydrogen's Mail Relay. Launch with themed Keycloak templates (phase 1), then move delivery to Mail Relay (phase 2), as described in section 18.6. The existing-owner notice (D3) stays in-app only.
@@ -987,6 +986,7 @@ The C changes below contain no Keycloak, amanapada, realm, or template-name logi
 | `TimeoutSeconds` | int | `15` | Maximum handler execution time; allowed range 1–60. |
 
 If `InboundHook` is absent or disabled, existing behaviour is unchanged and no inbound Lua handler runs. If it is enabled while the inbound listener is disabled, the hook does not run in that process. If both are enabled, fail startup unless:
+
 - `MailRelay.Enabled`, `OutboundEnabled`, `InboundRequireAuth`, and `Queue.Persist` are true;
 - credentials and readable certificate and key files are present;
 - `RouteEvents` is non-empty and every mapped event exists in `Events.Rules` as a valid `Group.Name`;
@@ -995,6 +995,7 @@ If `InboundHook` is absent or disabled, existing behaviour is unchanged and no i
 The inbound hook reads `Events.Rules` independently of `Events.Enabled`. Leave `Events.Enabled = false` if the deployment does not want system events. Do not fall back to a built-in event handler.
 
 **SMTP and routing.**
+
 1. Implement STARTTLS with TLS 1.2 or later. Advertise AUTH PLAIN and LOGIN only after STARTTLS. Require TLS and successful authentication before `MAIL FROM`, `RCPT TO`, and `DATA`. Compare credentials in constant time and close after three failed logins.
 2. After DATA, load active routes with existing QueryRef #119. Honour `status_a68`, `valid_after`, and `valid_until`. Evaluate by descending `priority`, ascending `sort_seq`, then ascending `route_id`.
 3. Match `source_network` CIDR against the socket peer, `sender_domain` against the envelope sender domain, and `sender_pattern` and `recipient_pattern` against the full addresses. Patterns are case-insensitive: NULL matches anything, exact text matches exactly, and `*` is the only wildcard. Match `recipient_domain` when non-null. Enforce `auth_required` and `require_tls`. Every envelope recipient must match the route.
@@ -1038,6 +1039,7 @@ event = {
 Header values are returned as text; Hydrogen does not interpret them. If multiple parts of the same body type exist, reject the message as malformed rather than choosing one.
 
 **Sending from the handler.** The handler calls existing `H.mail.send_sync` in template mode. During an inbound handler invocation, Hydrogen enforces these generic limits:
+
 - At most one successful queued message per invocation.
 - `template` or `template_key` and a non-empty `idempotency_key` are required.
 - `to` must be exactly one address, and that address must be one of the envelope recipients, compared case-insensitively.
@@ -1628,7 +1630,6 @@ end
 
 Purchase notices use the same pattern with `amanapada.purchase.completed` and `idempotency_key = "purchase:" .. H.crypto.sha256_hex(order_id)`. Never fall back to freeform mail or direct SMTP if a template send fails.
 
-
 ### 18.5 Deployment configuration [Operator/Garnet]
 
 The amanapada MCP deployment currently has no Mail Relay configuration. Both `t-amanapada/amanapada-hydrogen-web` (3 replicas) and `t-amanapada/amanapada-hydrogen-mcp` (1 replica) run from `/tnt` with `hydrogen/hydrogen-amanapada.json`, which is `/fvl/tnt/t-amanapada/hydrogen/hydrogen-amanapada.json`. Do not change `t-500nodes`.
@@ -1779,7 +1780,6 @@ Add the listener's issuing CA to Keycloak's trust store and keep hostname verifi
 | **[Operator/Garnet]** | SMTP credentials, Secrets, listener Service, TLS, NetworkPolicy, database migration rollout, Keycloak realm changes. |
 | **[Andrew decisions]** | Wording, sender and support addresses if not already established, and live realm changes. |
 
-
 ### 18.7 Acceptance tests
 
 Run on staging first. Run live tests only with Andrew's OK, using addresses Andrew controls.
@@ -1794,4 +1794,3 @@ Run on staging first. Run live tests only with Andrew's OK, using addresses Andr
 | T29 | **Rate limits.** On staging, use test fixtures to reach the Lua handler's per-recipient and global limits, or temporarily lower those limits in a staging copy. Submit a duplicate as well. | Excess new messages receive `451` and are not queued. Duplicates do not consume the limit. Restore the normal handler afterwards. |
 | T30 | **No injection through display names.** Test names containing `<script>`, `" onmouseover="x`, `&`, `%ACTION_URL%`, and CR/LF followed by `Bcc: attacker@example.com`, through registration input and authenticated test markers, in the applicable phases. | Invalid registration input remains rejected. Accepted values appear as text, HTML is escaped, macros are not expanded again, and no additional header or recipient is created. |
 | T31 | **Expiry, audit, and rollback.** Submit an expired token. Simulate a missing Lua script and a database failure. Search audit logs and configuration dumps. Roll staging back to phase 1 and send another email. | Expired mail is rejected. Missing script and database failure return a temporary error. Each completed submission has one audit line. Logs and dumps contain no passwords, action links, or message bodies. Phase 1 email is delivered with the same branding. |
-

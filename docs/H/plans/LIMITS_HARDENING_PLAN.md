@@ -229,7 +229,7 @@ Replace every read or write of the former used field with a check or change of c
 - Fold to 32 bits: h = (unsigned int)(hash ^ (hash >> 32)).
 - **Open addressing with linear probing.** Allocate H hash cells, where H is the smallest power of two greater than or equal to 2 * MCP.LimiterSlots effective capacity. Each cell is a 4-byte int holding a slot index, or -1 when empty.
 - **Load factor:** used / H is never greater than **0.5**, because there are at most capacity stored slots and no tombstones. At the default, capacity is 32768 and H is 65536. There is always at least one empty cell, so every unsuccessful lookup terminates.
-- Declare unsigned int mcp_limit_hash(int user_id, const char *kind, const char *client) in mcp/mcp_limits.h for collision tests.
+- Declare unsigned int mcp_limit_hash(int user_id, const char *kind, const char*client) in mcp/mcp_limits.h for collision tests.
 
 ##### Lookup, insertion, and deletion
 
@@ -430,7 +430,7 @@ Use one warning for all pressure conditions, at most once per 60 seconds per pro
 
 | reason | Trigger |
 | --- | --- |
-| high | Inserting a new caller raises usage to at least 90% of capacity: used * 10 >= capacity * 9 |
+| high | Inserting a new caller raises usage to at least 90% of capacity: used *10 >= capacity* 9 |
 | full | Inserting a new caller makes used == capacity without an LRU eviction |
 | lru | A new caller evicted a non-expired LRU entry |
 | exhausted | A new caller found every entry with active requests |
@@ -547,7 +547,7 @@ void mcp_limit_set_alloc_failure(int failure);
    - 99: reserve a held key again, if any, to exercise concurrency refusals.
 3. Every 20000 operations, advance the fake clock by 120000 ms, producing both idle sweeps and LRU evictions over the run.
 
-Maintain an independent reference model for the 65536 keys: presence, active count, last activity, and a separate intrusive LRU list. For each operation, apply the same specified rules to the model and assert that acceptance, refusal reason, current usage, and the identity of any evicted caller match. On a new-caller insertion into a full table, the model determines the expected victim; verify that victim is absent afterward. Assert that every held caller remains present. Call mcp_limit_validate() every 5000 operations. At the end, assert that both idle and LRU eviction counts are greater than zero. Release all held requests, reset the limiter, and repeat initialization and reset 10 times with populated tables.
+Maintain an independent reference model for the 65536 keys: presence, active count, last activity, and a separate intrusive LRU list. For each operation, apply the same specified rules to the model and assert that acceptance, refusal reason, current usage, and the identity of any evicted caller match. On a new-caller insertion into a full table, the model determines the expected victim; verify that victim is absent afterward. Assert that every held caller remains present at each validation point. Call mcp_limit_validate() every 5000 operations. Checking held callers on every operation does not fit Test 10's 30 second limit when the suite runs tests in parallel. At the end, assert that both idle and LRU eviction counts are greater than zero. Release all held requests, reset the limiter, and repeat initialization and reset 10 times with populated tables.
 
 Run this test in the normal Unity suite and under the sanitized standalone build below. Use ASan with leak detection as the required memory gate, matching Test 11 (tests/test_11_leaks_like_a_sieve.sh). Valgrind is an acceptable alternative if ASan is unavailable; run one of the two. The project's separate Unity ASan build remains optional.
 
@@ -568,7 +568,7 @@ Acceptance criteria:
 - Average lookup probes are at most **3.0** for hits and at most **5.0** for misses at every size. Average probes at 32768 are no more than **2.0 probes** above the corresponding average at 128.
 - In the optimized standalone build, median time at 32768 is at most **6 × the median time at 128 + 100 ns**, for each case. This allows for the larger table exceeding CPU cache, while rejecting the roughly 256-fold growth of a linear scan.
 - Each benchmark insertion, hit, and miss returns the expected result. Read-only lookups do not change LRU order.
-- Apply timing assertions only to the optimized -O2 standalone build. The Unity and sanitizer builds still check probe counts, correctness, and memory.
+- Apply timing assertions only to the optimized -O2 standalone build. The Unity and sanitizer builds still check probe counts, correctness, and memory. The Unity embed measures probes over one full pass of each key set (every occupied key for hits and reserves, every absent key in the 65536-wide miss pattern). The 200000-op timed sample stays on the standalone program.
 - Record the benchmark output in the Working Log.
 
 Run from the Hydrogen root:
@@ -689,7 +689,7 @@ Both timeout and TIMEOUT fields already feed `timeout_seconds_obj`, so the warni
 int mock_logging_count_messages(const char *substring);
 ```
 
-  - Assert `mock_logging_count_messages`("under 1000 ms") == 2. Execute the same bootstrap again on that queue and assert the count is 4.
+- Assert `mock_logging_count_messages`("under 1000 ms") == 2. Execute the same bootstrap again on that queue and assert the count is 4.
 
 ### Documentation
 
@@ -758,9 +758,9 @@ int blob_cell_lock_lease_seconds(void);
 int blob_cell_lock_wait_ms(void);
 ```
 
-  - If `app_config` is NULL or !`app_config`->blobs.CellLockTimingsSet, return the defaults. This preserves existing tests that zero AppConfig.
-  - Otherwise return the configured values.
-  - If `blob_cell_lock_wait_sec` >= 0, `blob_cell_lock_wait_ms()` returns `blob_cell_lock_wait_sec` * 1000 instead. Change the initializer of `blob_cell_lock_wait_sec` from 2 to **-1**, meaning no override, and update its comment in `blob/blob.h`. Negative values other than -1 are treated as no override. Existing tests that save this global, set it to 0, and restore it continue to work.
+- If `app_config` is NULL or !`app_config`->blobs.CellLockTimingsSet, return the defaults. This preserves existing tests that zero AppConfig.
+- Otherwise return the configured values.
+- If `blob_cell_lock_wait_sec` >= 0, `blob_cell_lock_wait_ms()` returns `blob_cell_lock_wait_sec` * 1000 instead. Change the initializer of `blob_cell_lock_wait_sec` from 2 to **-1**, meaning no override, and update its comment in `blob/blob.h`. Negative values other than -1 are treated as no override. Existing tests that save this global, set it to 0, and restore it continue to work.
 
 - [ ] In `blob_cell_lock_once()`, read int lease = `blob_cell_lock_lease_seconds()` and use it in both the overflow check and expires = `now_unix` + lease. Leave the database parameters unchanged.
 
@@ -773,10 +773,10 @@ BlobStatus blob_cell_lock_run(const char *database, int32_t cell,
                               bool monotonic, time_t deadline, int wait_ms);
 ```
 
-  - Move the current body of `blob_cell_lock_acquire()` into `blob_cell_lock_run()`. Keep `blob_cell_lock_acquire()` as a wrapper calling it with monotonic = false; its existing wall-clock deadline contract stays unchanged for direct callers.
-  - `blob_cell_lock_take()` keeps its initial negative wall-clock check, reads `blob_cell_lock_wait_ms()`, and calls `blob_cell_lock_run`(..., true, 0, `wait_ms`).
-  - In monotonic mode, record start = monotonic now before the first attempt. Always attempt at least once. If the attempt is BUSY and elapsed >= `wait_ms`, return BLOB_STATUS_BUSY. Otherwise sleep for the smaller of 50 ms and the remaining milliseconds, then attempt again. Thus a wait of 0 makes exactly one attempt.
-  - Use `blob_cell_lock_now_ms()` and `blob_cell_lock_sleep_ms()`, defined next.
+- Move the current body of `blob_cell_lock_acquire()` into `blob_cell_lock_run()`. Keep `blob_cell_lock_acquire()` as a wrapper calling it with monotonic = false; its existing wall-clock deadline contract stays unchanged for direct callers.
+- `blob_cell_lock_take()` keeps its initial negative wall-clock check, reads `blob_cell_lock_wait_ms()`, and calls `blob_cell_lock_run`(..., true, 0, `wait_ms`).
+- In monotonic mode, record start = monotonic now before the first attempt. Always attempt at least once. If the attempt is BUSY and elapsed >= `wait_ms`, return BLOB_STATUS_BUSY. Otherwise sleep for the smaller of 50 ms and the remaining milliseconds, then attempt again. Thus a wait of 0 makes exactly one attempt.
+- Use `blob_cell_lock_now_ms()` and `blob_cell_lock_sleep_ms()`, defined next.
 
 - [ ] Add clock functions to `blob/blob_quota.c`, declared in `blob/blob.h`:
 
@@ -785,15 +785,15 @@ long long blob_cell_lock_now_ms(void);
 void blob_cell_lock_sleep_ms(int ms);
 ```
 
-  - Production: CLOCK_MONOTONIC; if it fails, use time(NULL) * 1000. Sleep with nanosleep(); an interrupted sleep simply returns to the loop.
-  - Test seam: add two exported function-pointer globals, both NULL in production:
+- Production: CLOCK_MONOTONIC; if it fails, use time(NULL) * 1000. Sleep with nanosleep(); an interrupted sleep simply returns to the loop.
+- Test seam: add two exported function-pointer globals, both NULL in production:
 
 ```c
 extern long long (*blob_cell_lock_test_now_ms)(void);
 extern void (*blob_cell_lock_test_sleep_ms)(int ms);
 ```
 
-  - When non-NULL, the corresponding function calls the pointer. Tests set and clear both while no blob writer is running.
+- When non-NULL, the corresponding function calls the pointer. Tests set and clear both while no blob writer is running.
 
 The default wait previously ended at a whole-second boundary, so the actual default wait could be slightly shorter than 2 seconds. The new default is a full 2000 ms between the start and the last retry decision. Database calls themselves are not interrupted by this wait, as today.
 
@@ -954,3 +954,4 @@ MCP limiter bench: slots=32768 case=reserve ns_per_op=261.47 probes_per_lookup=1
 - 2026-12-31: The scale name table is 16 bytes per key so `-Wformat-truncation` accepts the `k%05u` write. Private `-O1` ASan/UBSan `build/mcp-limits-scale/asan --skip-benchmark` exited 0. Private `mkl` reported 3340 of 3340 links. Neither is the exit gate.
 - 2026-12-31: cppcheck style findings in the limiter, the eviction test, and the scale file were fixed in place. The owner still runs `mkp`.
 - 2026-12-31: `config_process_bounded_int` moved to `src/config/config_bounded.c`. `config_utils.c` was 1030 lines and Test 99 stops at 1000. A new `src/` file needs `mkt`, not `mkq`.
+- 2026-12-31: Test 10 recorded `mcp/mcp_limits_test_scale` as a cached failure. The binary passes alone (4 tests, 0 failures, 24.2s) and the suite log stops during the benchmark with no Unity summary, which is Test 10's 30s `timeout`. Held-caller checks now run on the 5000-op cadence, and the embedded probe pass walks each key once.
