@@ -45,6 +45,17 @@
 #define BLOBS_SIGNED_CELL_MAX 2000000000
 #define BLOBS_SIGNED_DATABASE_MAX 256
 
+#define BLOBS_URL_TIMEOUT_DEFAULT 30
+#define BLOBS_URL_CONNECT_DEFAULT 10
+#define BLOBS_URL_REDIRECT_DEFAULT 5
+#define BLOBS_URL_TIMEOUT_MAX 300
+#define BLOBS_URL_REDIRECT_MAX 20
+#define BLOBS_URL_SCHEME_MAX 4
+#define BLOBS_URL_HOST_MAX 32
+#define BLOBS_URL_HOST_LEN 254
+#define BLOBS_URL_UA_LEN 128
+#define BLOBS_URL_UA_DEFAULT "Hydrogen-BlobImport/1.0"
+
 typedef struct BlobSignedUploadsConfig {
     bool Enabled;
     unsigned char SigningKey[BLOBS_KEY_LEN];
@@ -59,6 +70,23 @@ typedef struct BlobSignedUploadsConfig {
     int ReplayQueryRefClaim;
     int RateLimitPerMinute;
 } BlobSignedUploadsConfig;
+
+typedef struct BlobUrlImportConfig {
+    bool Enabled;
+    int MaxBytes;
+    int TimeoutSeconds;
+    int ConnectTimeoutSeconds;
+    int MaxRedirects;
+    char *AllowedSchemes[BLOBS_URL_SCHEME_MAX];
+    size_t AllowedSchemeCount;
+    char *AllowedContentTypes[BLOBS_SIGNED_MIME_MAX];
+    size_t AllowedContentTypeCount;
+    char *HostAllowlist[BLOBS_URL_HOST_MAX];
+    size_t HostAllowCount;
+    char *HostDenylist[BLOBS_URL_HOST_MAX];
+    size_t HostDenyCount;
+    char *UserAgent;
+} BlobUrlImportConfig;
 
 typedef struct BlobStoreConfig {
     char *Name;
@@ -75,6 +103,7 @@ typedef struct BlobStoreConfig {
     char *WriteRoles;
     char *AdminRoles;
     BlobSignedUploadsConfig SignedUploads;
+    BlobUrlImportConfig UrlImport;
 } BlobStoreConfig;
 
 typedef struct BlobsConfig {
@@ -109,5 +138,17 @@ bool blobs_signed_limits_ok(const BlobStoreConfig *store);
 bool blobs_signed_take_key(const char *text, BlobStoreConfig *store);
 bool blobs_load_signed(json_t *element, BlobStoreConfig *store);
 void blobs_dump_signed(const BlobStoreConfig *store);
+void blobs_url_apply_defaults(BlobStoreConfig *store);
+void blobs_url_cleanup(BlobStoreConfig *store);
+bool blobs_url_scheme_text_ok(const char *text);
+bool blobs_url_host_text_ok(const char *text);
+void blobs_url_clear_list(char **list, size_t cap, size_t *count);
+bool blobs_url_take_schemes(json_t *section, BlobStoreConfig *store);
+bool blobs_url_take_types(json_t *section, BlobStoreConfig *store);
+bool blobs_url_take_hosts(json_t *section, BlobStoreConfig *store, const char *field,
+                          char **list, size_t *count);
+bool blobs_url_limits_ok(const BlobStoreConfig *store);
+bool blobs_load_url(json_t *element, BlobStoreConfig *store);
+void blobs_dump_url(const BlobStoreConfig *store);
 
 #endif /* HYDROGEN_CONFIG_BLOBS_H */

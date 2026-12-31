@@ -38,7 +38,7 @@ H.mail.send, H.mail.send_sync
 H.notify.send, H.notify.send_sync
 H.mcp.{list, call, call_async}
 H.nats.{broadcast, broadcast_sync, status, instances}
-H.blob.{probe, put, get, info, usage, mint_upload_token}
+H.blob.{probe, put, get, info, usage, mint_upload_token, fetch}
 H.idp.request
 H.json.{encode, decode, array, null}
 H.str.{trim, lower_utf8, upper_utf8, fold_accents, html_escape, url_encode, url_decode}
@@ -54,7 +54,7 @@ The exact list grows as later phases land. Anything not listed above is not yet 
 
 | Status | Feature |
 | -------- | --------- |
-| ✅ Implemented | All `H.*` functions listed above, including dual-mode `H.mail.send` / `H.mail.send_sync` (template + freeform), `H.set_result_json`, `H.json`, `H.str`, `H.crypto`, `H.uuid.v4`, `H.time`, `H.mcp.list` / `H.mcp.call` / `H.mcp.call_async`, `H.nats.broadcast` / `H.nats.broadcast_sync` / `H.nats.status` / `H.nats.instances`, `H.idp.request` when an OIDC RP account proxy is enabled, and `H.blob.probe` / `H.blob.put` / `H.blob.get` / `H.blob.info` / `H.blob.usage` / `H.blob.mint_upload_token` when `scripts.options` lists a store |
+| ✅ Implemented | All `H.*` functions listed above, including dual-mode `H.mail.send` / `H.mail.send_sync` (template + freeform), `H.set_result_json`, `H.json`, `H.str`, `H.crypto`, `H.uuid.v4`, `H.time`, `H.mcp.list` / `H.mcp.call` / `H.mcp.call_async`, `H.nats.broadcast` / `H.nats.broadcast_sync` / `H.nats.status` / `H.nats.instances`, `H.idp.request` when an OIDC RP account proxy is enabled, and `H.blob.probe` / `H.blob.put` / `H.blob.get` / `H.blob.info` / `H.blob.usage` / `H.blob.mint_upload_token` / `H.blob.fetch` when `scripts.options` lists a store |
 | ✅ Implemented | REST client script invoke: JWT `POST /api/conduit/script`, `GET /api/conduit/script/{job_id}` ([script.md](/docs/H/api/conduit/script.md)) |
 | 🔒 Permanent shim | `H.notify.send` / `H.notify.send_sync` always return `"notify: deferred to mailrelay rules"` (no channel map; use `H.mail`) |
 | ⏭️ Deferred | `H.scoreboard.submit` with DB-backed script loading (Phase 20+), `H.scoreboard.cancel` (Phase 11+), durable workflow engine, advanced sandboxing, public/no-JWT invoke, WebSocket job progress |
@@ -803,7 +803,8 @@ link, err = H.blob.mint_upload_token(store, opts)
 - `get` returns the plaintext string and then the content type. `info` returns `id`, `byte_len`, `content_type`, and `created_at`. `info` does not include `created`.
 - `usage` returns `store`, `cell`, `files`, `bytes`, and `stored_bytes`. When `BlobCellQuotaQueryRef` is set it also returns `quota_bytes`. It returns `quota` only when that limit is 0 or an exact binary megabyte or gigabyte. A new upload past the limit is `"quota exceeded"`. A healthy duplicate does not consult the quota.
 - `mint_upload_token` is present on the same `H.blob` table. It returns a table only when that store's `SignedUploads.Enabled` is true. `opts` may be omitted. Absent `ttl_seconds` uses `DefaultTTLSeconds`. Absent `max_bytes` uses the effective cap, and a larger request is clamped to that cap. Absent `single_use` uses `SingleUse`. Optional `sha256` is 64 lowercase hex with no `sha256:` prefix. Optional `content_type` is a lowercase type with no parameters. The database and the cell come from the bound session, the same way `put` reads them. Success is `token`, `jti`, `path` (the API prefix, `/blob/upload/`, and the token), `method` (`PUT`), `expires_at` (UTC `YYYY-MM-DDTHH:MM:SSZ`), `max_bytes`, and `single_use`. The PUT body is not this call. Disabled is `nil, "signed uploads disabled"`. A TTL outside 30 seconds through `MaxTTLSeconds` is `nil, "invalid ttl"`.
-- Failure is `nil` and one string: `"store denied"`, `"not found"`, `"database claim missing"`, `"Authenticated parameter mismatch"`, `"signed uploads disabled"`, `"invalid ttl"`, `"conflict"`, `"too large"`, `"insufficient storage"`, `"quota exceeded"`, `"busy"`, `"unavailable"`, or `"error"`. The call does not raise.
+- `fetch` is present on the same table. It returns one table only when that store's `UrlImport.Enabled` is true. `opts` may be omitted. Absent `timeout_seconds` uses `TimeoutSeconds`. Absent `max_bytes` uses the effective cap, and a larger request is clamped down. Optional `headers` rejects `Host`, `Authorization`, `Cookie`, and any `X-Forwarded-*` name. The database and the cell come from the bound session. Success is `id` (`sha256:` plus 64 lowercase hex), `byte_len`, `content_type` (the remote type, normalized), `sniffed_mime`, `final_url`, `redirect_count`, `created`, and `created_at`. Disabled is checked before the URL is read: `nil`, `"url_import_disabled"`, and a detail. The same three-value shape carries `invalid_url`, `ssrf_blocked`, `host_denied`, `too_many_redirects`, `http_error`, `timeout`, `too_large`, `unsupported_media_type`, `quota_exceeded`, and `io_error`. A bad argument shape stays two values, `nil` and `"error"`.
+- Failure for the other calls is `nil` and one string: `"store denied"`, `"not found"`, `"database claim missing"`, `"Authenticated parameter mismatch"`, `"signed uploads disabled"`, `"invalid ttl"`, `"conflict"`, `"too large"`, `"insufficient storage"`, `"quota exceeded"`, `"busy"`, `"unavailable"`, or `"error"`. The call does not raise.
 - There is no `H.blob.reconcile`. Reconcile is `POST /api/blob/{store}/reconcile`.
 
 ```lua

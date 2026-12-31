@@ -154,3 +154,22 @@ Open runs after the launch plan is approved. A ready store logs
 | `RateLimitPerMinute` | 60 | 0 skips the check |
 
 The database replay row is not a Hydrogen name. Acuranzo stores it in `blob_upload_claims` (`acuranzo_1565.lua`) and claims it with QueryRef #209 (`acuranzo_1566.lua`). Those files are written and not applied. The claim binds `JTI`, `STORE`, and `EXPIRES_UNIX`. `EXPIRES_UNIX` is the token's absolute expiry. A positive affected count is a new claim. Zero, or a unique violation, is already claimed. A duplicate does not move `expires_unix`. The HTTP shapes are in [blob_endpoints.md](/docs/H/api/blob/blob_endpoints.md).
+
+## URL import
+
+`UrlImport` is optional. Omitted, the store keeps the defaults below. There is no new HTTP route. `H.blob.fetch` is the only caller. It stays closed until `Enabled` is true.
+
+| Field | Default | Limit |
+| --- | --- | --- |
+| `Enabled` | false | Off returns `url_import_disabled` before the URL is read |
+| `MaxBytes` | 0 | 0 inherits `MaxBytes`. A positive value cannot exceed the store or 100 MiB |
+| `TimeoutSeconds` | 30 | 1 through 300 |
+| `ConnectTimeoutSeconds` | 10 | 1 through `TimeoutSeconds` |
+| `MaxRedirects` | 5 | 0 through 20. Each hop is classified again |
+| `AllowedSchemes` | `["https"]` | Absent keeps https. An empty list stays empty. At most `http` and `https`. `file`, `gopher`, `ftp`, `dict`, and `data` fail the load |
+| `HostAllowlist` | empty | Empty skips the allow check. Otherwise exact or `*.suffix`, at most 32 |
+| `HostDenylist` | empty | Exact or `*.suffix`, checked before DNS, at most 32 |
+| `AllowedContentTypes` | empty | Empty records the sniff and does not reject. Otherwise exact lowercase types, at most 16 |
+| `UserAgent` | `Hydrogen-BlobImport/1.0` | 1 through 128 characters, no line break |
+
+The private-address list is not a config key. Local, link-local, documentation, multicast, and IPv4-mapped copies of those ranges are refused. A success `id` is `sha256:` plus 64 lowercase hex, the same text `H.blob.info` uses. The log line is the host and the error code. It does not include the URL.

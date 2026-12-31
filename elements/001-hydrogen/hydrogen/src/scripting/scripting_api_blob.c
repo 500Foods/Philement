@@ -153,6 +153,8 @@ void H_lua_install_blob(lua_State *L, const H_LuaScriptOptions *opt) {
     lua_setfield(L, -2, "usage");
     lua_pushcfunction(L, H_lua_blob_mint_upload_token);
     lua_setfield(L, -2, "mint_upload_token");
+    lua_pushcfunction(L, H_lua_blob_fetch);
+    lua_setfield(L, -2, "fetch");
     lua_setfield(L, -2, "blob");
     lua_pop(L, 1);
 }
