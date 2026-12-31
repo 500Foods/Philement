@@ -61,6 +61,7 @@ void test_try_injection_null_body_fixture_returns_null_body(void) {
     TEST_ASSERT_NOT_NULL(resp);
     TEST_ASSERT_EQUAL(204, resp->http_status);
     TEST_ASSERT_NULL(resp->body);
+    TEST_ASSERT_EQUAL_size_t(0, resp->body_size);
     TEST_ASSERT_EQUAL(1, scripting_http_test_get_consumed_count());
 
     oidc_rp_http_response_free(resp);
@@ -80,12 +81,14 @@ void test_try_injection_consumed_fixture_skipped(void) {
     struct OidcRpHttpResponse* r1 = try_test_injection("http://shared/");
     TEST_ASSERT_NOT_NULL(r1);
     TEST_ASSERT_EQUAL_STRING("first", r1->body);
+    TEST_ASSERT_EQUAL_size_t(strlen("first"), r1->body_size);
     oidc_rp_http_response_free(r1);
 
     // Second call must consume the second fixture, not the first again.
     struct OidcRpHttpResponse* r2 = try_test_injection("http://shared/");
     TEST_ASSERT_NOT_NULL(r2);
     TEST_ASSERT_EQUAL_STRING("second", r2->body);
+    TEST_ASSERT_EQUAL_size_t(strlen("second"), r2->body_size);
     oidc_rp_http_response_free(r2);
 
     TEST_ASSERT_EQUAL(2, scripting_http_test_get_consumed_count());
@@ -100,6 +103,7 @@ void test_try_injection_matches_oldest_unconsumed(void) {
     struct OidcRpHttpResponse* resp = try_test_injection("http://old.com/path");
     TEST_ASSERT_NOT_NULL(resp);
     TEST_ASSERT_EQUAL_STRING("old", resp->body);
+    TEST_ASSERT_EQUAL_size_t(strlen("old"), resp->body_size);
     oidc_rp_http_response_free(resp);
 }
 

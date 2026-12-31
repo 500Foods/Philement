@@ -111,6 +111,12 @@ struct OidcRpHttpResponse* try_test_injection(const char* url) {
                 resp->http_status = g_test_queue[i].http_status;
                 if (g_test_queue[i].body) {
                     resp->body = strdup(g_test_queue[i].body);
+                    // Consumers copy body_size bytes. The seam stores a
+                    // C string, so the length is strlen. Leave 0 when
+                    // strdup fails and body stays NULL.
+                    if (resp->body) {
+                        resp->body_size = strlen(resp->body);
+                    }
                 }
             }
             g_test_queue[i].consumed = true;

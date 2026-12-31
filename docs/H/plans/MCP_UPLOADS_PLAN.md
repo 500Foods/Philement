@@ -115,7 +115,7 @@ Extend `BlobStoreConfig` in `src/config/config_blobs.h` and `src/config/config_b
 
 Token string (URL-safe, fits in a single path segment, max 512 chars):
 
-```
+```text
 v1.<base64url(canonical_json_payload)>.<base64url(hmac_sha256)>
 ```
 
@@ -276,9 +276,9 @@ Inspect the first 32 bytes of the downloaded file (never trust the remote `Conte
 | `FF D8 FF` | `image/jpeg` |
 | `89 50 4E 47 0D 0A 1A 0A` | `image/png` |
 | `52 49 46 46 .. .. .. .. 57 45 42 50` | `image/webp` |
-| `47 49 46 38 (37|39) 61` | `image/gif` |
+| `47 49 46 38` then `37 61` or `39 61` | `image/gif` |
 | `49 49 2A 00` or `4D 4D 00 2A` | `image/tiff` |
-| `.. .. .. .. 66 74 79 70 (68 65 69 63|68 65 69 78|6D 69 66 31)` | `image/heic` / `image/heif` |
+| `66 74 79 70` at offset 4, followed by `68 65 69 63`, `68 65 69 78`, or `6D 69 66 31` | `image/heic` / `image/heif` |
 | `25 50 44 46 2D` (`%PDF-`) | `application/pdf` |
 
 If `AllowedContentTypes` is non-empty and `sniffed_mime` is empty or not in `AllowedContentTypes`, unlink temp file and return `(nil, "unsupported_media_type", detail)`.
@@ -313,6 +313,7 @@ local rec, err_code, err_detail = H.blob.fetch("media", url, {
 ### 3.5 Companion Bugfix in `H.http` (`src/scripting/scripting_api_http.c`)
 
 While working in scripting HTTP, fix the binary-truncation bug in `src/scripting/scripting_api_http.c:382`:
+
 - Store `http_result_body_len` (`size_t`) alongside `http_result_body` on `H_Handle` (populated from `OidcRpHttpResponse.body_size`).
 - Copy with `memcpy` instead of `strdup`, and push to Lua with `lua_pushlstring(L, body, body_len)` instead of `lua_pushstring`.
 - Note: `H.blob.fetch` is still required for untrusted URLs because `H.http` is general-purpose and does not stream to disk or enforce SSRF policies.
@@ -381,6 +382,7 @@ Once Hydrogen ships Parts 2 & 3, amanapada enables `SignedUploads` and `UrlImpor
 ## 7. Acceptance Tests & Exit Gates
 
 ### 7.1 Unity C Tests (Hydrogen)
+
 1. **`blob_signed_upload_test`**:
    - Config default `Enabled == false` -> `404` on HTTP, error from `H.blob.mint_upload_token`.
    - Valid token -> `PUT` streams bytes, returns `201` with SHA-256; duplicate bytes return `200`.
@@ -405,6 +407,7 @@ Once Hydrogen ships Parts 2 & 3, amanapada enables `SignedUploads` and `UrlImpor
    - Verifies `H.http.get` preserves embedded `\0` bytes via `lua_pushlstring`.
 
 ### 7.2 Live Multi-Pod Verification (Amanapada, after rollout)
+
 1. Mint upload token on Pod A, `PUT` a 2 MB JPEG via `curl` hitting Pod B -> `201`, replay on Pod C -> `409` (when `ReplayStore: "database"`).
 2. Call `import_photo_from_url` with an `archive.org` image -> stored in `media` store with `sourceUrl` recorded; call with `https://169.254.169.254/` -> `ssrf_blocked`.
 3. Confirm existing `/api/blob/media/<sha256>` GET still requires a signed-in browser JWT (returns `401` without it).
