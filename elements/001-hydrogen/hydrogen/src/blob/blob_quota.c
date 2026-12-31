@@ -13,6 +13,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <inttypes.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,7 +24,9 @@
 #include <src/scripting/scripting_session.h>
 #include <src/utils/utils_uuid.h>
 
-time_t blob_cell_lock_wait_sec = BLOB_CELL_LOCK_WAIT_SEC;
+time_t blob_cell_lock_wait_sec = -1;
+long long (*blob_cell_lock_test_now_ms)(void) = NULL;
+void (*blob_cell_lock_test_sleep_ms)(int ms) = NULL;
 
 bool blob_usage_add(BlobUsage *out, off_t size);
 bool blob_usage_walk(const char *dir, int depth, BlobUsage *out);
@@ -322,13 +325,15 @@ BlobStatus blob_cell_lock_once(const char *database, int32_t cell, const char *o
     if (!database || database[0] == '\0' || cell < 1 || !owner || now_unix < 0) {
         return BLOB_STATUS_ERROR;
     }
-    if (now_unix > INT64_MAX - BLOB_CELL_LEASE_SEC) {
+    int lease = blob_cell_lock_lease_seconds();
+
+    if (lease < 0 || now_unix > INT64_MAX - (int64_t)lease) {
         return BLOB_STATUS_ERROR;
     }
     if (!blob_lock_ensure(database, cell)) {
         return BLOB_STATUS_ERROR;
     }
-    expires = now_unix + BLOB_CELL_LEASE_SEC;
+    expires = now_unix + lease;
     if (!blob_lock_run(database, BLOB_QREF_CELL_LOCK_ACQUIRE,
                        blob_lock_params(cell, owner, expires, now_unix, true, true), &cap)) {
         return BLOB_STATUS_ERROR;
@@ -357,9 +362,65 @@ BlobStatus blob_cell_lock_once(const char *database, int32_t cell, const char *o
     return BLOB_STATUS_BUSY;
 }
 
-BlobStatus blob_cell_lock_acquire(const char *database, int32_t cell,
-                                  char *owner, size_t owner_len, time_t deadline) {
+int blob_cell_lock_lease_seconds(void) {
+    if (!app_config || !app_config->blobs.CellLockTimingsSet) {
+        return BLOB_CELL_LEASE_SEC;
+    }
+    return app_config->blobs.CellLockLeaseSeconds;
+}
+
+int blob_cell_lock_wait_ms(void) {
+    if (blob_cell_lock_wait_sec >= 0) {
+        if (blob_cell_lock_wait_sec > INT_MAX / 1000) {
+            return INT_MAX;
+        }
+        return (int)blob_cell_lock_wait_sec * 1000;
+    }
+    if (!app_config || !app_config->blobs.CellLockTimingsSet) {
+        return BLOB_CONFIG_CELL_WAIT_DEFAULT_MS;
+    }
+    return app_config->blobs.CellLockWaitMs;
+}
+
+long long blob_cell_lock_now_ms(void) {
+    struct timespec ts;
+
+    if (blob_cell_lock_test_now_ms) {
+        return blob_cell_lock_test_now_ms();
+    }
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
+        return (long long)ts.tv_sec * 1000LL + (long long)(ts.tv_nsec / 1000000L);
+    }
+    {
+        time_t wall = time(NULL);
+
+        if (wall < 0) {
+            return 0;
+        }
+        return (long long)wall * 1000LL;
+    }
+}
+
+void blob_cell_lock_sleep_ms(int ms) {
+    struct timespec pause;
+
+    if (blob_cell_lock_test_sleep_ms) {
+        blob_cell_lock_test_sleep_ms(ms);
+        return;
+    }
+    if (ms <= 0) {
+        return;
+    }
+    pause.tv_sec = (time_t)(ms / 1000);
+    pause.tv_nsec = (long)(ms % 1000) * 1000000L;
+    nanosleep(&pause, NULL);
+}
+
+BlobStatus blob_cell_lock_run(const char *database, int32_t cell,
+                              char *owner, size_t owner_len,
+                              bool monotonic, time_t deadline, int wait_ms) {
     time_t now_unix;
+    long long start_ms = 0;
 
     if (!owner || owner_len < UUID_STR_LEN) {
         return BLOB_STATUS_ERROR;
@@ -374,23 +435,37 @@ BlobStatus blob_cell_lock_acquire(const char *database, int32_t cell,
     if (now_unix < 0) {
         return BLOB_STATUS_ERROR;
     }
+    if (monotonic) {
+        start_ms = blob_cell_lock_now_ms();
+    }
     for (;;) {
         BlobStatus got = blob_cell_lock_once(database, cell, owner, now_unix);
-        struct timespec pause;
 
         if (got != BLOB_STATUS_BUSY) {
             return got;
         }
-        now_unix = time(NULL);
-        if (now_unix < 0) {
-            return BLOB_STATUS_ERROR;
+        if (monotonic) {
+            long long elapsed = blob_cell_lock_now_ms() - start_ms;
+            long long remain;
+
+            if (elapsed >= (long long)wait_ms) {
+                return BLOB_STATUS_BUSY;
+            }
+            remain = (long long)wait_ms - elapsed;
+            if (remain > 50) {
+                remain = 50;
+            }
+            blob_cell_lock_sleep_ms((int)remain);
+        } else {
+            now_unix = time(NULL);
+            if (now_unix < 0) {
+                return BLOB_STATUS_ERROR;
+            }
+            if (now_unix >= deadline) {
+                return BLOB_STATUS_BUSY;
+            }
+            blob_cell_lock_sleep_ms(50);
         }
-        if (now_unix >= deadline) {
-            return BLOB_STATUS_BUSY;
-        }
-        pause.tv_sec = 0;
-        pause.tv_nsec = 50000000L;
-        nanosleep(&pause, NULL);
         now_unix = time(NULL);
         if (now_unix < 0) {
             return BLOB_STATUS_ERROR;
@@ -398,23 +473,21 @@ BlobStatus blob_cell_lock_acquire(const char *database, int32_t cell,
     }
 }
 
+BlobStatus blob_cell_lock_acquire(const char *database, int32_t cell,
+                                  char *owner, size_t owner_len, time_t deadline) {
+    return blob_cell_lock_run(database, cell, owner, owner_len, false, deadline, 0);
+}
+
 BlobStatus blob_cell_lock_take(const char *database, int32_t cell,
                                char *owner, size_t owner_len) {
     time_t now_unix = time(NULL);
-    time_t wait = blob_cell_lock_wait_sec;
-    time_t deadline;
+    int wait_ms;
 
     if (now_unix < 0) {
         return BLOB_STATUS_ERROR;
     }
-    if (wait < 0) {
-        wait = 0;
-    }
-    if (wait > 0 && now_unix > INT64_MAX - wait) {
-        return BLOB_STATUS_ERROR;
-    }
-    deadline = now_unix + wait;
-    return blob_cell_lock_acquire(database, cell, owner, owner_len, deadline);
+    wait_ms = blob_cell_lock_wait_ms();
+    return blob_cell_lock_run(database, cell, owner, owner_len, true, 0, wait_ms);
 }
 
 bool blob_cell_lock_release(const char *database, int32_t cell, const char *owner) {

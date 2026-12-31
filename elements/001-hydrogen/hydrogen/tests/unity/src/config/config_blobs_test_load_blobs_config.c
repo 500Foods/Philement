@@ -18,6 +18,8 @@ static const char BLOBS_TEST_KEY_B64[] =
 
 static bool load_raw(AppConfig *config, const char *raw);
 static void assert_key_is_as(const unsigned char *key);
+static void expect_lock_ok(const char *raw, int lease, int wait_ms);
+static void expect_lock_bad(const char *raw, const char *message);
 
 void test_load_blobs_config_null_config(void);
 void test_load_blobs_config_null_root(void);
@@ -43,6 +45,7 @@ void test_blobs_guards(void);
 void test_cleanup_blobs_config_null(void);
 void test_dump_blobs_config_null(void);
 void test_blobs_config_apply_defaults_null(void);
+void test_load_blobs_config_cell_lock(void);
 
 void setUp(void) {
     mock_logging_reset_all();
@@ -69,6 +72,28 @@ static void assert_key_is_as(const unsigned char *key) {
 
     memset(expected, 'A', sizeof(expected));
     TEST_ASSERT_EQUAL_MEMORY(expected, key, BLOBS_KEY_LEN);
+}
+
+static void expect_lock_ok(const char *raw, int lease, int wait_ms) {
+    AppConfig config;
+
+    TEST_ASSERT_TRUE(load_raw(&config, raw));
+    TEST_ASSERT_EQUAL_INT(lease, config.blobs.CellLockLeaseSeconds);
+    TEST_ASSERT_EQUAL_INT(wait_ms, config.blobs.CellLockWaitMs);
+    TEST_ASSERT_TRUE(config.blobs.CellLockTimingsSet);
+    cleanup_blobs_config(&config.blobs);
+}
+
+static void expect_lock_bad(const char *raw, const char *message) {
+    AppConfig config;
+
+    mock_logging_reset_all();
+    TEST_ASSERT_FALSE(load_raw(&config, raw));
+    TEST_ASSERT_TRUE(mock_logging_message_contains(message));
+    TEST_ASSERT_FALSE(config.blobs.CellLockTimingsSet);
+    TEST_ASSERT_EQUAL_INT(0, config.blobs.CellLockLeaseSeconds);
+    TEST_ASSERT_EQUAL_INT(0, config.blobs.CellLockWaitMs);
+    cleanup_blobs_config(&config.blobs);
 }
 
 void test_load_blobs_config_null_config(void) {
@@ -537,6 +562,54 @@ void test_blobs_config_apply_defaults_null(void) {
     blobs_config_apply_defaults(NULL);
 }
 
+void test_load_blobs_config_cell_lock(void) {
+    AppConfig config;
+    const char *lease_err =
+        "Blobs.CellLockLeaseSeconds must be an integer from 5 to 3600";
+    const char *wait_err =
+        "Blobs.CellLockWaitMs must be an integer from 0 to 60000";
+
+    memset(&config, 0, sizeof(config));
+    TEST_ASSERT_TRUE(load_blobs_config(NULL, &config));
+    TEST_ASSERT_EQUAL_INT(BLOB_CONFIG_CELL_LEASE_DEFAULT, config.blobs.CellLockLeaseSeconds);
+    TEST_ASSERT_EQUAL_INT(BLOB_CONFIG_CELL_WAIT_DEFAULT_MS, config.blobs.CellLockWaitMs);
+    TEST_ASSERT_TRUE(config.blobs.CellLockTimingsSet);
+    TEST_ASSERT_TRUE(mock_logging_message_contains(
+        "Blobs cell lock: lease 30 s, wait 2000 ms"));
+    mock_logging_reset_all();
+    dump_blobs_config(&config.blobs);
+    TEST_ASSERT_TRUE(mock_logging_message_contains("CellLockLeaseSeconds: 30"));
+    TEST_ASSERT_TRUE(mock_logging_message_contains("CellLockWaitMs: 2000"));
+    cleanup_blobs_config(&config.blobs);
+
+    expect_lock_ok("{}", 30, 2000);
+    expect_lock_ok("{\"Blobs\":{}}", 30, 2000);
+    expect_lock_ok(
+        "{\"Blobs\":{\"Enabled\":false,\"CellLockLeaseSeconds\":60,\"CellLockWaitMs\":250}}",
+        60, 250);
+    expect_lock_ok("{\"Blobs\":{\"CellLockLeaseSeconds\":5,\"CellLockWaitMs\":0}}", 5, 0);
+    expect_lock_ok(
+        "{\"Blobs\":{\"CellLockLeaseSeconds\":3600,\"CellLockWaitMs\":60000}}", 3600, 60000);
+
+    expect_lock_bad("{\"Blobs\":{\"CellLockLeaseSeconds\":4}}", lease_err);
+    expect_lock_bad("{\"Blobs\":{\"CellLockLeaseSeconds\":3601}}", lease_err);
+    expect_lock_bad("{\"Blobs\":{\"CellLockLeaseSeconds\":-1}}", lease_err);
+    expect_lock_bad("{\"Blobs\":{\"CellLockLeaseSeconds\":\"30\"}}", lease_err);
+    expect_lock_bad("{\"Blobs\":{\"CellLockLeaseSeconds\":30.5}}", lease_err);
+    expect_lock_bad("{\"Blobs\":{\"CellLockLeaseSeconds\":false}}", lease_err);
+    expect_lock_bad("{\"Blobs\":{\"CellLockLeaseSeconds\":null}}", lease_err);
+
+    expect_lock_bad("{\"Blobs\":{\"CellLockWaitMs\":-1}}", wait_err);
+    expect_lock_bad("{\"Blobs\":{\"CellLockWaitMs\":60001}}", wait_err);
+    expect_lock_bad("{\"Blobs\":{\"CellLockWaitMs\":4294967296}}", wait_err);
+    expect_lock_bad("{\"Blobs\":{\"CellLockWaitMs\":\"2000\"}}", wait_err);
+    expect_lock_bad("{\"Blobs\":{\"CellLockWaitMs\":1.5}}", wait_err);
+    expect_lock_bad("{\"Blobs\":{\"CellLockWaitMs\":true}}", wait_err);
+    expect_lock_bad("{\"Blobs\":{\"CellLockWaitMs\":null}}", wait_err);
+
+    expect_lock_ok("{}", 30, 2000);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_load_blobs_config_null_config);
@@ -563,5 +636,6 @@ int main(void) {
     RUN_TEST(test_cleanup_blobs_config_null);
     RUN_TEST(test_dump_blobs_config_null);
     RUN_TEST(test_blobs_config_apply_defaults_null);
+    RUN_TEST(test_load_blobs_config_cell_lock);
     return UNITY_END();
 }

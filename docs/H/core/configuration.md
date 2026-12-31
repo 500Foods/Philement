@@ -170,7 +170,7 @@ A mapped parameter is checked when the request contains it. It must be one JSON 
 
 Get Session Claims is QueryRef #184, [acuranzo_1534.lua](/elements/002-helium/acuranzo/migrations/acuranzo_1534.lua). The query type is internal SQL. The column is `session_claims`. The bind is `:ACCOUNTID`. Hydrogen calls it only when `ClaimParams` is configured.
 
-When `BlobCell` is set, blob HTTP and `H.blob` read that session key and store objects under `<root>/<cell>/`. An omitted `BlobCell` leaves the legacy layout. The routes and the quota response are in [Blob endpoints](/docs/H/api/blob/blob_endpoints.md). The folder layout is in [blob_operator.md](/docs/H/api/blob/blob_operator.md).
+When `BlobCell` is set, blob HTTP and `H.blob` read that session key and store objects under `<root>/<cell>/`. An omitted `BlobCell` leaves the legacy layout. The cell write lease uses `Blobs.CellLockLeaseSeconds` (default 30 seconds) and `Blobs.CellLockWaitMs` (default 2000 ms), described in [blob_operator.md](/docs/H/api/blob/blob_operator.md). The routes and the quota response are in [Blob endpoints](/docs/H/api/blob/blob_endpoints.md). The folder layout is in [blob_operator.md](/docs/H/api/blob/blob_operator.md).
 
 A script or MCP tool invoked with a Hydrogen JWT enforces the same integers on `H.query`, `H.altquery`, and `H.authquery`. Lua sets the handle error to `Missing required authenticated parameter: <name>` or `Authenticated parameter mismatch` and does not submit the query. That path does not use the HTTP codes above. The Orchestrator and webhook jobs are not checked on `H.query` or `H.altquery`.
 

@@ -75,6 +75,8 @@ characters from `a-z`, `0-9`, `_`, and `-`. `Root` is an absolute path.
 {
   "Blobs": {
     "Enabled": true,
+    "CellLockLeaseSeconds": 30,
+    "CellLockWaitMs": 2000,
     "Stores": [
       {
         "Name": "mail",
@@ -98,6 +100,8 @@ characters from `a-z`, `0-9`, `_`, and `-`. `Root` is an absolute path.
 | Field | Default | Limit |
 | --- | --- | --- |
 | `Enabled` | false | Section off means no store opens |
+| `CellLockLeaseSeconds` | 30 | Section-level. 5 through 3600. Same value on every replica. Restart after a change |
+| `CellLockWaitMs` | 2000 | Section-level. 0 through 60000. 0 tries once. A waiter may wait longer than the lease. Restart after a change |
 | `Name` | required | `[a-z0-9_-]{1,32}` |
 | `Root` | required | Absolute path. Must already be a directory |
 | `Key` | unset | Standard base64 of 32 bytes. Unset leaves the store down |
@@ -120,7 +124,10 @@ claim. The store config has no database field. The row is `id`, `byte_len`,
 name, or the uploader. Register, get, and list for the legacy layout are
 QueryRefs 181, 182, and 183. A positive cell uses 185, 186, and 187. Writer
 calls on a positive cell take a lease through QueryRefs 188, 189, 190, and
-191. The lease lasts 30 seconds and the holder may extend it. Cell 0 does
+191. The initial lease lasts `Blobs.CellLockLeaseSeconds` seconds (default 30).
+`blob_cell_lock_confirm()` checks ownership and does not renew the lease. A writer
+waits up to `Blobs.CellLockWaitMs` milliseconds (default 2000) for a busy lease.
+Use the same values on every replica and restart after changing them. Cell 0 does
 not take the lease. The unlock file stays at `<root>/.blob-unlock`.
 
 `BlobCell` and `BlobCellQuotaQueryRef` are database connection keys. They

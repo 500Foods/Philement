@@ -56,6 +56,12 @@
 #define BLOBS_URL_UA_LEN 128
 #define BLOBS_URL_UA_DEFAULT "Hydrogen-BlobImport/1.0"
 
+#define BLOB_CONFIG_CELL_LEASE_DEFAULT 30
+#define BLOB_CONFIG_CELL_LEASE_MIN 5
+#define BLOB_CONFIG_CELL_LEASE_MAX 3600
+#define BLOB_CONFIG_CELL_WAIT_DEFAULT_MS 2000
+#define BLOB_CONFIG_CELL_WAIT_MAX_MS 60000
+
 typedef struct BlobSignedUploadsConfig {
     bool Enabled;
     unsigned char SigningKey[BLOBS_KEY_LEN];
@@ -108,6 +114,9 @@ typedef struct BlobStoreConfig {
 
 typedef struct BlobsConfig {
     bool Enabled;
+    int CellLockLeaseSeconds;
+    int CellLockWaitMs;
+    bool CellLockTimingsSet;   /* internal; false only for a zero-initialized test config */
     BlobStoreConfig Stores[BLOBS_MAX_STORES];
     size_t StoreCount;
 } BlobsConfig;

@@ -42,7 +42,7 @@ A new upload that would pass the cell's plaintext quota is **507**
 `{"error":"quota exceeded","code":"blob_cell_quota_exceeded"}`. A healthy
 duplicate of bytes already stored does not consult the quota. Free space
 under `MinFreeBytes` stays **507** `{"error":"insufficient storage"}`. A cell
-lease that is still busy after 2 seconds is **503** `{"error":"busy"}`.
+lease that is still busy after `Blobs.CellLockWaitMs` milliseconds (default 2000) is **503** `{"error":"busy"}`.
 
 The id in JSON is `sha256:` plus 64 lowercase hex digits. The path uses those
 64 hex digits alone.

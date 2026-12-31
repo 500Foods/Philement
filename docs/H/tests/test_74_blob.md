@@ -14,7 +14,7 @@ Exercises probe, put, get, info, and reconcile on `/api/blob/{store}/...`. The s
 
 Group 7 runs in parallel. Test 73 holds WebServer 15730–15738 and MCP 15740–15748.
 
-The config does not set `BlobCell`. Objects stay under `sha256/` at the store root. Cell isolation, `GET /api/blob/{store}/usage`, and the quota response are Unity coverage under `tests/unity/src/blob/` and `tests/unity/src/api/blob/`. The design is [BLOB_AUTH_PLAN.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md).
+The config does not set `BlobCell`. Objects stay under `sha256/` at the store root. Cell isolation, `GET /api/blob/{store}/usage`, and the quota response are Unity coverage under `tests/unity/src/blob/` and `tests/unity/src/api/blob/`. Configured lease timings, `Blobs.CellLockLeaseSeconds` and `Blobs.CellLockWaitMs`, are covered by `config_blobs_test_load_blobs_config` and `blob_quota_test_enforce`. The design is [BLOB_AUTH_PLAN.md](/docs/H/plans/complete/BLOB_AUTH_PLAN_COMPLETE.md).
 
 ## Cases
 

@@ -1,13 +1,13 @@
 # Hydrogen Limits Hardening (MCP limiter, query timeout warnings, blob leases)
 
 **Date:** 2026-12-31 (PCT)
-**Status:** Approved for implementation by Andrew (2026-12-31, 00:33 PCT). Phases 1 and 2 are complete. Phase 3 is next.
+**Status:** Approved for implementation by Andrew (2026-12-31, 00:33 PCT). Phases 1, 2, and 3 are complete. Phase 4 is next.
 **Target:** Hydrogen MCP, database query cache, Blobs, and their documentation.
 **Related:** [MHD Connection Hardening](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md)
 
 ## Resume
 
-Start at Phase 3. Phases 1 and 2 are complete. Andrew approved all of this plan together; complete the phases in order. Leave the work uncommitted unless Andrew asks for a commit.
+Start at Phase 4. Phases 1, 2, and 3 are complete. Andrew approved all of this plan together; complete the phases in order. Leave the work uncommitted unless Andrew asks for a commit.
 
 Paths below without a prefix are relative to elements/001-hydrogen/hydrogen/src/. tests/ is relative to elements/001-hydrogen/hydrogen/, and docs/ is relative to the Philement root. Line numbers refer to the working tree at d287ac16f.
 
@@ -32,7 +32,7 @@ Paths below without a prefix are relative to elements/001-hydrogen/hydrogen/src/
 | --- | --- | --- | --- |
 | 1 | Top | Configurable MCP limiter table with idle and LRU eviction; docs | Complete |
 | 2 | Small | Warning for queries with a timeout under 1000 ms; docs | Complete |
-| 3 | Low | Configurable blob cell lease and wait; docs | Not started |
+| 3 | Low | Configurable blob cell lease and wait; docs | Complete |
 | 4 | Documentation | Proxy connection-limit documentation and consistency with the MHD plan | Not started |
 
 ## Configuration
@@ -784,7 +784,7 @@ Phase 2 exit gate passed.
 
 ### Work items
 
-- [ ] In `config/config_blobs.h`, add to BlobsConfig:
+- [x] In `config/config_blobs.h`, add to BlobsConfig:
 
 ```c
 int CellLockLeaseSeconds;
@@ -794,14 +794,14 @@ bool CellLockTimingsSet;   /* internal; false only for a zero-initialized test c
 
 Add constants BLOB_CONFIG_CELL_LEASE_DEFAULT 30, BLOB_CONFIG_CELL_LEASE_MIN 5, BLOB_CONFIG_CELL_LEASE_MAX 3600, BLOB_CONFIG_CELL_WAIT_DEFAULT_MS 2000, and BLOB_CONFIG_CELL_WAIT_MAX_MS 60000. Keep BLOB_CELL_LEASE_SEC and BLOB_CELL_LOCK_WAIT_SEC as the runtime defaults; `blob/blob.h` already includes `config/config_blobs.h`.
 
-- [ ] `config/config_blobs.c`:
+- [x] `config/config_blobs.c`:
   - `blobs_config_apply_defaults()`: set 30, 2000, and true.
   - `load_blobs_config()`: immediately after reading `Blobs.Enabled` (line 321), call `config_process_bounded_int()` for CellLockLeaseSeconds and CellLockWaitMs under Blobs. On failure, call `cleanup_blobs_config`(blobs) and return false.
   - `dump_blobs_config()`: after StoreCount, dump SR_CONFIG_CURRENT, LOG_LEVEL_DEBUG: "  CellLockLeaseSeconds: %d" and "  CellLockWaitMs: %d".
   - `cleanup_blobs_config()` already zeroes the structure.
-- [ ] There is no cross-field restriction between the two values. A waiter may wait longer than a lease. Document that every replica sharing a database should use the same lease value.
+- [x] There is no cross-field restriction between the two values. A waiter may wait longer than a lease. Document that every replica sharing a database should use the same lease value.
 
-- [ ] Add these runtime readers to `blob/blob_quota.c` and declare them in `blob/blob.h`:
+- [x] Add these runtime readers to `blob/blob_quota.c` and declare them in `blob/blob.h`:
 
 ```c
 int blob_cell_lock_lease_seconds(void);
@@ -812,9 +812,9 @@ int blob_cell_lock_wait_ms(void);
 - Otherwise return the configured values.
 - If `blob_cell_lock_wait_sec` >= 0, `blob_cell_lock_wait_ms()` returns `blob_cell_lock_wait_sec` * 1000 instead. Change the initializer of `blob_cell_lock_wait_sec` from 2 to **-1**, meaning no override, and update its comment in `blob/blob.h`. Negative values other than -1 are treated as no override. Existing tests that save this global, set it to 0, and restore it continue to work.
 
-- [ ] In `blob_cell_lock_once()`, read int lease = `blob_cell_lock_lease_seconds()` and use it in both the overflow check and expires = `now_unix` + lease. Leave the database parameters unchanged.
+- [x] In `blob_cell_lock_once()`, read int lease = `blob_cell_lock_lease_seconds()` and use it in both the overflow check and expires = `now_unix` + lease. Leave the database parameters unchanged.
 
-- [ ] Change the production wait to a monotonic millisecond clock:
+- [x] Change the production wait to a monotonic millisecond clock:
   - Add a declared internal function to `blob/blob.h`:
 
 ```c
@@ -828,7 +828,7 @@ BlobStatus blob_cell_lock_run(const char *database, int32_t cell,
 - In monotonic mode, record start = monotonic now before the first attempt. Always attempt at least once. If the attempt is BUSY and elapsed >= `wait_ms`, return BLOB_STATUS_BUSY. Otherwise sleep for the smaller of 50 ms and the remaining milliseconds, then attempt again. Thus a wait of 0 makes exactly one attempt.
 - Use `blob_cell_lock_now_ms()` and `blob_cell_lock_sleep_ms()`, defined next.
 
-- [ ] Add clock functions to `blob/blob_quota.c`, declared in `blob/blob.h`:
+- [x] Add clock functions to `blob/blob_quota.c`, declared in `blob/blob.h`:
 
 ```c
 long long blob_cell_lock_now_ms(void);
@@ -863,7 +863,7 @@ Metrics: none.
 
 ### Unit tests
 
-- [ ] Extend tests/unity/src/config/config_blobs_test_load_blobs_config.c with `test_load_blobs_config_cell_lock()`:
+- [x] Extend tests/unity/src/config/config_blobs_test_load_blobs_config.c with `test_load_blobs_config_cell_lock()`:
   - NULL root, {}, and {"Blobs":{}} give 30 and 2000 and CellLockTimingsSet true.
   - {"Blobs":{"Enabled":false,"CellLockLeaseSeconds":60,"CellLockWaitMs":250}} loads those values.
   - Accept boundary pairs: lease 5 and 3600; wait 0 and 60000.
@@ -871,7 +871,7 @@ Metrics: none.
   - Assert the errors `Blobs.CellLockLeaseSeconds` must be an integer from 5 to 3600 and `Blobs.CellLockWaitMs` must be an integer from 0 to 60000.
   - Dump and assert both field names appear.
   - Reload with {} and assert defaults return.
-- [ ] Extend tests/unity/src/blob/blob_quota_test_enforce.c:
+- [x] Extend tests/unity/src/blob/blob_quota_test_enforce.c:
   - In `seam_execute()`, before its acquire handling, when `query_ref` == BLOB_QREF_CELL_LOCK_ACQUIRE, increment `g_acquire_calls` and record INTEGER.NOW_UNIX and INTEGER.EXPIRES_UNIX. Reset these in setUp().
   - Add a fake clock and sleep function that advances the fake clock by the requested milliseconds and counts sleeps. Install them in each new test and clear both in tearDown().
   - Preserve the existing setUp(), which sets `blob_cell_lock_wait_sec` = 0. New configuration tests set it to -1.
@@ -883,11 +883,11 @@ Metrics: none.
 
 ### Documentation
 
-- [ ] docs/H/api/blob/blob_operator.md: add both keys to the Section example and table, marking them as section-level fields beside Enabled. In the lease paragraph, replace the fixed 30 seconds with `Blobs.CellLockLeaseSeconds` (default 30), mention `Blobs.CellLockWaitMs` (default 2000), and say to use the same values on every replica and restart after changing them. Replace "The lease lasts 30 seconds and the holder may extend it." with a sentence giving the initial lease duration; `blob_cell_lock_confirm()` checks ownership and does not renew the lease.
-- [ ] docs/H/api/blob/blob_endpoints.md: change "A cell lease that is still busy after 2 seconds is 503" to refer to `Blobs.CellLockWaitMs`, default 2000 ms.
-- [ ] docs/H/core/configuration.md: in the paragraph describing BlobCell, add one sentence naming both keys and linking to `blob_operator`.md.
-- [ ] Add the Blobs schema entries.
-- [ ] docs/H/tests/test_74_blob.md: add a short note that the Unity tests cover configured lease timings.
+- [x] docs/H/api/blob/blob_operator.md: add both keys to the Section example and table, marking them as section-level fields beside Enabled. In the lease paragraph, replace the fixed 30 seconds with `Blobs.CellLockLeaseSeconds` (default 30), mention `Blobs.CellLockWaitMs` (default 2000), and say to use the same values on every replica and restart after changing them. Replace "The lease lasts 30 seconds and the holder may extend it." with a sentence giving the initial lease duration; `blob_cell_lock_confirm()` checks ownership and does not renew the lease.
+- [x] docs/H/api/blob/blob_endpoints.md: change "A cell lease that is still busy after 2 seconds is 503" to refer to `Blobs.CellLockWaitMs`, default 2000 ms.
+- [x] docs/H/core/configuration.md: in the paragraph describing BlobCell, add one sentence naming both keys and linking to `blob_operator`.md.
+- [x] Add the Blobs schema entries.
+- [x] docs/H/tests/test_74_blob.md: add a short note that the Unity tests cover configured lease timings.
 
 ### Done means
 
@@ -911,7 +911,43 @@ Run the last command from the Hydrogen root if jsonschema-cli is installed; othe
 
 ### Status
 
-Not started.
+Complete on 2026-12-31. The exit gate passed. The tree is uncommitted.
+
+### Accomplished
+
+Blob cell leases and busy-lease waits read `Blobs.CellLockLeaseSeconds` and `Blobs.CellLockWaitMs`. An omitted section, an empty `Blobs` object, and a null root still use a 30-second lease and a 2000 ms wait. The loader accepts lease 5 through 3600 and wait 0 through 60000, and rejects a non-integer or an out-of-range value with the shared `SR_CONFIG` error. There is no cross-field restriction. A successful load logs `Blobs cell lock: lease %d s, wait %d ms` whether or not Blobs is enabled.
+
+`blob_cell_lock_take()` waits on a monotonic millisecond clock. It always tries once. A wait of 0 does not sleep. A busy lease then sleeps the smaller of 50 ms and the time remaining, and the last decision sees the full wait. `blob_cell_lock_acquire()` remains the wall-clock wrapper. Cell 0 still registers without a lease. HTTP still returns 503 `{"error":"busy"}`. QueryRefs 188 through 191 are unchanged. `query_timeout` conversion, the short-timeout warning, and the cached seconds are unchanged.
+
+The operator page, the endpoint page, `configuration.md`, Test 74's page, and `hydrogen_config_schema.json` name both keys. Replicas that share a database should use the same lease, and a change takes effect after a restart.
+
+Exit gate, 2026-12-31:
+
+- `zsh -ic 'mkq'` completed in 4m 1s, exit 0. The dead-code report lists 360 functions, including `blob_cell_lock_acquire`. The trial still completed.
+- `mku config_blobs_test_load_blobs_config`: 25 tests, 0 failures.
+- `mku blob_quota_test_enforce`: 14 tests, 0 failures.
+- `mku blob_core_test_cell`: 3 tests, 0 failures.
+- `mku blob_core_test_put`: 28 tests, 0 failures.
+- `zsh -ic 'mkp'`: no issues in 2,426 files.
+- `zsh -ic 'mks'`: 3 of 3, no issues in 225 shell files.
+- `zsh -ic 'mkl'`: 3,343 of 3,343 links across 380 files, 0 missing.
+- `tests/test_93_jsonlint.sh`: 158 of 158. JSON lint covered 192 files. Schema validation covered 156 files.
+
+### Lessons learned
+
+Unity object rules depend on the `.c` file alone. Growing `BlobsConfig` ahead of `Stores` left `build/unity/src/blob/blob_store.o` on the old layout, and the first `blob_quota_test_enforce` run failed in `setUp` because the store open read the store at the old offset. Deleting the 1,949 Unity objects older than the header and rebuilding made the four tests pass. The trial build's normal objects already followed the header.
+
+`blob_cell_lock_take()` calls `blob_cell_lock_run()` directly, so `blob_cell_lock_acquire()` has no production caller. The plan keeps that wrapper for the wall-clock deadline. It is on the dead-code list. Do not add it to a baseline.
+
+A lease below 0 returns an error before `INT64_MAX - lease`, so that subtraction cannot overflow. The configuration minimum remains 5. `blobs_config_apply_defaults()` allocates the URL-import and replay strings. The lease test calls `cleanup_blobs_config()` only after that function has cleared the static name pointers.
+
+`src/config/config_blobs.c` is 441 lines. `src/blob/blob_quota.c` is 755 lines. `config_blobs_test_load_blobs_config.c` is 641 lines. `blob_quota_test_enforce.c` is 885 lines.
+
+### Handoff
+
+Phase 4 is documentation. It says that WebServer and MCP per-IP connection limits count the direct peer, and it aligns that text with [MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md). `MCP.MaxConnectionsPerIP` already defaults to 1000. Leave the WebServer defaults at 200 total and 100 per IP. Do not change the blob lease, the query-timeout warning, or the limiter table. No migration and no Lua. The work is uncommitted.
+
+Next session: read Phase 4, then ask qualifying questions before editing.
 
 ## Phase 4: Connection limits behind a reverse proxy
 
@@ -1007,3 +1043,4 @@ MCP limiter bench: slots=32768 case=reserve ns_per_op=261.47 probes_per_lookup=1
 - 2026-12-31: Test 10 recorded `mcp/mcp_limits_test_scale` as a cached failure. The binary passes alone (4 tests, 0 failures, 24.2s) and the suite log stops during the benchmark with no Unity summary, which is Test 10's 30s `timeout`. Held-caller checks now run on the 5000-op cadence, and the embedded probe pass walks each key once.
 - 2026-12-31: Phase 1 closed on suite `20261231_130526`, Build 2828, generated 13:05:26 MST. 71 tests, 8,819 subtests, 8,816 pass, 3 fail. Unity 1,457/1,457. Test 91 and Test 99 pass. Combined title coverage is 85.180%. The three fails are outside the limiter: Test 04 relative link at `docs/H/plans/AGENT_REGISTRATION_PLAN.md` line 7 to `complete/OAUTH_21_PLAN_COMPLETE.md`; Test 89 Unity `RUN_TEST` counts against binaries recorded before the Phase 2 tests existed; Test 90 markdownlint on `docs/H/plans/DB_RECONNECT_PLAN.md`. The bench and ASan results above stay private runs.
 - 2026-12-31: Phase 2 closed. `mkq` exit 0 (3m 29s). Unity: timeout boundaries 5/5, full bootstrap 16/16, execute bootstrap 3/3, error paths 9/9. `mkp` clean on 2,426 files. `mkl` 3,343/3,343 links, 0 missing. A stored timeout of 1–999 ms logs one alert and keeps the same converted seconds. Uncommitted. Phase 3 has not started.
+- 2026-12-31: Phase 3 closed. `mkq` exit 0 (4m 1s). Unity: config blobs 25/25, quota enforce 14/14, blob cell 3/3, blob put 28/28. `mkp` clean on 2,426 files. `mks` 3/3 on 225 files. `mkl` 3,343/3,343 links, 0 missing. Test 93 158/158 (192 JSON files, 156 schemas). An omitted Blobs section keeps a 30-second lease and a 2000 ms wait. Uncommitted. Phase 4 has not started.

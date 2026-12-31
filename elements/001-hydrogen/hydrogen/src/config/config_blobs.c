@@ -31,6 +31,9 @@ void blobs_config_apply_defaults(BlobsConfig *config) {
     }
 
     config->Enabled = false;
+    config->CellLockLeaseSeconds = BLOB_CONFIG_CELL_LEASE_DEFAULT;
+    config->CellLockWaitMs = BLOB_CONFIG_CELL_WAIT_DEFAULT_MS;
+    config->CellLockTimingsSet = true;
     config->StoreCount = 0;
     for (i = 0; i < BLOBS_MAX_STORES; i++) {
         BlobStoreConfig *store = &config->Stores[i];
@@ -322,6 +325,16 @@ bool load_blobs_config(json_t *root, AppConfig *config) {
         cleanup_blobs_config(blobs);
         return false;
     }
+    if (!config_process_bounded_int(root, "Blobs", "CellLockLeaseSeconds",
+                                    BLOB_CONFIG_CELL_LEASE_MIN,
+                                    BLOB_CONFIG_CELL_LEASE_MAX,
+                                    &blobs->CellLockLeaseSeconds) ||
+        !config_process_bounded_int(root, "Blobs", "CellLockWaitMs",
+                                    0, BLOB_CONFIG_CELL_WAIT_MAX_MS,
+                                    &blobs->CellLockWaitMs)) {
+        cleanup_blobs_config(blobs);
+        return false;
+    }
 
     if (section && json_is_object(section)) {
         json_t *stores = json_object_get(section, "Stores");
@@ -351,6 +364,8 @@ bool load_blobs_config(json_t *root, AppConfig *config) {
     }
 
     log_this(SR_CONFIG, "― Blobs configuration loaded successfully", LOG_LEVEL_DEBUG, 0);
+    log_this(SR_BLOB, "Blobs cell lock: lease %d s, wait %d ms", LOG_LEVEL_DEBUG, 2,
+             blobs->CellLockLeaseSeconds, blobs->CellLockWaitMs);
     return true;
 }
 
@@ -365,6 +380,10 @@ void dump_blobs_config(const BlobsConfig *config) {
     log_this(SR_CONFIG_CURRENT, "  Enabled: %s", LOG_LEVEL_DEBUG, 1,
              config->Enabled ? "true" : "false");
     log_this(SR_CONFIG_CURRENT, "  StoreCount: %zu", LOG_LEVEL_DEBUG, 1, config->StoreCount);
+    log_this(SR_CONFIG_CURRENT, "  CellLockLeaseSeconds: %d", LOG_LEVEL_DEBUG, 1,
+             config->CellLockLeaseSeconds);
+    log_this(SR_CONFIG_CURRENT, "  CellLockWaitMs: %d", LOG_LEVEL_DEBUG, 1,
+             config->CellLockWaitMs);
     for (i = 0; i < config->StoreCount && i < BLOBS_MAX_STORES; i++) {
         const BlobStoreConfig *store = &config->Stores[i];
 

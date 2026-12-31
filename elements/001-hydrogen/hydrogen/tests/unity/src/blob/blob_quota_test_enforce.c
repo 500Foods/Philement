@@ -50,6 +50,8 @@ static const unsigned char k_short[] = { '1', '2', '3', '4', '5', '6', '7', '8' 
 static const char *k_mail_opt = "{\"blob\":{\"stores\":[\"mail\"]}}";
 static const char *k_db = "{\"_hydrogen\":{\"database\":\"Acuranzo\"}}";
 static const char *k_other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+static const char k_cell_id[] =
+    "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 static AppConfig *g_saved_config;
 static AppConfig g_config;
@@ -66,6 +68,13 @@ static QuotaRow g_rows[ROW_MAX];
 static char g_lock_owner[UUID_STR_LEN];
 static int g_bad_ref;
 static int g_acquire_rows;
+static int g_acquire_calls;
+static json_int_t g_now_unix;
+static json_int_t g_expires_unix;
+static long long g_fake_ms;
+static int g_sleep_count;
+static int g_sleep_log[4];
+static int g_sleep_arm;
 static int g_steal;
 static int g_quota_mode;
 static int64_t g_quota_bytes;
@@ -80,6 +89,11 @@ static void test_above_two_gib(void);
 static void test_busy_and_extend_and_stolen(void);
 static void test_stores_sum_once_per_root(void);
 static void test_lua_usage_and_quota(void);
+static void test_cell_lock_lease_configured(void);
+static void test_cell_lock_wait_configured(void);
+static void test_cell_lock_wait_then_success(void);
+static void test_cell_lock_test_override(void);
+static void test_cell_lock_zero_cell(void);
 
 static void remove_tree(const char *path);
 static ssize_t mem_read(void *user, void *buf, size_t len);
@@ -91,6 +105,11 @@ static BlobStatus put_store(const BlobStoreConfig *store, size_t index, int32_t 
                             const unsigned char *data, size_t n, BlobResult *out);
 static bool cell_missing(const char *root, const char *name);
 static bool object_exists(const char *root, int32_t cell, const char *id);
+static long long fake_now_ms(void);
+static void fake_sleep_ms(int ms);
+static void install_clock(void);
+static void arm_busy(int wait_ms);
+static BlobStatus take_cell(void);
 
 void setUp(void) {
     char tmpl[] = "/tmp/hblobqXXXXXX";
@@ -110,7 +129,16 @@ void setUp(void) {
     g_lock_owner[0] = '\0';
     g_bad_ref = 0;
     g_acquire_rows = 1;
+    g_acquire_calls = 0;
+    g_now_unix = 0;
+    g_expires_unix = 0;
+    g_fake_ms = 0;
+    g_sleep_count = 0;
+    g_sleep_arm = 0;
+    memset(g_sleep_log, 0, sizeof(g_sleep_log));
     g_steal = 0;
+    blob_cell_lock_test_now_ms = NULL;
+    blob_cell_lock_test_sleep_ms = NULL;
     g_quota_mode = 0;
     g_quota_bytes = 0;
     g_L = NULL;
@@ -156,6 +184,8 @@ void tearDown(void) {
         scripting_session_shutdown();
     }
     blob_cell_lock_wait_sec = g_saved_wait;
+    blob_cell_lock_test_now_ms = NULL;
+    blob_cell_lock_test_sleep_ms = NULL;
     app_config = g_saved_config;
     blob_repo_set_executor(NULL);
     blob_set_free_space_fn(NULL);
@@ -357,6 +387,19 @@ static bool seam_execute(const char *database, int query_ref, const char *params
 
         if (json_is_integer(cell_value)) {
             cell = (int32_t)json_integer_value(cell_value);
+        }
+    }
+    if (query_ref == BLOB_QREF_CELL_LOCK_ACQUIRE) {
+        json_t *now_value = json_is_object(integers) ? json_object_get(integers, "NOW_UNIX") : NULL;
+        json_t *exp_value = json_is_object(integers) ?
+            json_object_get(integers, "EXPIRES_UNIX") : NULL;
+
+        g_acquire_calls++;
+        if (json_is_integer(now_value)) {
+            g_now_unix = json_integer_value(now_value);
+        }
+        if (json_is_integer(exp_value)) {
+            g_expires_unix = json_integer_value(exp_value);
         }
     }
     if (seam_lock(query_ref, strings, callback, user_data)) {
@@ -695,6 +738,133 @@ static void test_lua_usage_and_quota(void) {
     TEST_ASSERT_EQUAL_INT(0, g_bad_ref);
 }
 
+static long long fake_now_ms(void) {
+    return g_fake_ms;
+}
+
+static void fake_sleep_ms(int ms) {
+    if (g_sleep_arm == 1 && g_sleep_count == 0) {
+        g_acquire_rows = 1;
+    }
+    if (g_sleep_count < (int)(sizeof(g_sleep_log) / sizeof(g_sleep_log[0]))) {
+        g_sleep_log[g_sleep_count] = ms;
+    }
+    g_sleep_count++;
+    g_fake_ms += ms;
+}
+
+static void install_clock(void) {
+    g_fake_ms = 0;
+    g_sleep_count = 0;
+    g_sleep_arm = 0;
+    memset(g_sleep_log, 0, sizeof(g_sleep_log));
+    blob_cell_lock_test_now_ms = fake_now_ms;
+    blob_cell_lock_test_sleep_ms = fake_sleep_ms;
+}
+
+static void arm_busy(int wait_ms) {
+    g_fake_ms = 0;
+    g_sleep_count = 0;
+    g_acquire_calls = 0;
+    g_acquire_rows = 0;
+    g_steal = 1;
+    g_sleep_arm = 0;
+    memset(g_sleep_log, 0, sizeof(g_sleep_log));
+    g_config.blobs.CellLockTimingsSet = true;
+    g_config.blobs.CellLockWaitMs = wait_ms;
+}
+
+static BlobStatus take_cell(void) {
+    char owner[UUID_STR_LEN];
+
+    return blob_cell_lock_take(g_db_name, 1, owner, sizeof(owner));
+}
+
+static void test_cell_lock_lease_configured(void) {
+    char owner[UUID_STR_LEN];
+    const int leases[] = {5, 30, 60, 3600};
+    size_t i;
+
+    blob_cell_lock_wait_sec = -1;
+    TEST_ASSERT_EQUAL_INT(BLOB_STATUS_OK,
+                          blob_cell_lock_take(g_db_name, 1, owner, sizeof(owner)));
+    TEST_ASSERT_EQUAL_INT(30, (int)(g_expires_unix - g_now_unix));
+    TEST_ASSERT_TRUE(blob_cell_lock_release(g_db_name, 1, owner));
+
+    blobs_config_apply_defaults(&g_config.blobs);
+    for (i = 0; i < sizeof(leases) / sizeof(leases[0]); i++) {
+        g_config.blobs.CellLockLeaseSeconds = leases[i];
+        TEST_ASSERT_EQUAL_INT(BLOB_STATUS_OK,
+                              blob_cell_lock_take(g_db_name, 1, owner, sizeof(owner)));
+        TEST_ASSERT_EQUAL_INT(leases[i], (int)(g_expires_unix - g_now_unix));
+        TEST_ASSERT_TRUE(blob_cell_lock_release(g_db_name, 1, owner));
+    }
+    cleanup_blobs_config(&g_config.blobs);
+}
+
+static void test_cell_lock_wait_configured(void) {
+    blob_cell_lock_wait_sec = -1;
+    install_clock();
+
+    arm_busy(0);
+    TEST_ASSERT_EQUAL_INT(BLOB_STATUS_BUSY, take_cell());
+    TEST_ASSERT_EQUAL_INT(1, g_acquire_calls);
+    TEST_ASSERT_EQUAL_INT(0, g_sleep_count);
+
+    arm_busy(120);
+    TEST_ASSERT_EQUAL_INT(BLOB_STATUS_BUSY, take_cell());
+    TEST_ASSERT_EQUAL_INT(120, (int)g_fake_ms);
+    TEST_ASSERT_EQUAL_INT(3, g_sleep_count);
+    TEST_ASSERT_EQUAL_INT(50, g_sleep_log[0]);
+    TEST_ASSERT_EQUAL_INT(50, g_sleep_log[1]);
+    TEST_ASSERT_EQUAL_INT(20, g_sleep_log[2]);
+
+    arm_busy(2000);
+    TEST_ASSERT_EQUAL_INT(BLOB_STATUS_BUSY, take_cell());
+    TEST_ASSERT_EQUAL_INT(2000, (int)g_fake_ms);
+
+    arm_busy(60000);
+    TEST_ASSERT_EQUAL_INT(BLOB_STATUS_BUSY, take_cell());
+    TEST_ASSERT_EQUAL_INT(60000, (int)g_fake_ms);
+}
+
+static void test_cell_lock_wait_then_success(void) {
+    blob_cell_lock_wait_sec = -1;
+    install_clock();
+    arm_busy(2000);
+    g_sleep_arm = 1;
+    TEST_ASSERT_EQUAL_INT(BLOB_STATUS_OK, take_cell());
+    TEST_ASSERT_EQUAL_INT(1, g_sleep_count);
+    TEST_ASSERT_EQUAL_INT(50, g_sleep_log[0]);
+}
+
+static void test_cell_lock_test_override(void) {
+    blob_cell_lock_wait_sec = -1;
+    install_clock();
+    arm_busy(60000);
+    blob_cell_lock_wait_sec = 0;
+    TEST_ASSERT_EQUAL_INT(BLOB_STATUS_BUSY, take_cell());
+    TEST_ASSERT_EQUAL_INT(1, g_acquire_calls);
+    TEST_ASSERT_EQUAL_INT(0, g_sleep_count);
+}
+
+static void test_cell_lock_zero_cell(void) {
+    bool created = false;
+
+    blob_cell_lock_wait_sec = -1;
+    install_clock();
+    g_config.blobs.CellLockTimingsSet = true;
+    g_config.blobs.CellLockLeaseSeconds = 3600;
+    g_config.blobs.CellLockWaitMs = 60000;
+    g_acquire_calls = 0;
+    TEST_ASSERT_EQUAL_INT(BLOB_STATUS_OK,
+                          blob_cell_register_writer(g_db_name, g_name, 0, k_cell_id,
+                                                    8, "image/png", &created));
+    TEST_ASSERT_TRUE(created);
+    TEST_ASSERT_EQUAL_INT(0, g_acquire_calls);
+    TEST_ASSERT_EQUAL_INT(0, g_sleep_count);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_binary_labels);
@@ -706,5 +876,10 @@ int main(void) {
     RUN_TEST(test_busy_and_extend_and_stolen);
     RUN_TEST(test_stores_sum_once_per_root);
     RUN_TEST(test_lua_usage_and_quota);
+    RUN_TEST(test_cell_lock_lease_configured);
+    RUN_TEST(test_cell_lock_wait_configured);
+    RUN_TEST(test_cell_lock_wait_then_success);
+    RUN_TEST(test_cell_lock_test_override);
+    RUN_TEST(test_cell_lock_zero_cell);
     return UNITY_END();
 }

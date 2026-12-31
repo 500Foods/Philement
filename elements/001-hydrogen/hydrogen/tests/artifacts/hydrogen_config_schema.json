@@ -1726,6 +1726,26 @@
                     "description": "Entries in the per-process MCP caller table. Restart required."
                 }
             }
+        },
+        "Blobs": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+                "CellLockLeaseSeconds": {
+                    "type": "integer",
+                    "default": 30,
+                    "minimum": 5,
+                    "maximum": 3600,
+                    "description": "Seconds before a newly acquired blob cell write lease expires. Use the same value on every replica. Restart required."
+                },
+                "CellLockWaitMs": {
+                    "type": "integer",
+                    "default": 2000,
+                    "minimum": 0,
+                    "maximum": 60000,
+                    "description": "Milliseconds to retry a busy blob cell write lease. 0 tries once. Restart required."
+                }
+            }
         }
     },
     "required": [

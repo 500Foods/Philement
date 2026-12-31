@@ -164,13 +164,25 @@ typedef struct BlobUsage {
     char quota[BLOB_QUOTA_LABEL_MAX];
 } BlobUsage;
 
-/* Seconds to retry a busy lease. Tests set 0 so the loop tries once. */
+/* -1 means no override. A value of 0 or more overrides the wait as
+ * seconds times 1000. Any other negative is also no override.
+ * Tests set 0 so the loop tries once. */
 extern time_t blob_cell_lock_wait_sec;
+
+int blob_cell_lock_lease_seconds(void);
+int blob_cell_lock_wait_ms(void);
+long long blob_cell_lock_now_ms(void);
+void blob_cell_lock_sleep_ms(int ms);
+extern long long (*blob_cell_lock_test_now_ms)(void);
+extern void (*blob_cell_lock_test_sleep_ms)(int ms);
 
 bool blob_format_binary_units(int64_t bytes, char *buf, size_t buflen);
 bool blob_cell_usage(const BlobStoreConfig *store, int32_t cell, BlobUsage *out);
 BlobStatus blob_cell_report(size_t store_index, const BlobStoreConfig *store,
                             const char *database, int32_t cell, BlobUsage *out);
+BlobStatus blob_cell_lock_run(const char *database, int32_t cell,
+                              char *owner, size_t owner_len,
+                              bool monotonic, time_t deadline, int wait_ms);
 BlobStatus blob_cell_lock_acquire(const char *database, int32_t cell,
                                   char *owner, size_t owner_len, time_t deadline);
 BlobStatus blob_cell_lock_take(const char *database, int32_t cell,
