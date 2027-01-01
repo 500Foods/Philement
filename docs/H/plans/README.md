@@ -26,8 +26,10 @@ but isn't true today, so despite the optimism, these have to be cleanly split in
 ### [Test upgrades](/docs/H/plans/TEST_UPGRADES.md)
 
 Blackbox coverage campaign. Focus must be 0 on every source file and
-blackbox coverage must be above 60% again. Test 74 is done. The next
-session starts at Test 42. One work item per conversation.
+blackbox coverage must be above 60% again. Test 74, Test 42
+back-channel logout, Test 42 account proxy, and Test 42 refresh are
+done. Next is the Test 42 post-login hook. One work item per
+conversation.
 
 ### [AUTH FINALE](/docs/H/plans/AUTH_FINALE.md)
 

@@ -164,7 +164,7 @@ This file serves as a sitemap for all Markdown (.md) files in the repository, or
 
 - [README.md](/docs/H/plans/README.md): Plans folder index
 - [AUTH_FINALE.md](/docs/H/plans/AUTH_FINALE.md): Auth finale (active P0 plan — OIDC, Keycloak, register, MFA, IdP leftovers)
-- [TEST_UPGRADES.md](/docs/H/plans/TEST_UPGRADES.md): Blackbox coverage campaign. Test 74 is done. Next session is Test 42
+- [TEST_UPGRADES.md](/docs/H/plans/TEST_UPGRADES.md): Blackbox coverage campaign. Test 74, Test 42 back-channel logout, Test 42 account proxy, and Test 42 refresh are done. Next is the Test 42 post-login hook
 - [NOTIFICATIONS_PLAN.md](/docs/H/plans/NOTIFICATIONS_PLAN.md): Web Push / Subscribers subsystem plan (Phase 0 draft)
 - [FIREBIRD.md](/docs/H/plans/FIREBIRD.md): Firebird engine; retire CockroachDB slot; Firebase teardown
 - [SCHEMA_V2_PLAN_COMPLETE.md](/docs/H/plans/complete/SCHEMA_V2_PLAN_COMPLETE.md): SchemaTool / SchemaHelper v2 — eight engines, test and demo wrappers, structural apply, migration-owned default rows (complete 2026-10-07)

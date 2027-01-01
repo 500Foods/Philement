@@ -6,6 +6,7 @@
 # tests/lib/oidc_rp_helpers*.sh; this script is the orchestrator.
 
 # CHANGELOG
+# 2.6.0 - 2026-12-31 - Back-channel logout on a private SQLite copy: bad body, one valid token, replayed jti
 # 2.5.0 - 2026-11-09 - Skip whole test when sqlite is not in HYDROGEN_ENGINES
 # 2.4.1 - 2026-10-01 - Config checks keep the single result from validate_config_file
 # 2.4.0 - 2026-07-17 - Phase 23: /callback deep-error coverage — token_invalid_grant, id_token_kid_unknown, and no_api_key (missing + rejected SystemApiKey) branches driven via mock Keycloak error-mode toggles and DB-backed instances lacking a valid SystemApiKey; new helper lib oidc_rp_helpers_callback_errors.sh; mock gains /_test/set-mode admin endpoint; new configs hydrogen_test_42_oidc_rp_no_api_key.json / _bad_api_key.json
@@ -33,7 +34,7 @@ TEST_NAME="OIDC Relying Party"
 TEST_ABBR="ORP"
 TEST_NUMBER="42"
 TEST_COUNTER=0
-TEST_VERSION="2.5.0"
+TEST_VERSION="2.6.0"
 
 # Phase 9: mock Keycloak port. Picked outside the typical Hydrogen port range (5000s) and the test config's WebServer port (5242). If this collides on someone's machine, override via MOCK_KC_PORT.
 MOCK_KC_PORT="${MOCK_KC_PORT:-7042}"
@@ -81,6 +82,8 @@ source "${SCRIPT_DIR}/lib/oidc_rp_helpers_default.sh"
 source "${SCRIPT_DIR}/lib/oidc_rp_helpers_roles.sh"
 # shellcheck source=tests/lib/oidc_rp_helpers_callback_errors.sh # Phase 23 deep-error sub-tests
 source "${SCRIPT_DIR}/lib/oidc_rp_helpers_callback_errors.sh"
+# shellcheck source=tests/lib/oidc_rp_helpers_backchannel.sh # back-channel logout cases
+source "${SCRIPT_DIR}/lib/oidc_rp_helpers_backchannel.sh"
 
 # Trap to make sure we do not leak a node process if the test script fails between mock start and stop. The functions live in
 # lib/oidc_rp_helpers.sh; the trap is registered in this file because bash traps belong to the script not the sourced library.
@@ -973,6 +976,9 @@ if [[ "${EXIT_CODE}" -eq 0 ]]; then
         print_message "${TEST_NUMBER}" "${TEST_COUNTER}" \
             "Skipping Phase 22 sub-tests: missing demo SQLite db, HYDROGEN_DEMO_API_KEY, sqlite3, or jq"
     fi
+
+    # shellcheck disable=SC2310 # helper records its own results and always returns 0
+    [[ "${EXIT_CODE}" -eq 0 && "${MOCK_KC_STARTED:-0}" -eq 1 ]] && run_oidc_backchannel_tests "${HYDROGEN_BIN}" "${RESULTS_DIR}"
 
     # ---- Stop the mock now that all dependent tests are done ----
     if [[ "${MOCK_KC_STARTED:-0}" -eq 1 ]]; then

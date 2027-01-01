@@ -30,8 +30,24 @@
  *         optional `nonce` form parameter (if absent, defaults to
  *         "test-nonce" so unit-test fixtures can predict it).
  *         On any other code, responds 400 {"error":"invalid_grant"}.
- *         On a missing or wrong grant_type, 400
+ *         grant_type=refresh_token is accepted only for the refresh
+ *         token this mock issued, and returns a new access_token plus
+ *         expires_in. client_credentials stays 400
  *         {"error":"unsupported_grant_type"}.
+ *
+ *   POST /realms/test/_test/logout-token
+ *       → 200 {"logout_token":"<RS256 JWT>"}. Claims are iss, aud
+ *         lithium-web, iat, jti, sub, and the back-channel logout
+ *         event. There is no nonce. The shell does not sign this token.
+ *
+ *   GET /realms/test/_test/account
+ *       → 200 {"account":"ok","forwarded":true,"token":"original"|"refreshed"}
+ *         when Authorization is an access token this mock issued.
+ *         Any other caller gets forwarded:false and does not increment
+ *         the hit counter.
+ *   GET /realms/test/_test/account-hits
+ *       → 200 {"hits":N,"refresh_hits":M}. Does not increment either
+ *         counter. refresh_hits counts accepted refresh grants.
  *
  *   GET /health
  *       → 200 "ok" — used by the test harness to wait for readiness.
@@ -135,6 +151,11 @@ const { privateKey: badPrivateKey } = crypto.generateKeyPairSync('rsa', {
 //   idTokenInvalid: if true, sign the id_token under badPrivateKey
 //                   (unknown kid) so Hydrogen's validator fails.
 const testMode = { tokenError: '', noIdToken: false, idTokenInvalid: false };
+const STORED_ACCESS = 'phase11-placeholder-access-token';
+const REFRESHED_ACCESS = 'phase11-refreshed-access-token';
+const ISSUED_REFRESH = 'phase11-placeholder-refresh-token';
+let accountHits = 0;
+let refreshHits = 0;
 
 // Sign a payload as a compact JWS (RS256) under our private key.
 // `payloadObj` is plain JSON; this function adds nothing beyond what
@@ -278,19 +299,41 @@ function handleAuthGet(req, res) {
 // tests calling /token alone), the form-parameter fallbacks still
 // apply.
 //
-// Any other code returns 400 invalid_grant. Wrong grant_type
-// returns 400 unsupported_grant_type.
+// Any other code returns 400 invalid_grant. A refresh token this
+// mock did not issue is also invalid_grant. client_credentials stays
+// unsupported_grant_type.
 function handleTokenPost(req, res) {
     readBody(req, (body) => {
         const params = parseForm(body);
 
         // Test-mode: force a token-error response (e.g. invalid_grant)
         // without needing a real bad code. Exercises the /callback
-        // `token_<x>` error branch.
+        // `token_<x>` error branch and the account-proxy refresh
+        // failure. This runs before the grant checks, so a forced
+        // invalid_grant rejects a refresh token the mock did issue.
         if (testMode.tokenError) {
             send(res, 400, {
                 error: testMode.tokenError,
                 error_description: `mock forced token error: ${testMode.tokenError}`,
+            });
+            return;
+        }
+
+        if (params.grant_type === 'refresh_token') {
+            if (params.refresh_token !== ISSUED_REFRESH) {
+                send(res, 400, {
+                    error: 'invalid_grant',
+                    error_description: 'refresh token was not issued by this mock',
+                });
+                return;
+            }
+            refreshHits += 1;
+            send(res, 200, {
+                access_token: REFRESHED_ACCESS,
+                token_type: 'Bearer',
+                expires_in: 300,
+                refresh_token: ISSUED_REFRESH,
+                scope: 'openid profile email',
             });
             return;
         }
@@ -341,11 +384,10 @@ function handleTokenPost(req, res) {
             testMode.idTokenInvalid ? 'unknown-test-key' : KID);
 
         const tokenBundle = {
-            access_token: 'phase11-placeholder-access-token',
+            access_token: STORED_ACCESS,
             token_type: 'Bearer',
             expires_in: 300,
-            // refresh_token deliberately omitted; Hydrogen does not
-            // consume it (plan non-goal #4).
+            refresh_token: ISSUED_REFRESH,
             scope: 'openid profile email',
         };
         // Happy path normally includes id_token; the test-mode sends it as
@@ -402,6 +444,43 @@ const server = http.createServer((req, res) => {
             testMode.idTokenInvalid = params.idTokenInvalid === '1' || params.idTokenInvalid === 'true';
             send(res, 200, { ok: true, mode: { ...testMode } });
         });
+        return;
+    }
+    // Signs one back-channel logout token under the same key the JWKS
+    // document publishes. The sub is not a linked Hydrogen account.
+    if (req.method === 'POST' &&
+        url === `/realms/${REALM}/_test/logout-token`) {
+        const now = Math.floor(Date.now() / 1000);
+        const token = signJwt({
+            iss: ISSUER,
+            aud: 'lithium-web',
+            iat: now,
+            jti: crypto.randomBytes(16).toString('hex'),
+            sub: 'backchannel-unknown-sub',
+            events: {
+                'http://schemas.openid.net/event/backchannel-logout': {},
+            },
+        });
+        send(res, 200, { logout_token: token });
+        return;
+    }
+    // Account-proxy upstream. Hydrogen calls the issuer origin plus an
+    // allowlisted path and sends the stored access token. The hit
+    // counter moves only for a token this mock issued, so a rejected
+    // path can prove it never reached the IdP. `token` says which
+    // issued access token arrived.
+    if (req.method === 'GET' && url === `/realms/${REALM}/_test/account-hits`) {
+        send(res, 200, { hits: accountHits, refresh_hits: refreshHits });
+        return;
+    }
+    if (req.method === 'GET' && url === `/realms/${REALM}/_test/account`) {
+        const auth = req.headers.authorization || '';
+        let token = 'none';
+        if (auth === `Bearer ${STORED_ACCESS}`) token = 'original';
+        else if (auth === `Bearer ${REFRESHED_ACCESS}`) token = 'refreshed';
+        const forwarded = token !== 'none';
+        if (forwarded) accountHits += 1;
+        send(res, 200, { account: 'ok', forwarded, token });
         return;
     }
     send(res, 404, { error: 'not_found', path: url });

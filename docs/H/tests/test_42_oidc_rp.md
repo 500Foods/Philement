@@ -68,6 +68,7 @@ The test includes a mock Keycloak server (`tests/lib/mock_keycloak/server.js`) t
 - Signs real RS256 JWTs for the id_token at the `/token` endpoint
 - Accepts only the `authorization_code` grant type
 - Returns signed JWTs with claims: `iss`, `sub`, `aud`, `exp`, `iat`, `nonce`, and `preferred_username`
+- Signs a back-channel logout token at `POST /realms/test/_test/logout-token`. The claims are `iss`, `aud` `lithium-web`, `iat`, `jti`, `sub`, and the back-channel event. There is no `nonce`
 
 ## Library Dependencies
 
@@ -79,6 +80,7 @@ The test logic is split across multiple helper libraries to stay under the 1,000
 - **`oidc_rp_helpers_provision.sh`**: Phase 20 provisioning-specific helpers
 - **`oidc_rp_helpers_default.sh`**: Phase 21 default strategy lifecycle
 - **`oidc_rp_helpers_roles.sh`**: Phase 22 role mapping tests
+- **`oidc_rp_helpers_backchannel.sh`**: Back-channel logout on a private SQLite copy (port 5253)
 
 ## Account Linking Strategies
 
@@ -103,6 +105,45 @@ Tries sub match first, then email match, then provisioning. This is the most fle
 - **database**: Queries `account_roles` table via QueryRef #017
 - **idp_realm_roles**: Extracts roles from IdP's `realm_access.roles` claim
 - **merge**: Combines database and IdP roles with optional prefix
+
+## Back-channel logout
+
+`run_oidc_backchannel_tests` in
+[`oidc_rp_helpers_backchannel.sh`](/elements/001-hydrogen/hydrogen/tests/lib/oidc_rp_helpers_backchannel.sh)
+runs after the role-mapping phases. Hydrogen listens on port 5253.
+`BackchannelLogout.Enabled` is set only on a config written into the
+diag directory. The database is a private copy of `hydrodemo.sqlite`
+with `AutoMigration` true. The shared demo database is not migrated.
+
+The mock signs the logout token. The three requests are a form body
+that is not a logout token (400 `invalid_request`), one valid token
+(200, empty body, `Cache-Control: no-store`), and the same token again
+(400, `error_description` `replayed_jti`). The `sub` is not a linked
+account.
+
+## Account proxy
+
+`run_oidc_account_tests` is called from the same helper after the
+back-channel server stops. Hydrogen listens on port 5254. The
+generated config sets `IdpTokens.Store` and `AccountProxy.Enabled`.
+The database is another private copy of `hydrodemo.sqlite` with
+`AutoMigration` true. The shared demo database is not migrated.
+
+The login is the existing callback chain. One allowlisted
+`GET /realms/test/_test/account` returns the mock JSON, HTTP 200, and
+`Cache-Control: no-store`. A path outside that list, and a path that
+contains `..`, are HTTP 403 `path_not_allowed` and do not reach the
+mock. `Idp.Exercise` is cloned from `Api.Echo` before startup and
+calls `H.idp.request`. The conduit body names the script and passes
+`params`. It does not send an inline `source`.
+
+The same server then sets `access_exp_unix` to 1 on the stored row
+and calls the proxy again. The mock accepts only the refresh token it
+issued and returns a new access token. The upstream body says
+`token` is `refreshed`. A refresh token the mock did not issue is
+HTTP 400 `invalid_grant` from the mock itself. Forcing that error on
+the next expired access is HTTP 409 `idp_session_expired`, and the
+account hit count does not move.
 
 ## Required Prerequisites
 
@@ -186,7 +227,7 @@ This test is part of the Hydrogen test suite and runs automatically with:
 
 ## Features this script leaves off
 
-The configs in this script do not set `StoreBackend` to `database`, `PostLoginHook`, `IdpTokens.Store`, `AccountProxy`, `BackchannelLogout`, `ProvisioningLimit`, or the normalized-email QueryRefs. Those stay at the defaults, so this script does not exercise them. Unity covers the hook, the IdP store, back-channel logout, the email-key claim, and the provisioning brake. The key list is [oidc_oauth21.md](/docs/H/api/oidc/oidc_oauth21.md).
+Checked-in configs do not set `StoreBackend` to `database`, `PostLoginHook`, `IdpTokens.Store`, `AccountProxy`, `BackchannelLogout`, `ProvisioningLimit`, or the normalized-email QueryRefs. The back-channel and account-proxy sections above write those features into generated configs. The account-proxy server also covers refresh. Unity covers the hook, the email-key claim, and the provisioning brake. The key list is [oidc_oauth21.md](/docs/H/api/oidc/oidc_oauth21.md).
 
 ## Related Documentation
 

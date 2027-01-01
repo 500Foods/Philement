@@ -13,6 +13,22 @@ Those stay archived. This file only says which existing blackbox script
 to extend, and which product bug to fix if the test is right and the
 code is wrong.
 
+## Work list
+
+One item per conversation. Item 4 is the next one.
+
+| Item | Work | Status |
+| --- | --- | --- |
+| 74 | Test 74 blob | Done |
+| 1 | Test 42 back-channel logout | Done |
+| 2 | Test 42 account proxy and `H.idp.request` | Done |
+| 3 | Test 42 refresh | Done |
+| 4 | Test 42 post-login hook and one callback failure | Ready |
+| 5 | Test 47 MCP uploads, elicitation, and bind | Not started |
+| 6 | Test 53 or Test 55 claim mismatch | Not started |
+| 7 | Test 17 API launch No-Go | Not started |
+| 8 | Re-measure, then Unity only where blackbox cannot reach | After items 1–7 |
+
 ## Goal
 
 - Focus is 0 for every file in the baseline table.
@@ -91,6 +107,85 @@ Print booleans and zero counts with `| tostring`.
   before `payloads/payload-generate.sh` or `zsh -ic 'mka'`.
 - Group 7 ports stay put. Test 73 uses WebServer 15730–15738 and MCP
   15740–15748. Test 74 uses 15750. Test 75 uses 15760.
+
+## Lessons
+
+These came out of item 1. Later items should follow them.
+
+`tests/test_42_oidc_rp.sh` is 998 lines. Test 99 fails at 1000. Items
+2, 3, and 4 must not add another `source` line or another call. Extend
+[`oidc_rp_helpers_backchannel.sh`](/elements/001-hydrogen/hydrogen/tests/lib/oidc_rp_helpers_backchannel.sh)
+and keep the single call that is already in the orchestrator. Port
+5253 is the back-channel server. A new listener in this test takes
+5254 or higher.
+
+The discovery cache exists only after `oidc_rp_runtime_lazy_init()`.
+Unity `setUp` calls `oidc_rp_discovery_init()` itself, so a missing
+call is invisible there and the blackbox result is HTTP 400
+`discovery_unavailable`. Put the call on the HTTP handle. Leave the
+function Unity calls directly alone, or the fetch-failure test stops
+meaning what it says. Start, callback, handoff, end-session,
+debug-inject, and back-channel already call it.
+`oidc_rp_account_handle_post` does not, and
+`oidc_rp_idp_ensure_access` calls `oidc_rp_discovery_get`. A server
+that already handled `/start` or `/callback` has the cache. A new
+server whose first OIDC request is the account proxy does not.
+
+`hydrogen_coverage` embeds `payloads/payload.tar.br.enc` at link time.
+`mka` skips generation when that file is already present. QueryRefs
+207 and 208 were already in the archive. The valid logout token still
+returned HTTP 503 `temporarily_unavailable` with `QueryRef 207 not
+found in cache` until a clean link of `hydrogen_coverage`. Read that
+server log for `acuranzo/acuranzo_1563.lua` in the payload listing and
+for `Migration acuranzo_1563.lua APPLY was successful`. Absent from
+the listing means the binary is stale. Relink it. Do not regenerate
+the archive unless the listing from a freshly linked binary omits the
+file.
+
+`mkt` deletes `.gcda`. `add_coverage.sh` after only the item's script
+is that script plus Unity, not the suite blackbox percentage. Say so
+in the close-out. Official blackbox percentage stays Test 89.
+
+These came out of item 2.
+
+The account proxy is a second server inside
+[`oidc_rp_helpers_backchannel.sh`](/elements/001-hydrogen/hydrogen/tests/lib/oidc_rp_helpers_backchannel.sh),
+port 5254. The orchestrator still has one `source` line. Checked-in
+configs stay unchanged. The generated config turns on
+`IdpTokens.Store` with a 64-hex-zero test key and one allowlisted
+path, `GET /realms/test/_test/account`. The issuer origin is
+`http://localhost:<mock port>`, so the path includes `/realms/test`.
+
+Login is `test_oidc_callback_happy_path_end_to_end` on that server.
+The mock access token is the literal
+`phase11-placeholder-access-token`, and the hit counter moves only
+when `Authorization` carries that token. A path outside the list and
+a path containing `..` are both HTTP 403 `path_not_allowed`, and the
+counter does not move. `Idp.Exercise` is cloned from `Api.Echo` with
+`readfile()` before the server starts. `options` is `{}`. The conduit
+body names `Idp.Exercise` and passes `params.method` and `params.path`.
+
+The private database is locked while Hydrogen is up. An expiry update
+needs `PRAGMA busy_timeout`, the same way Test 74 seeds a script.
+QueryRef #198 was already in the coverage binary. The allowed path
+returned 200. Do not regenerate the payload.
+
+These came out of item 3.
+
+The authorization-code bundle now includes
+`phase11-placeholder-refresh-token`. `grant_type=refresh_token` is
+accepted only for that token and returns
+`phase11-refreshed-access-token` with `expires_in` 300.
+`client_credentials` stays `unsupported_grant_type`. The account JSON
+adds `token`: `original` or `refreshed`. `refresh_hits` counts
+accepted refresh grants.
+
+Expire with `access_exp_unix = 1` where `refresh_exp_unix > 0`. Do
+not set `refresh_exp_unix` to 0. Sweep deletes that row, and
+`ensure_access` then returns expired without calling the token
+endpoint. The forced `invalid_grant` is
+`mock_keycloak_set_mode`. Reset the mock after that case. The helper
+is 881 lines. Item 4 still must not add a `source` line.
 
 ## Baseline
 
@@ -204,9 +299,44 @@ rejection of a bad scheme is still a useful operator case if
 `add_coverage.sh` shows the validators. Put that on an existing config
 test. Do not add a test number.
 
-## 1. Test 42 back-channel logout
+## 1. Done: Test 42 back-channel logout
 
-**Status.** Not started.
+**Status.** Done on 2026-12-31. `tests/test_42_oidc_rp.sh` is 2.6.0.
+`tests/lib/oidc_rp_helpers_backchannel.sh` is 1.0.0. The mock signs
+the token at `POST /realms/test/_test/logout-token`. `mkt` passed
+(360 dead functions). `mka` passed and skipped payload generation
+because `payloads/payload.tar.br.enc` was already present. Test 42
+was 96/96 in 29.538s on `hydrogen_coverage`. The three new cases
+passed: HTTP 400 `invalid_request`, HTTP 200 with an empty body and
+`Cache-Control: no-store`, and HTTP 400 `error_description`
+`replayed_jti`. Unity `oidc_rp_backchannel_test_logout` stayed 21/21.
+
+One product bug was fixed. A logout can be the first OIDC RP request.
+`oidc_rp_backchannel_handle` now calls `oidc_rp_runtime_lazy_init()`
+before `oidc_rp_backchannel_process`. Without that call the discovery
+cache is missing and a valid token is HTTP 400 `discovery_unavailable`.
+Init failure is HTTP 500 `oidc_internal_error`. `process()` is
+unchanged, so the Unity fetch-failure case still expects 400
+`discovery_unavailable`.
+
+`extras/add_coverage.sh api/auth/oidc_rp/oidc_rp_backchannel.c` after
+that Unity run and this Test 42 run: unit 71%, blackbox 59%, combined
+82%. The file is over the 75% gate. The blackbox figure is this Test
+42 run only. `mkt` had cleared the suite `.gcda`. Lines still missing
+from both:
+
+- Path and form decode: 43, 52, 96, 97, 103.
+- Payload decode: 181, 182, 186, 187, 195, 196, 208, 209.
+- Accept failures not hit by either suite: 271, 274, 279–286,
+  290–292, 310, 311, 315–318, 330–333, 348–351, 383–386.
+- `sid` revoke through QueryRefs 19 and the account-revoke miss:
+  469–480, 493–497. Unknown-`sid` and query errors: 522, 523, 526,
+  527, 532, 533. This item used an unknown `sub` only.
+- Empty token, JWKS failure, and jti-hash failure: 572, 573, 598,
+  599, 606–608.
+- HTTP buffer, content type, empty form, runtime-init failure, and
+  the 503 response: 646, 650, 655, 661, 662, 669–672, 680.
+- Ingress falling through to account proxy: 698. That is item 2.
 
 **Why first.** `oidc_rp_backchannel.c` was 443 blackbox lines short, the
 largest remaining file. Account proxy and back-channel share
@@ -257,10 +387,51 @@ the payload.
 already completes the Test 42 login is enough. Do not lower clock-skew
 checks to make a stale fixture pass.
 
-## 2. Test 42 account proxy and H.idp.request
+## 2. Done: Test 42 account proxy and H.idp.request
 
-**Status.** Not started. Depends on item 1's helper and on a login that
-has stored an IdP token.
+**Status.** Done on 2026-12-31. `tests/lib/oidc_rp_helpers_backchannel.sh`
+is 1.1.0 (720 lines). The orchestrator stayed 2.6.0. No C file changed,
+so `mkt` and `mkp` were not run. `mks` was 3/3. Test 42 was 104/104 in
+37.116s on `hydrogen_coverage`. The new cases passed: HTTP 200 with
+the upstream `account` body, `Cache-Control: no-store`, and one mock
+hit; HTTP 403 `path_not_allowed` for a path outside the list and for
+a path containing `..`, with the hit count unchanged; `Idp.Exercise`
+returned the same upstream body through `H.set_result_json`. Ingress
+fall-through at `oidc_rp_backchannel.c` line 698 ran 9 times.
+Unity `oidc_rp_account_test_proxy` stayed 8/8.
+
+`extras/add_coverage.sh` after that Unity run and this Test 42 run:
+
+- `oidc_rp_account.c`: unit 48%, blackbox 60%, combined 67%. The file
+  has more than 100 lines, so the gate is 75%. Still short.
+- `scripting_api_idp.c`: unit 0%, blackbox 41%, combined 41%. There is
+  no Unity test. The gate for 87 lines is 50%. Still short.
+- `scripting_session.c`: blackbox 48%. The Unity note for this file
+  was not refreshed, so the combined figure is not the suite number.
+  The 18:13 baseline was 74.5%. `scripting_session_jwt_hash` was hit.
+  Its function body was not among the lines uncovered in both files.
+
+The blackbox figure is this Test 42 run plus whatever `.gcda` the
+coverage binary already had. It is not Test 89.
+
+Lines still missing from both on `oidc_rp_account.c`:
+
+- `claims_post` overflow: 65.
+- Zero HTTP status that is not a timeout: 87, 90.
+- Request rejects and store failures: 129, 134, 135, 143–145, 169,
+  170, 181–183, 188–190, 195–200, 216, 232, 233. Expired access is
+  173, 174. That is item 3. Timeout from `ensure_access` is 177, 178.
+- HTTP errors this item did not send: 269, 273, 277–280, 284–288,
+  296–303, 307–311, 316–321, 327–331, 334–339, 356, 357, 360, 361,
+  365–377.
+
+Lines still missing from both on `scripting_api_idp.c`:
+
+- `H_lua_idp_push_error`: 20–27. The success return does not call it.
+- Optional `query` and `timeout`: 43–48.
+- Proxy off and no session: 51, 52, 56, 57.
+- Empty JSON body: 75–78.
+- Error code map: 84–111. Missing `H` table: 118, 119.
 
 **Files.** `oidc_rp_account.c` (about 259 blackbox lines missing),
 `scripting_api_idp.c` (about 78), and the `scripting_session_jwt_hash`
@@ -287,10 +458,50 @@ cannot supply that hash.
 Use the mock for the upstream response. Do not point the proxy at a
 host outside the test.
 
-## 3. Test 42 refresh
+## 3. Done: Test 42 refresh
 
-**Status.** Not started. Depends on item 2, because refresh runs when
-the next IdP access finds the stored access token expired.
+**Status.** Done on 2026-12-31. `tests/lib/oidc_rp_helpers_backchannel.sh`
+is 1.2.0 (881 lines). The orchestrator stayed 2.6.0. No C file
+changed, so `mkt` and `mkp` were not run. `mks` was 3/3. `node --check`
+passed on the mock. Test 42 was 107/107 in 38.122s on
+`hydrogen_coverage`. The new cases passed: a refresh token the mock
+did not issue is HTTP 400 `invalid_grant`; after `access_exp_unix`
+was set to 1, the proxy returned HTTP 200 with `token` `refreshed`,
+one new account hit, and one accepted refresh grant; with the mock
+forced to `invalid_grant`, the same proxy returned HTTP 409
+`idp_session_expired` and the account hit count did not move.
+`client_credentials` stayed HTTP 400 `unsupported_grant_type`.
+
+`extras/add_coverage.sh` after this Test 42 run. The Unity notes are
+the `.gcda` already on disk, not a fresh Unity suite. This is not
+Test 89.
+
+- `oidc_rp_token.c`: unit 2%, blackbox 72%, combined 72%. The file
+  has more than 100 lines, so the gate is 75%. Still short on this
+  measurement. No Unity test calls `oidc_rp_refresh_tokens`. The
+  refresh success path and the `invalid_grant` path ran. Lines still
+  missing from both notes, inside that function: 484, 487, 490,
+  498–502, 505–506, 510–511, 524–528, 530–532, 535–537, 543,
+  552–554, 558–560, 571, 575–577. Those are a missing client, the
+  client-secret-post branch, transport and HTTP 500, a 4xx that is
+  not `invalid_grant`, a body with no access token, and
+  `refresh_expires_in`. Earlier lines in the same file that this run
+  did not hit: 65–66, 70–71, 83–85, 140–144, 164–166, 174–176,
+  204–205, 224–229, 276, 284, 297, 303, 328–331, 333–337, 369–373,
+  378–382, 411, 419, 426, 429, 432, 435, 442.
+- `oidc_rp_account.c`: unit 48%, blackbox 62%, combined 70%. The gate
+  is 75%. Still short. Lines 173–174 and the HTTP 409 mapping ran.
+  They are not in the missing list. Still missing: 65, 87, 90, 129,
+  134–135, 143–145, 169–170, 177–178, 181–183, 188–190, 195–200, 216,
+  232–233, 269, 273, 277–280, 284–288, 296–301, 303, 307–311,
+  316–321, 327–331, 334–339, 356–357, 360–361, 367–368, 372–377.
+- `oidc_rp_idp_access.c` is not in the baseline table. This
+  measurement: unit 24%, blackbox 50%, combined 53%.
+  `oidc_rp_idp_refresh_won` returned success and expired. The missing
+  lines are login failures, the refresh hook, a lost claim, and
+  revoke.
+- `scripting_api_idp.c` combined stayed 41%. The gate for 87 lines is
+  50%. This item did not add a path through it.
 
 **File.** `oidc_rp_refresh_tokens` in `oidc_rp_token.c` was entirely
 uncovered by blackbox (the file was about 148 blackbox lines missing).
@@ -315,7 +526,9 @@ Do not sleep for `expires_in`. Update the stored expiry.
 
 ## 4. Test 42 post-login hook and one callback failure
 
-**Status.** Not started.
+**Status.** Ready. Item 3 is done. Use the same helper. Do not add a
+`source` line. Do not start this item in the same conversation that
+closed item 3.
 
 **Files.** `oidc_rp_callback_hook.c` (about 175 blackbox lines missing)
 and one more outcome in `oidc_rp_callback.c` (about 145 missing).
@@ -467,3 +680,8 @@ measurement.
 - 2026-12-31. This plan was written and linked from the plans index
   and the sitemap. `mkl` passed: 381 files, 3367 links, none missing.
   markdownlint was clean on this file. No source was edited.
+- 2026-12-31. Item 3 closed at 107/107, helper 1.2.0, 38.122s.
+  Expired access refreshed to `phase11-refreshed-access-token`.
+  Forced `invalid_grant` was HTTP 409 `idp_session_expired`. No C
+  change. `mks` passed. Suite-level blackbox was still the 18:12
+  figure of 55.967%.

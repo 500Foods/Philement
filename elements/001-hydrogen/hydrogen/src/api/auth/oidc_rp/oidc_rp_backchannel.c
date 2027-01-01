@@ -22,6 +22,7 @@
 #include "oidc_rp_idp.h"
 #include "oidc_rp_idtoken.h"
 #include "oidc_rp_link_internal.h"
+#include "oidc_rp_service.h"
 
 static time_t g_oidc_rp_logout_sweep_at = 0;
 
@@ -660,6 +661,16 @@ enum MHD_Result oidc_rp_backchannel_handle(struct MHD_Connection *connection,
         free(token);
         return oidc_rp_backchannel_send_error(connection, MHD_HTTP_BAD_REQUEST,
                                               "invalid_request", "malformed_logout_token");
+    }
+    /* A logout can be the first OIDC RP request. Discovery and JWKS
+     * caches exist only after this init. process() maps a missing
+     * cache to discovery_unavailable. */
+    if (!oidc_rp_runtime_lazy_init()) {
+        explicit_bzero(token, strlen(token));
+        free(token);
+        log_this(SR_AUTH, "OIDC RP back-channel: runtime init failed", LOG_LEVEL_ERROR, 0);
+        return oidc_rp_backchannel_send_error(connection, MHD_HTTP_INTERNAL_SERVER_ERROR,
+                                              "oidc_internal_error", NULL);
     }
     http = oidc_rp_backchannel_process(token, oidc_rp_idp_now(), &why);
     explicit_bzero(token, strlen(token));
