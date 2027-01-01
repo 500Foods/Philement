@@ -2,8 +2,9 @@
 
 # Test: Blob REST
 # One Hydrogen process and one fresh SQLite copy prove probe, put, get,
-# info, and reconcile against a real archive directory. A second launch
-# on the same port uses empty WriteRoles and must refuse PUT.
+# info, and reconcile against a real archive directory. The same process
+# then reports usage, accepts one signed upload, and imports a public PNG.
+# A second launch on the same port uses empty WriteRoles and must refuse PUT.
 
 # FUNCTIONS
 # blob_result()
@@ -19,8 +20,11 @@
 # blob_wait_ready()
 # blob_stop_current()
 # blob_put_file()
+# blob_coverage_exercise() in tests/lib/blob_coverage.sh
 
 # CHANGELOG
+# 1.0.4 - 2026-12-31 - Justify the blob coverage source directive
+# 1.0.3 - 2027-01-01 - Usage, signed upload, and URL import after reconcile
 # 1.0.2 - 2026-12-15 - Reconcile reports the deleted PNG and omits the 3MF
 # 1.0.1 - 2026-12-14 - Read created false; jq // treats false as empty
 # 1.0.0 - 2026-12-14 - Initial blackbox for blob probe, put, get, and info
@@ -32,11 +36,14 @@ TEST_NAME="Blob REST"
 TEST_ABBR="BLB"
 TEST_NUMBER="74"
 TEST_COUNTER=0
-TEST_VERSION="1.0.2"
+TEST_VERSION="1.0.4"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "$(dirname "${BASH_SOURCE[0]}")/lib/framework.sh"
 setup_test_environment
+
+# shellcheck source=tests/lib/blob_coverage.sh # Coverage cases sourced after setup
+source "$(dirname "${BASH_SOURCE[0]}")/lib/blob_coverage.sh"
 
 CONFIG_TEMPLATE="${SCRIPT_DIR}/configs/hydrogen_test_74_sqlite.json"
 BASELINE_SQLITE="${SCRIPT_DIR}/artifacts/database/sqlite/hydrodemo.sqlite"
@@ -504,6 +511,10 @@ if [[ "${EXIT_CODE}" -eq 0 ]]; then
         print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "status=${status} missing=${missing} other=${other} total=${total} files=${count}"
         blob_result 1 "Reconcile did not report only the deleted ciphertext"
     fi
+fi
+
+if [[ "${EXIT_CODE}" -eq 0 ]]; then
+    blob_coverage_exercise
 fi
 
 blob_stop_current "writer"

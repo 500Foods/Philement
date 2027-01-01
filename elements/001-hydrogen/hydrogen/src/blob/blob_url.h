@@ -98,6 +98,7 @@ typedef struct BlobUrlBody {
 
 bool blob_url_ipv4_denied(uint32_t host_order);
 bool blob_url_ipv6_denied(const unsigned char bytes[16]);
+bool blob_url_literal_denied(const char *host);
 bool blob_url_sockaddr_denied(const struct sockaddr *sa, socklen_t len);
 bool blob_url_answers_denied(const struct addrinfo *list);
 bool blob_url_lower_host(const char *host, char *dst, size_t dst_len);

@@ -60,6 +60,25 @@
       }
     ]
   },
+  "Scripting": {
+    "Enabled": true,
+    "WorkerCount": 2,
+    "Orchestrator": "Orchestrators.Orchestrator",
+    "DefaultDatabase": "Acuranzo",
+    "DefaultQueryTimeout": 30,
+    "DefaultMaxRuntime": 3600,
+    "InstructionHookInterval": 5000,
+    "MemorySoftLimitKB": 32768,
+    "MemoryHardLimitKB": 65536,
+    "Sandbox": {
+      "AllowOsTime": true,
+      "AllowOsExecute": false,
+      "AllowIo": false,
+      "AllowDebug": false,
+      "AllowLoadlib": false
+    },
+    "AllowDBModuleLoad": true
+  },
   "Blobs": {
     "Enabled": true,
     "Stores": [
@@ -71,7 +90,21 @@
         "ProbeMinBytes": 1048576,
         "MinFreeBytes": 0,
         "WriteRoles": "1",
-        "AdminRoles": "1"
+        "AdminRoles": "1",
+        "SignedUploads": {
+          "Enabled": true,
+          "AllowedContentTypes": ["image/png"]
+        },
+        "UrlImport": {
+          "Enabled": true,
+          "AllowedSchemes": ["http", "https"],
+          "HostAllowlist": ["www.w3.org", "example.com"],
+          "HostDenylist": ["example.com"],
+          "AllowedContentTypes": ["image/png"],
+          "TimeoutSeconds": 30,
+          "ConnectTimeoutSeconds": 10,
+          "MaxRedirects": 5
+        }
       },
       {
         "Name": "share",

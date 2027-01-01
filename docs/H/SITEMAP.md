@@ -164,6 +164,7 @@ This file serves as a sitemap for all Markdown (.md) files in the repository, or
 
 - [README.md](/docs/H/plans/README.md): Plans folder index
 - [AUTH_FINALE.md](/docs/H/plans/AUTH_FINALE.md): Auth finale (active P0 plan — OIDC, Keycloak, register, MFA, IdP leftovers)
+- [TEST_UPGRADES.md](/docs/H/plans/TEST_UPGRADES.md): Blackbox coverage campaign. Test 74 is done. Next session is Test 42
 - [NOTIFICATIONS_PLAN.md](/docs/H/plans/NOTIFICATIONS_PLAN.md): Web Push / Subscribers subsystem plan (Phase 0 draft)
 - [FIREBIRD.md](/docs/H/plans/FIREBIRD.md): Firebird engine; retire CockroachDB slot; Firebase teardown
 - [SCHEMA_V2_PLAN_COMPLETE.md](/docs/H/plans/complete/SCHEMA_V2_PLAN_COMPLETE.md): SchemaTool / SchemaHelper v2 — eight engines, test and demo wrappers, structural apply, migration-owned default rows (complete 2026-10-07)
@@ -228,6 +229,7 @@ Completed plans (historical). See also [/docs/H/TODO.md](/docs/H/TODO.md) for ac
 - [LUA_55_PLAN_COMPLETE.md](/docs/H/plans/complete/LUA_55_PLAN_COMPLETE.md): Upgrade embedded Lua 5.4 → 5.5
 - [LUA_CLIENT_COMPLETE.md](/docs/H/plans/complete/LUA_CLIENT_COMPLETE.md)
 - [MCP_COMPLETE.md](/docs/H/plans/complete/MCP_COMPLETE.md)
+- [LIMITS_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/LIMITS_HARDENING_PLAN_COMPLETE.md): MCP limiter, query timeout warnings, blob cell lease (Phases 1–4, closed 2026-12-31)
 - [MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md): MCP and WebServer connection limits and epoll (closed 2026-12-31)
 - [NATS_PLAN_COMPLETE.md](/docs/H/plans/complete/NATS_PLAN_COMPLETE.md): NATS client (Phases 0–12, complete 2026-10-06)
 - [MAILRELAY_BLACKBOX_PLAN_COMPLETE.md](/docs/H/plans/complete/MAILRELAY_BLACKBOX_PLAN_COMPLETE.md)

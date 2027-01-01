@@ -450,6 +450,20 @@ static void test_classify_pins_public(void) {
     TEST_ASSERT_NULL(got);
     TEST_ASSERT_EQUAL_INT(80, pin.port);
     expect_code(&cfg, "http://127.0.0.1/", BLOB_URL_ERR_SSRF);
+    {
+        char listed[] = "example.com";
+
+        cfg.HostAllowlist[0] = listed;
+        cfg.HostAllowCount = 1;
+        TEST_ASSERT_TRUE(blob_url_literal_denied("127.0.0.1"));
+        TEST_ASSERT_TRUE(blob_url_literal_denied("::1"));
+        TEST_ASSERT_FALSE(blob_url_literal_denied("8.8.8.8"));
+        TEST_ASSERT_FALSE(blob_url_literal_denied("example.com"));
+        TEST_ASSERT_FALSE(blob_url_literal_denied(NULL));
+        expect_code(&cfg, "http://127.0.0.1/", BLOB_URL_ERR_SSRF);
+        expect_code(&cfg, "https://[::1]/", BLOB_URL_ERR_SSRF);
+        expect_code(&cfg, "http://8.8.8.8/", BLOB_URL_ERR_HOST);
+    }
 }
 
 static void test_answers_and_redirects(void) {

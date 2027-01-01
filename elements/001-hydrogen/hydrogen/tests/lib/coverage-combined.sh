@@ -9,6 +9,7 @@
 # identify_uncovered_files()
 
 # CHANGELOG
+# 2.1.0 - 2026-12-31 - Blackbox gcov lookup also drops mcp_limits_scale.c
 # 2.0.0 - 2025-12-05 - Added HYDROGEN_ROOT and HELIUM_ROOT environment variable checks
 # 1.1.0 - 2025-08-10 - Added caching to calculate_combined_coverage()
 # 1.0.0 - 2025-07-21 - Initial version with combined coverage functions
@@ -33,7 +34,7 @@ export COVERAGE_COMBINED_GUARD="true"
 
 # Library metadata
 COVERAGE_COMBINED_NAME="Coverage Combined Library"
-COVERAGE_COMBINED_VERSION="2.0.0"
+COVERAGE_COMBINED_VERSION="2.1.0"
 # shellcheck disable=SC2154 # TEST_NUMBER and TEST_COUNTER defined by caller
 print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "${COVERAGE_COMBINED_NAME} ${COVERAGE_COMBINED_VERSION}" "info" 2> /dev/null || true
 
@@ -169,7 +170,7 @@ identify_uncovered_files() {
         
         # Find gcov file using the same approach as calculate_coverage_generic
         local gcov_file
-        gcov_file=$("${FIND}" "${blackbox_build_dir}" -name "${source_basename}.gcov" -type f | "${GREP}" -v '_test' 2>/dev/null | head -1 || true)
+        gcov_file=$("${FIND}" "${blackbox_build_dir}" -name "${source_basename}.gcov" -type f | "${GREP}" -Ev '_test|mcp_limits_scale\.c' 2>/dev/null | head -1 || true)
         
         if [[ -n "${gcov_file}" && -f "${gcov_file}" ]]; then
             # Check if the file has any coverage using the same pattern as calculate_coverage_generic

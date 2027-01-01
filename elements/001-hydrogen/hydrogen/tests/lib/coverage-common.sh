@@ -14,6 +14,8 @@
 # collect_gcov_files()
 
 # CHANGELOG
+# 3.1.0 - 2026-12-31 - Product gcov scan also drops mcp_limits_scale.c (the
+#                       standalone reference model included by mcp_limits_test_scale.c)
 # 3.0.0 - 2025-12-05 - Added HYDROGEN_ROOT and HELIUM_ROOT environment variable checks
 # 2.1.0 - 2025-08-10 - Added caching to analyze_all_gcov_coverage_batch()
 # 2.0.0 - 2025-08-04 - GCOV Optimization Adventure
@@ -42,7 +44,7 @@ export COVERAGE_COMMON_GUARD="true"
 
 # Library metadata
 COVERAGE_COMMON_NAME="Coverage Common Library"
-COVERAGE_COMMON_VERSION="3.0.0"
+COVERAGE_COMMON_VERSION="3.1.0"
 # shellcheck disable=SC2154 # TEST_NUMBER and TEST_COUNTER defined by caller
 print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "${COVERAGE_COMMON_NAME} ${COVERAGE_COMMON_VERSION}" "info" 2> /dev/null || true
 
@@ -243,10 +245,10 @@ analyze_all_gcov_coverage_batch() {
     local blackbox_files=()
     if [[ -d "${unity_dir}" ]]; then
         # shellcheck disable=SC2154 # GREP defined externally in framework.sh
-        mapfile -t unity_files < <("${FIND}" "${unity_dir}" -name "*.c.gcov" -type f | "${GREP}" -v '_test' 2>/dev/null || true)
+        mapfile -t unity_files < <("${FIND}" "${unity_dir}" -name "*.c.gcov" -type f | "${GREP}" -Ev '_test|mcp_limits_scale\.c' 2>/dev/null || true)
     fi
     if [[ -d "${blackbox_dir}" ]]; then
-        mapfile -t blackbox_files < <("${FIND}" "${blackbox_dir}" -name "*.c.gcov" -type f | "${GREP}" -v '_test' 2>/dev/null || true)
+        mapfile -t blackbox_files < <("${FIND}" "${blackbox_dir}" -name "*.c.gcov" -type f | "${GREP}" -Ev '_test|mcp_limits_scale\.c' 2>/dev/null || true)
     fi
 
     # Create union of all files by relative path (with filtering)
@@ -637,7 +639,7 @@ collect_gcov_files() {
                 analyze_gcov_file "${gcov_file}" "${coverage_type}"
                 ((files_found++))
             fi
-        done < <("${FIND}" "${build_dir}" -name "*c..gcov" -type f | "${GREP}" -v '_test' 2>/dev/null || true)
+        done < <("${FIND}" "${build_dir}" -name "*c..gcov" -type f | "${GREP}" -Ev '_test|mcp_limits_scale\.c' 2>/dev/null || true)
     fi
     
     return "${files_found}"

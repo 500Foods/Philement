@@ -1,13 +1,13 @@
 # Hydrogen Limits Hardening (MCP limiter, query timeout warnings, blob leases)
 
 **Date:** 2026-12-31 (PCT)
-**Status:** Approved for implementation by Andrew (2026-12-31, 00:33 PCT). Phases 1, 2, 3, and 4 are complete.
+**Status:** Complete 2026-12-31. Suite `20261231_175116` (Build 2834) is 8,819 pass and 0 fail. Coverage counts match the table: Unity 70,127/90,772 (77.256%), Blackbox 50,802/90,772 (55.967%), Combined 77,327/90,772 (85.188%).
 **Target:** Hydrogen MCP, database query cache, Blobs, and their documentation.
 **Related:** [MHD Connection Hardening](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md)
 
 ## Resume
 
-The plan is complete. Phases 1 through 4 are done. Leave the work uncommitted unless Andrew asks for a commit. Do not archive this file unless he asks.
+The plan is complete and archived. Phases 1 through 4 are done. Leave the work uncommitted unless Andrew asks for a commit. Do not re-open it.
 
 Paths below without a prefix are relative to elements/001-hydrogen/hydrogen/src/. tests/ is relative to elements/001-hydrogen/hydrogen/, and docs/ is relative to the Philement root. Line numbers refer to the working tree at d287ac16f.
 
@@ -1027,7 +1027,7 @@ The MHD plan had already landed the default of 1000, the schema descriptions, an
 
 ### Handoff
 
-The plan is complete. It stays in `docs/H/plans/` until Andrew asks to archive it. The work is uncommitted. Do not change the blob lease, the query-timeout warning, or the limiter table. Deployment and rollback below still apply.
+The plan is archived at this path. The work is uncommitted. Do not change the blob lease, the query-timeout warning, or the limiter table. Deployment and rollback below still apply.
 
 ## Deployment and rollback
 
@@ -1070,3 +1070,4 @@ MCP limiter bench: slots=32768 case=reserve ns_per_op=261.47 probes_per_lookup=1
 - 2026-12-31: Phase 3 closed. `mkq` exit 0 (4m 1s). Unity: config blobs 25/25, quota enforce 14/14, blob cell 3/3, blob put 28/28. `mkp` clean on 2,426 files. `mks` 3/3 on 225 files. `mkl` 3,343/3,343 links, 0 missing. Test 93 158/158 (192 JSON files, 156 schemas). An omitted Blobs section keeps a 30-second lease and a 2000 ms wait. Uncommitted. Phase 4 has not started.
 - 2026-12-31: Phase 4 closed. Documentation only. `mkl` 3,349/3,349 links, 0 missing. `MCP.MaxConnectionsPerIP` was already default 1000, range 1–10000, so no C change. WebServer defaults stayed 200 and 100. Uncommitted. The plan is complete and not archived.
 - 2026-12-31: A new caller swept idle entries even when a free slot remained. The immediate sweep now runs only when the free list is empty. `mcp_limit_slot` with create links the new slot into the LRU list. The extended-refill test fills the table before expecting that removal.
+- 2026-12-31: Suite `20261231_175116`, Build 2834, generated 17:51:16 MST. 71 tests, 8,819 pass, 0 fail. Elapsed 00:21:45.366. Unity 70,127/90,772, Blackbox 50,802/90,772, Combined 77,327/90,772. The product gcov scan drops `mcp_limits_scale.c`. `DISCREPANCY_UNITY` stays 561 and `DISCREPANCY_COVERAGE` stays 150. Andrew asked to archive the plan.

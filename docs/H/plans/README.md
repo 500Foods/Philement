@@ -23,6 +23,12 @@ Prioritized incomplete work with effort/done metrics. Start here.
 Support for MariaDB/MySQL was originally developed as one thing - no distinction was made. This was probably true a long time ago
 but isn't true today, so despite the optimism, these have to be cleanly split into entirely separate database paths in the code.
 
+### [Test upgrades](/docs/H/plans/TEST_UPGRADES.md)
+
+Blackbox coverage campaign. Focus must be 0 on every source file and
+blackbox coverage must be above 60% again. Test 74 is done. The next
+session starts at Test 42. One work item per conversation.
+
 ### [AUTH FINALE](/docs/H/plans/AUTH_FINALE.md)
 
 Active auth / OIDC / Keycloak plan (P0). Register email, DefaultRoles, client
@@ -83,10 +89,6 @@ Phase 9 closed on the 2029 apply. Phase 10 closed on Test 71 3.2.0 (1490 passed,
 
 ### [Agent Registration](/docs/H/plans/AGENT_REGISTRATION_PLAN.md)
 
-### [Limits Hardening](/docs/H/plans/LIMITS_HARDENING_PLAN.md)
-
-Approved 2026-12-31. Phases 1 through 4 are complete. The plan is uncommitted and has not been archived.
-
 ### [Datbase Reconnects](/docs/H/plans/DB_RECONNECT_PLAN.md)
 
 ---
@@ -124,6 +126,7 @@ Full index: [`complete/README.md`](/docs/H/plans/complete/README.md). Highlights
 | Mail Relay blackbox | [MAILRELAY_BLACKBOX_PLAN_COMPLETE.md](/docs/H/plans/complete/MAILRELAY_BLACKBOX_PLAN_COMPLETE.md) |
 | MCP server | [MCP_COMPLETE.md](/docs/H/plans/complete/MCP_COMPLETE.md) |
 | MHD connection limits | [MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md) |
+| Limits hardening | [LIMITS_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/LIMITS_HARDENING_PLAN_COMPLETE.md) |
 | MCP uploads | [MCP_UPLOADS_PLAN_COMPLETE.md](/docs/H/plans/complete/MCP_UPLOADS_PLAN_COMPLETE.md) |
 | NATS client | [NATS_PLAN_COMPLETE.md](/docs/H/plans/complete/NATS_PLAN_COMPLETE.md) |
 | mDNS upgrade | [MDNS_UPGRADE_COMPLETE.md](/docs/H/plans/complete/MDNS_UPGRADE_COMPLETE.md) |

@@ -5,6 +5,8 @@
 # to identify files with mismatched coverage counts
 
 # CHANGELOG
+# 2.1.0 - 2026-12-31 - Product gcov scan also drops mcp_limits_scale.c so
+#                       the reference model is not counted as product source
 # 2.0.0 - 2026-01-13 - Added GLOBAL concat method (what Test 89 ACTUALLY uses), stored file comparison
 # 1.0.0 - 2026-01-12 - Initial version for identifying coverage discrepancies
 
@@ -25,7 +27,7 @@ fi
 set -euo pipefail
 
 DISCREPANCY_NAME="Discrepancy Analysis Library"
-DISCREPANCY_VERSION="2.0.0"
+DISCREPANCY_VERSION="2.1.0"
 export DISCREPANCY_NAME DISCREPANCY_VERSION
 
 # Test Configuration - used by framework.sh
@@ -38,7 +40,7 @@ TEST_NUMBER="DI"
 # shellcheck disable=SC2034 # Used by framework.sh for subtest counting
 TEST_COUNTER=0
 # shellcheck disable=SC2034 # Used by framework.sh for version tracking
-TEST_VERSION="2.0.0"
+TEST_VERSION="2.1.0"
 
 # shellcheck source=tests/lib/framework.sh # Reference framework directly
 [[ -n "${FRAMEWORK_GUARD:-}" ]] || source "${HYDROGEN_ROOT}/tests/lib/framework.sh"
@@ -236,7 +238,7 @@ process_method1() {
                 method1_blackbox_covered["${display_path}"]=${covered}
             fi
         fi
-    done < <("${FIND}" "${dir}" -name "*.c.gcov" -type f 2>/dev/null | "${GREP}" -v '_test' || true)
+    done < <("${FIND}" "${dir}" -name "*.c.gcov" -type f 2>/dev/null | "${GREP}" -Ev '_test|mcp_limits_scale\.c' || true)
     
     # NOW the key part: concat all files and count globally (like calculate_coverage_generic)
     if [[ ${#gcov_files_to_process[@]} -gt 0 ]]; then
@@ -314,10 +316,10 @@ process_method2() {
     local unity_files=()
     local blackbox_files=()
     if [[ -d "${unity_dir}" ]]; then
-        mapfile -t unity_files < <("${FIND}" "${unity_dir}" -name "*.c.gcov" -type f 2>/dev/null | "${GREP}" -v '_test' || true)
+        mapfile -t unity_files < <("${FIND}" "${unity_dir}" -name "*.c.gcov" -type f 2>/dev/null | "${GREP}" -Ev '_test|mcp_limits_scale\.c' || true)
     fi
     if [[ -d "${blackbox_dir}" ]]; then
-        mapfile -t blackbox_files < <("${FIND}" "${blackbox_dir}" -name "*.c.gcov" -type f 2>/dev/null | "${GREP}" -v '_test' || true)
+        mapfile -t blackbox_files < <("${FIND}" "${blackbox_dir}" -name "*.c.gcov" -type f 2>/dev/null | "${GREP}" -Ev '_test|mcp_limits_scale\.c' || true)
     fi
     
     # Create union of all files by relative path  

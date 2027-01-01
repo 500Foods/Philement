@@ -4,6 +4,8 @@
  * Parse with curl_url, then the host policy, then getaddrinfo.
  * One denied answer rejects the whole set. The first allowed address is pinned.
  * An all-digit host is rejected before DNS. That blocks a decimal-IP bypass.
+ * A literal private address is rejected before the allowlist, so a dotted
+ * quad is not reclassified as a mere allowlist miss.
  */
 
 #include <src/hydrogen.h>
@@ -109,6 +111,22 @@ bool blob_url_ipv6_denied(const unsigned char bytes[16]) {
                       ((uint32_t)bytes[14] << 8) | (uint32_t)bytes[15];
 
         return blob_url_ipv4_denied(v4);
+    }
+    return false;
+}
+
+bool blob_url_literal_denied(const char *host) {
+    unsigned char v6[16];
+    struct in_addr v4;
+
+    if (!host || host[0] == '\0') {
+        return false;
+    }
+    if (inet_pton(AF_INET, host, &v4) == 1) {
+        return blob_url_ipv4_denied(ntohl(v4.s_addr));
+    }
+    if (inet_pton(AF_INET6, host, v6) == 1) {
+        return blob_url_ipv6_denied(v6);
     }
     return false;
 }
@@ -502,6 +520,10 @@ const char *blob_url_classify(const BlobUrlImportConfig *cfg, const char *url,
         !blob_url_port_allowed(cfg, pin->port)) {
         blob_url_scratch_free(&scratch);
         return BLOB_URL_ERR_INVALID;
+    }
+    if (blob_url_literal_denied(pin->host)) {
+        blob_url_scratch_free(&scratch);
+        return BLOB_URL_ERR_SSRF;
     }
     if (cfg->HostAllowCount > 0 &&
         !blob_url_host_listed(cfg->HostAllowlist, cfg->HostAllowCount, pin->host)) {

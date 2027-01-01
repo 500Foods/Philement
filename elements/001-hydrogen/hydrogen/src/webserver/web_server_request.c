@@ -660,14 +660,16 @@ enum MHD_Result handle_request(void *cls, struct MHD_Connection *connection,
         // Handle regular uploads if no registered handler
         return handle_upload_request(connection, upload_data, upload_data_size, con_cls);
     }
-    // A blob object write is PUT. Every other PUT stays on the 400 path below.
+    // A blob object write and a signed upload are PUT.
+    // Every other PUT stays on the 400 path below.
     else if (strcmp(method, "PUT") == 0) {
         if (upload_data && upload_data_size && *upload_data_size > 0) {
             __sync_add_and_fetch(&http_request_bytes_received, *upload_data_size);
         }
 
         if (app_config && app_config->api.prefix &&
-            blob_api_object_put_url(url, app_config->api.prefix)) {
+            (blob_api_object_put_url(url, app_config->api.prefix) ||
+             blob_api_signed_put_url(url, app_config->api.prefix))) {
             const WebServerEndpoint* put_endpoint = get_endpoint_for_url(url);
             if (put_endpoint) {
                 return put_endpoint->handler(cls, connection, url, method, version,

@@ -18,6 +18,7 @@
 #include <openssl/hmac.h>
 
 #include <src/api/blob/blob_api.h>
+#include <src/api/blob/blob_signed.h>
 #include <src/utils/utils_crypto.h>
 
 bool blob_api_whole_token(const char *list, const char *token) {
@@ -173,29 +174,43 @@ bool blob_api_is_probe_path(const char *path) {
     return blob_api_parse(path, &route) && route.kind == BLOB_API_PROBE;
 }
 
-bool blob_api_object_put_url(const char *url, const char *prefix) {
-    BlobApiRoute route;
+const char *blob_api_path_after_prefix(const char *url, const char *prefix) {
     size_t prefix_len;
     const char *path;
 
     if (!url || !prefix || prefix[0] == '\0') {
-        return false;
+        return NULL;
     }
     prefix_len = strlen(prefix);
     if (prefix[prefix_len - 1] == '/') {
         prefix_len--;
     }
     if (prefix_len == 0 || strncmp(url, prefix, prefix_len) != 0) {
-        return false;
+        return NULL;
     }
     if (url[prefix_len] != '\0' && url[prefix_len] != '/') {
-        return false;
+        return NULL;
     }
     path = url + prefix_len;
     while (*path == '/') {
         path++;
     }
-    return blob_api_parse(path, &route) && route.kind == BLOB_API_OBJECT;
+    return path;
+}
+
+bool blob_api_object_put_url(const char *url, const char *prefix) {
+    BlobApiRoute route;
+    const char *path;
+
+    path = blob_api_path_after_prefix(url, prefix);
+    return path != NULL && blob_api_parse(path, &route) && route.kind == BLOB_API_OBJECT;
+}
+
+bool blob_api_signed_put_url(const char *url, const char *prefix) {
+    const char *path;
+
+    path = blob_api_path_after_prefix(url, prefix);
+    return path != NULL && blob_signed_is_upload_path(path);
 }
 
 bool blob_api_method_ok(BlobApiKind kind, const char *method) {

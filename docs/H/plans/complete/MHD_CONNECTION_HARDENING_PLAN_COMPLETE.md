@@ -312,7 +312,7 @@ Remove the three new keys when rolling back the binary, so the config does not c
 
 ## Implementation record (2026-12-31)
 
-Source for changes 1 and 2 is in the tree. The per-IP default is **1000**, not the 100 this plan first wrote. [LIMITS_HARDENING_PLAN.md](/docs/H/plans/LIMITS_HARDENING_PLAN.md) Phase 4 requires that default because the cap counts the proxy address. The loader still accepts 1–10000.
+Source for changes 1 and 2 is in the tree. The per-IP default is **1000**, not the 100 this plan first wrote. [LIMITS_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/LIMITS_HARDENING_PLAN_COMPLETE.md) Phase 4 requires that default because the cap counts the proxy address. The loader still accepts 1–10000.
 
 Landed:
 
@@ -325,7 +325,7 @@ Landed:
 Not in this change:
 
 - The socket refusal, idle-timeout, and suspended-RPC procedures in Testing items 2–6. Test 47 does not open raw sockets or set `ConnectionTimeout` below `RequestTimeoutSeconds`.
-- The limiter table below. That work belongs to [LIMITS_HARDENING_PLAN.md](/docs/H/plans/LIMITS_HARDENING_PLAN.md) Phase 1. The approved table is a hash of 32768 slots. The 4096 figure in that plan is only the temporary linear-scan cap in section 1.7a. Do not implement the sketch in this file.
+- The limiter table below. That work belongs to [LIMITS_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/LIMITS_HARDENING_PLAN_COMPLETE.md) Phase 1. The approved table is a hash of 32768 slots. The 4096 figure in that plan is only the temporary linear-scan cap in section 1.7a. Do not implement the sketch in this file.
 
 `MCPConfig` grew inside `AppConfig`, and `hydrogen.h` includes that header. The trial ninja rules depend on each `.c` file, not on headers, so `mkq` would keep objects that were compiled against the old layout. The owner runs `zsh -ic 'mkt'`, then `zsh -ic 'mku config_mcp_test_load_mcp_config'`, `zsh -ic 'mku mcp_http_test_start_listen'`, `zsh -ic 'mku web_server_core_test_run_web_server'`, and `zsh -ic 'mkp'`. Test 47 is the blackbox check. `zsh -ic 'mks'` covers the Test 47 script.
 
@@ -383,7 +383,7 @@ Variances:
 
 **Handoff:**
 
-- Next plan: [LIMITS_HARDENING_PLAN.md](/docs/H/plans/LIMITS_HARDENING_PLAN.md) Phase 1. It is approved and not started. Ship the hash table with default 32768. Do not implement the sketch above, and do not ship the 4096 linear-scan cap unless the hash table slips.
+- Next plan: [LIMITS_HARDENING_PLAN_COMPLETE.md](/docs/H/plans/complete/LIMITS_HARDENING_PLAN_COMPLETE.md) Phase 1. It was approved and not started when this plan closed. It closed later the same day. Ship the hash table with default 32768. Do not implement the sketch above, and do not ship the 4096 linear-scan cap unless the hash table slips.
 - The schema already has an MCP object. Merge `LimiterSlots` into it. Do not set `additionalProperties` to false, and do not add the Blobs keys until Phase 3.
 - Another field in `MCPConfig` shifts `AppConfig` again. The owner runs `mkt`, not `mkq`.
 - Phase 4 documentation is still open. WebServer defaults stay 200 / 100 / 60.

@@ -173,9 +173,24 @@ static void test_parse_and_method(void) {
     TEST_ASSERT_TRUE(blob_api_object_put_url(path, "/api/"));
     TEST_ASSERT_FALSE(blob_api_object_put_url("/api/conduit/auth_queries", "/api"));
     TEST_ASSERT_FALSE(blob_api_object_put_url("/api/blob/mail/probe", "/api"));
+    TEST_ASSERT_FALSE(blob_api_object_put_url("/api/blob/upload/v1.token", "/api"));
     TEST_ASSERT_FALSE(blob_api_object_put_url(NULL, "/api"));
     TEST_ASSERT_FALSE(blob_api_object_put_url(path, NULL));
     TEST_ASSERT_FALSE(blob_api_object_put_url(path, ""));
+    TEST_ASSERT_EQUAL_STRING("blob/mail/probe", blob_api_path_after_prefix("/api/blob/mail/probe", "/api"));
+    TEST_ASSERT_NULL(blob_api_path_after_prefix("/other/blob/mail/probe", "/api"));
+    TEST_ASSERT_NULL(blob_api_path_after_prefix(NULL, "/api"));
+    TEST_ASSERT_TRUE(blob_api_signed_put_url("/api/blob/upload/v1.token", "/api"));
+    TEST_ASSERT_TRUE(blob_api_signed_put_url("/api/blob/upload/v1.token", "/api/"));
+    TEST_ASSERT_FALSE(blob_api_signed_put_url(path, "/api"));
+    TEST_ASSERT_FALSE(blob_api_signed_put_url("/api/blob/mail/probe", "/api"));
+    TEST_ASSERT_FALSE(blob_api_signed_put_url("/api/blob/mail/usage", "/api"));
+    TEST_ASSERT_FALSE(blob_api_signed_put_url("/api/blob/upload/v1.token/extra", "/api"));
+    TEST_ASSERT_FALSE(blob_api_signed_put_url("/api/blob/upload/not-a-token", "/api"));
+    TEST_ASSERT_FALSE(blob_api_signed_put_url("/api/conduit/auth_queries", "/api"));
+    TEST_ASSERT_FALSE(blob_api_signed_put_url(NULL, "/api"));
+    TEST_ASSERT_FALSE(blob_api_signed_put_url("/api/blob/upload/v1.token", NULL));
+    TEST_ASSERT_FALSE(blob_api_signed_put_url("/api/blob/upload/v1.token", ""));
 
     snprintf(path, sizeof(path), "blob/mail/%s/info", g_hex);
     TEST_ASSERT_TRUE(blob_api_parse(path, &route));

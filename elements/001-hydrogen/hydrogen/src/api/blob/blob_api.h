@@ -85,7 +85,9 @@ bool blob_api_canonical_for(const char *database, int32_t cell, const char *stor
                             char *out, size_t out_len);
 bool blob_api_parse(const char *path, BlobApiRoute *out);
 bool blob_api_is_probe_path(const char *path);
+const char *blob_api_path_after_prefix(const char *url, const char *prefix);
 bool blob_api_object_put_url(const char *url, const char *prefix);
+bool blob_api_signed_put_url(const char *url, const char *prefix);
 bool blob_api_method_ok(BlobApiKind kind, const char *method);
 bool blob_api_find_store(const BlobsConfig *blobs, const char *name, size_t *index);
 bool blob_api_whole_token(const char *list, const char *token);

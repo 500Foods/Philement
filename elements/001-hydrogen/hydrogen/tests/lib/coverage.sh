@@ -15,6 +15,8 @@
 # calculate_blackbox_coverage()
 
 # CHANGELOG
+# 4.4.0 - 2026-12-31 - Product gcov scan also drops the mcp_limits_scale.c
+#                       reference model (not product source)
 # 4.3.0 - 2026-07-16 - Scoped the system-library basename skips (json/uuid/etc.)
 #                       to files outside src/ so project sources like
 #                       scripting/scoreboard_json.c and utils/utils_uuid.c are no
@@ -60,7 +62,7 @@ DISCREPANCY_COVERAGE=150
   
 # Library metadata
 COVERAGE_NAME="Coverage Library"
-COVERAGE_VERSION="4.2.0"
+COVERAGE_VERSION="4.4.0"
 # shellcheck disable=SC2154 # TEST_NUMBER and TEST_COUNTER defined by caller
 print_message "${TEST_NUMBER}" "${TEST_COUNTER}" "${COVERAGE_NAME} ${COVERAGE_VERSION}" "info" 2> /dev/null || true
 
@@ -152,7 +154,7 @@ validate_coverage_consistency() {
                     total_lines=$((total_lines + file_total))
                     covered_lines=$((covered_lines + file_covered))
                 fi
-            done < <("${FIND}" "${build_dir}" -name "*.c.gcov" -type f | "${GREP}" -v '_test' 2>/dev/null || true)
+            done < <("${FIND}" "${build_dir}" -name "*.c.gcov" -type f | "${GREP}" -Ev '_test|mcp_limits_scale\.c' 2>/dev/null || true)
         fi
     done
     
@@ -283,7 +285,7 @@ calculate_coverage_generic() {
         
         to_process_dirs+=("${subdir}")
         to_process_bases+=("${base}")
-    done < <("${FIND}" . -type f -name "${find_pattern}" | "${GREP}" -v '_test' 2>/dev/null || true)
+    done < <("${FIND}" . -type f -name "${find_pattern}" | "${GREP}" -Ev '_test|mcp_limits_scale\.c' 2>/dev/null || true)
     
     if [[ ${#to_process_bases[@]} -gt 0 ]]; then
         # Function to run gcov for a single file
@@ -376,7 +378,7 @@ calculate_coverage_generic() {
             
             gcov_files_to_process+=("${gcov_file}")
         fi
-    done < <("${FIND}" "${dir}" -name "*.c.gcov" -type f | "${GREP}" -v '_test' 2>/dev/null || true)
+    done < <("${FIND}" "${dir}" -name "*.c.gcov" -type f | "${GREP}" -Ev '_test|mcp_limits_scale\.c' 2>/dev/null || true)
     
     # Count total files
     local instrumented_files=${#gcov_files_to_process[@]}

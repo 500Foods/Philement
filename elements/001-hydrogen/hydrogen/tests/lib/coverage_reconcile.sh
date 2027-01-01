@@ -5,6 +5,8 @@
 # using underlying line counts, not reverse-engineered percentages.
 
 # CHANGELOG
+# 1.7.0 - 2026-12-31 - Method 1 scan drops mcp_limits_scale.c so the
+#                       reference model is not counted as product source
 # 1.6.0 - 2026-07-16 - Made the reconciliation self-consistent and deterministic: the
 #                       "Results" (Method-1) global totals are now recomputed from the
 #                       SAME gcov scan that produces the per-file list (applying
@@ -152,7 +154,7 @@ _method1_perfile_rows() {
             fi
             [[ "${b}" == "test_"* ]] && continue
             unity_gcov+=("${f}")
-        done < <("${FIND}" "${unity_dir}" -name "*.c.gcov" -type f 2>/dev/null | "${GREP}" -v '_test' 2>/dev/null || true)
+        done < <("${FIND}" "${unity_dir}" -name "*.c.gcov" -type f 2>/dev/null | "${GREP}" -Ev '_test|mcp_limits_scale\.c' 2>/dev/null || true)
     fi
     if [[ -d "${blackbox_dir}" ]]; then
         while IFS= read -r f; do
@@ -167,7 +169,7 @@ _method1_perfile_rows() {
                    "${b}" == *"uuid"* || "${b}" == *"zlib"* || "${b}" == *"pcre"* ]] && continue
             fi
             blackbox_gcov+=("${f}")
-        done < <("${FIND}" "${blackbox_dir}" -name "*.c.gcov" -type f 2>/dev/null | "${GREP}" -v '_test' 2>/dev/null || true)
+        done < <("${FIND}" "${blackbox_dir}" -name "*.c.gcov" -type f 2>/dev/null | "${GREP}" -Ev '_test|mcp_limits_scale\.c' 2>/dev/null || true)
     fi
 
     local -A seen_gcov=()

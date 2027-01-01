@@ -135,6 +135,7 @@ Hydrogen is currently designed for technical users who:
 - [**Auth**](/docs/H/plans/complete/AUTH_PLAN_COMPLETE.md) - Implementation plan for Auth subsystem (historical)
 - [**MCP**](/docs/H/plans/complete/MCP_COMPLETE.md) - MCP server subsystem (Phases 0–14)
 - [**MHD connection limits**](/docs/H/plans/complete/MHD_CONNECTION_HARDENING_PLAN_COMPLETE.md) - MCP and WebServer connection limits and epoll (closed 2026-12-31)
+- [**Limits hardening**](/docs/H/plans/complete/LIMITS_HARDENING_PLAN_COMPLETE.md) - MCP limiter, query timeout warnings, blob cell lease (Phases 1–4, closed 2026-12-31)
 - [**Conduit REST API**](/docs/H/core/subsystems/conduit/conduit_api.md) - Database query by reference
 
 ### Examples & Implementation
